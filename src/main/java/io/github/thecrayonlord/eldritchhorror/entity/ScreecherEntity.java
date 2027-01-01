@@ -55,11 +55,13 @@ import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The screecher: it hunts one player for a night and cannot be killed, only hurt by players
- * until it leaves. It never changes a block. One that is not on a visit leaves at once.
+ * until it leaves. It never changes a block, but passes through leaves, as no woodland has room for
+ * it. They hide it, and hide others from it, all the same. One that is not on a visit leaves at once.
  */
 public class ScreecherEntity extends Monster implements GeoEntity {
 	/** Called on the server each time a visit is over, as the screecher is removed from the world. */
@@ -125,6 +127,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		this.xpReward = 0;
 		this.setPathfindingMalus(PathType.WATER, 0);
 		this.setPathfindingMalus(PathType.WATER_BORDER, 0);
+		this.setPathfindingMalus(PathType.LEAVES, 0);
 	}
 
 	/** The attack damage is only what armour can lessen. The rest of a strike is dealt in {@link #doHurtTarget}. */
@@ -229,7 +232,16 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	private boolean isVisibleTo(ServerPlayer player, double range) {
 		return !player.isSpectator() && player.closerThan(this, range)
-				&& isAnyPartInSight(player.getEyePosition(), getBoundingBox());
+				&& isAnyPartClear(player.getEyePosition(), getBoundingBox(), CollisionContext.empty());
+	}
+
+	/** Its own collision rules would let it see through leaves. */
+	@Override
+	public boolean hasLineOfSight(Entity target, ClipContext.Block blocks, ClipContext.Fluid fluids, double eyeHeight) {
+		Vec3 eyes = new Vec3(target.getX(), eyeHeight, target.getZ());
+		return target.level() == level() && eyes.closerThan(getEyePosition(), LONGEST_SIGHT)
+				&& level().clip(new ClipContext(getEyePosition(), eyes, blocks, fluids, CollisionContext.empty()))
+						.getType() == HitResult.Type.MISS;
 	}
 
 	@Override
@@ -383,23 +395,26 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		if (body.distanceToSqr(new Vec3(feet.x, arm, feet.z)) > reach * reach) {
 			return false;
 		}
-		if (isAnyPartInSight(feet.add(0, getEyeHeight(), 0), body)) {
+		// What it can move through, it can strike through.
+		CollisionContext own = CollisionContext.of(this);
+		if (isAnyPartClear(feet.add(0, getEyeHeight(), 0), body, own)) {
 			return true;
 		}
 		// It can also bend down to an opening at any height of its own body.
 		for (double share : BODY_HEIGHTS) {
 			Vec3 part = partOf(body, share);
 			double level = Math.clamp(part.y, feet.y, feet.y + getBbHeight());
-			if (isClear(new Vec3(feet.x, level, feet.z), part)) {
+			if (isClear(new Vec3(feet.x, level, feet.z), part, own)) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	private boolean isAnyPartInSight(Vec3 eyes, AABB body) {
+	/** Whether there is a clear line from here to any part of this body, past what collides in this context. */
+	private boolean isAnyPartClear(Vec3 from, AABB body, CollisionContext context) {
 		for (double share : BODY_HEIGHTS) {
-			if (isClear(eyes, partOf(body, share))) {
+			if (isClear(from, partOf(body, share), context)) {
 				return true;
 			}
 		}
@@ -411,8 +426,8 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		return new Vec3(center.x, Mth.lerp(share, body.minY, body.maxY), center.z);
 	}
 
-	private boolean isClear(Vec3 from, Vec3 to) {
-		return level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
+	private boolean isClear(Vec3 from, Vec3 to, CollisionContext context) {
+		return level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, context))
 				.getType() == HitResult.Type.MISS;
 	}
 
@@ -509,10 +524,11 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 			AABB body = quarry.getDimensions(quarry.getPose()).makeBoundingBox(quarryLastNoticed);
 			int reach = Mth.ceil(EldritchHorror.config().screecherReach());
 			BlockPos center = BlockPos.containing(quarryLastNoticed);
+			CollisionContext own = CollisionContext.of(ScreecherEntity.this);
 			for (BlockPos pos : BlockPos.betweenClosed(center.offset(-reach - 1, -reach - Mth.ceil(getBbHeight()), -reach - 1),
 					center.offset(reach, reach + 1, reach))) {
 				Vec3 feet = standingAt(pos);
-				if (!level().getBlockState(pos.below()).getCollisionShape(level(), pos.below()).isEmpty()
+				if (!level().getBlockState(pos.below()).getCollisionShape(level(), pos.below(), own).isEmpty()
 						&& canReach(feet, body)
 						&& level().noCollision(ScreecherEntity.this, getDimensions(getPose()).makeBoundingBox(feet))) {
 					places.add(pos.immutable());

@@ -18,6 +18,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import org.jspecify.annotations.Nullable;
 
 /** Finds places for a screecher to appear: solid ground with room for it. */
 public final class ScreecherSpawnPoint {
@@ -33,10 +35,10 @@ public final class ScreecherSpawnPoint {
 		HorrorConfig c = EldritchHorror.config();
 		int distance = c.screecherSpawnDistance();
 		int radius = c.screecherSpawnSearchRadius();
-		Optional<Vec3> feet = places(target, direction, distance, radius)
+		Optional<Vec3> feet = places(screecher, target, direction, distance, radius)
 				.filter(place -> !isInView(screecher, place, target))
 				.findFirst()
-				.or(() -> places(target, direction, distance, radius).findFirst());
+				.or(() -> places(screecher, target, direction, distance, radius).findFirst());
 		feet.ifPresent(place -> {
 			screecher.snapTo(place);
 			screecher.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
@@ -53,7 +55,7 @@ public final class ScreecherSpawnPoint {
 		Vec3 ahead = Vec3.directionFromRotation(0, player.getYRot());
 		Vec3 direction = Vec3.directionFromRotation(0, player.getYRot() + 90 + 180 * random.nextFloat());
 		int distance = random.nextIntBetweenInclusive(minDistance, maxDistance);
-		return places(player, direction, distance, maxDistance - minDistance)
+		return places(null, player, direction, distance, maxDistance - minDistance)
 				.filter(feet -> {
 					Vec3 toPlace = feet.subtract(player.position());
 					double away = toPlace.length();
@@ -64,9 +66,11 @@ public final class ScreecherSpawnPoint {
 
 	/**
 	 * Every place for its feet within the search radius of the one at this distance and in this level
-	 * direction from the player, the nearest to that one first. Found one at a time, as needed.
+	 * direction from the player, the nearest to that one first. Found one at a time, as needed. There
+	 * can be leaves in the way of a real screecher, which passes through them, but not if it is null.
 	 */
-	private static Stream<Vec3> places(ServerPlayer player, Vec3 direction, int distance, int searchRadius) {
+	private static Stream<Vec3> places(@Nullable ScreecherEntity screecher, ServerPlayer player, Vec3 direction,
+			int distance, int searchRadius) {
 		ServerLevel level = player.level();
 		BlockPos ideal = BlockPos.containing(player.position().add(direction.scale(distance)));
 		double farthest = distance + searchRadius;
@@ -74,7 +78,7 @@ public final class ScreecherSpawnPoint {
 				.filter(column -> level.isPositionEntityTicking(column))
 				.flatMap(column -> IntStream.of(floorsToTry(player, column, farthest))
 						.mapToObj(y -> Vec3.atBottomCenterOf(column.atY(y))))
-				.filter(feet -> feet.distanceTo(player.position()) <= farthest && fits(level, feet));
+				.filter(feet -> feet.distanceTo(player.position()) <= farthest && fits(screecher, level, feet));
 	}
 
 	/** One position for each column of blocks this near, the nearest first. */
@@ -102,17 +106,19 @@ public final class ScreecherSpawnPoint {
 				.toArray();
 	}
 
-	/** Whether a screecher can stand in that place. */
-	private static boolean fits(ServerLevel level, Vec3 feet) {
+	/** Whether this screecher, or any if it is null, can stand in that place. */
+	private static boolean fits(@Nullable ScreecherEntity screecher, ServerLevel level, Vec3 feet) {
 		BlockPos spot = BlockPos.containing(feet);
 		BlockPos floor = spot.below();
+		CollisionContext own = screecher == null ? CollisionContext.empty() : CollisionContext.of(screecher);
 		// The quick checks first, as in solid rock there are a great many places to rule out.
-		if (!level.getBlockState(spot).getCollisionShape(level, spot).isEmpty()
+		if (!level.getBlockState(spot).getCollisionShape(level, spot, own).isEmpty()
 				|| !level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) {
 			return false;
 		}
 		AABB body = ModEntities.SCREECHER.getDimensions().makeBoundingBox(feet);
-		return level.noCollision(feet.x, feet.z, body) && !level.containsAnyLiquid(body);
+		return level.noBlockCollision(screecher, body) && level.noEntityCollision(screecher, body)
+				&& level.noBorderCollision(feet.x, feet.z, body) && !level.containsAnyLiquid(body);
 	}
 
 	/**

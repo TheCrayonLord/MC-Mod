@@ -344,6 +344,24 @@ public class ScreecherDirectorGameTest {
 		});
 	}
 
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void appearsUnderLeaves(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			Map<BlockPos, BlockState> changed = new HashMap<>();
+			try {
+				BlockPos center = scene.player.blockPosition();
+				for (BlockPos pos : BlockPos.betweenClosed(center.offset(-70, 3, -70), center.offset(70, 3, 70))) {
+					set(scene, changed, pos.immutable(), Blocks.OAK_LEAVES);
+				}
+				ScreecherEntity screecher = scene.summon();
+				helper.assertValueEqual(screecher.getBlockY(), center.getY(), "height at which it stands");
+				helper.assertTrue(ScreecherDirector.dismiss(scene.server), "it should be dismissed");
+			} finally {
+				changed.forEach((pos, state) -> scene.level.setBlock(pos, state, Block.UPDATE_CLIENTS));
+			}
+		});
+	}
+
 	private static void set(Scene scene, Map<BlockPos, BlockState> changed, BlockPos pos, Block block) {
 		changed.putIfAbsent(pos, scene.level.getBlockState(pos));
 		scene.level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);

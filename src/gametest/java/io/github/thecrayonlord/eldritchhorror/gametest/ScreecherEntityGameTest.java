@@ -19,10 +19,12 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.data.worldgen.features.TreeFeatures;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -46,11 +48,15 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.phys.Vec3;
 
 /** Tests of the screecher itself. They run at night, as it leaves by day. */
 public class ScreecherEntityGameTest {
 	private static final String NIGHT = "eldritchhorror-gametest:screecher_night";
+	/** Apart from the rest, as its trees and its hunt would be in the way of tests on the same land. */
+	private static final String GROVE = "eldritchhorror-gametest:grove_night";
 	private static final long NIGHT_TIME = 15000;
 	private static final long DAWN = 24000;
 	private static final int SIZE = 8;
@@ -597,6 +603,86 @@ public class ScreecherEntityGameTest {
 		double before = PlayerHorror.get(player).sanity();
 		SanityTicker.tick(player);
 		return before - PlayerHorror.get(player).sanity();
+	}
+
+	@GameTest(environment = NIGHT)
+	public void leavesHideThePlayerButDoNotProtectThem(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			screecher.setPos(helper.absoluteVec(new Vec3(4.5, FLOOR + 1, 1)));
+			box(helper).forEach(pos -> helper.setBlock(pos, Blocks.OAK_LEAVES));
+			helper.assertTrue(screecher.canStrike(player), "it should strike through the leaves");
+			helper.assertFalse(screecher.isInSightOf(player), "the player should not see it");
+			screecher.tick();
+			helper.assertFalse(screecher.isAggressive(), "it should not see the player");
+		});
+	}
+
+	/**
+	 * A belt of oaks as the game grows them, close enough together that their leaves meet, stands
+	 * between it and the player. It is too wide to go round in the time there is.
+	 */
+	@GameTest(environment = GROVE, maxTicks = 2000)
+	public void huntsThroughWoodland(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ServerPlayer player = TestPlayers.joinFarOff(helper);
+		List<ChunkPos> land = TestPlayers.loadLandAround(level, player);
+		Map<BlockPos, Block> woodland = new HashMap<>();
+		ScreecherEntity[] screecher = new ScreecherEntity[1];
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(land.stream().allMatch(level::areEntitiesActuallyLoadedAndTicking),
+						"the land should load"))
+				.thenExecute(TestPlayers.step(() -> {
+					helper.setTime(NIGHT_TIME);
+					BlockPos column = player.blockPosition();
+					BlockPos spot = column.atY(level.getHeight(Heightmap.Types.MOTION_BLOCKING, column.getX(), column.getZ()));
+					TestPlayers.moveTo(player, Vec3.atBottomCenterOf(spot));
+					player.setGameMode(GameType.SURVIVAL);
+					player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+
+					growGrove(helper, spot, woodland);
+					screecher[0] = ModEntities.SCREECHER.create(level, EntitySpawnReason.EVENT);
+					screecher[0].snapTo(Vec3.atBottomCenterOf(spot.east(26)));
+					screecher[0].beginVisit(player, Adaptations.none());
+					level.addFreshEntity(screecher[0]);
+				}, player))
+				.thenIdle(300)
+				.thenExecute(() -> {
+					try {
+						helper.assertTrue(player.getHealth() < player.getMaxHealth(),
+								"it should have struck the player, and is this far away: " + screecher[0].distanceTo(player));
+						// Not the whole state, as leaves keep count of how far they are from a log.
+						woodland.forEach((pos, block) ->
+								helper.assertValueEqual(level.getBlockState(pos).getBlock(), block, "block of the woodland at " + pos));
+					} finally {
+						screecher[0].discard();
+						woodland.keySet().forEach(pos -> level.setBlock(pos, Blocks.AIR.defaultBlockState(),
+								Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+						TestPlayers.leave(player);
+					}
+				})
+				.thenSucceed();
+	}
+
+	/** Grows oaks to the east of this spot, and adds what they are made of to the map. */
+	private static void growGrove(GameTestHelper helper, BlockPos spot, Map<BlockPos, Block> woodland) {
+		ServerLevel level = helper.getLevel();
+		Feature oak = level.registryAccess().lookupOrThrow(Registries.FEATURE).getOrThrow(TreeFeatures.OAK).value();
+		RandomSource random = RandomSource.create(1);
+		int grown = 0;
+		for (int x = 8; x <= 20; x += 4) {
+			for (int z = -24; z <= 24; z += 4) {
+				BlockPos foot = spot.offset(x, 0, z + x / 4 % 2 * 2);
+				level.setBlock(foot.below(), Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+				grown += oak.place(level, level.getChunkSource().getGenerator(), random, foot) ? 1 : 0;
+			}
+		}
+		helper.assertValueEqual(grown, 52, "oaks grown");
+		for (BlockPos pos : BlockPos.betweenClosed(spot.offset(0, 0, -30), spot.offset(28, 12, 32))) {
+			BlockState state = level.getBlockState(pos);
+			if (!state.isAir()) {
+				woodland.put(pos.immutable(), state.getBlock());
+			}
+		}
 	}
 
 	@GameTest(environment = NIGHT)
