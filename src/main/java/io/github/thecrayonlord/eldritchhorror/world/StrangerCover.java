@@ -33,7 +33,7 @@ public final class StrangerCover {
 	private static final double HEAD_BELOW_TOP = 0.2;
 	/** How far above its feet its chest is, which a window frames when its head is above it. */
 	private static final double CHEST = 1.5;
-	/** Half of its width, in blocks. */
+	/** Half of the width that cover is judged by, in blocks: its body, without a hat brim or arms. */
 	private static final double HALF_WIDTH = 0.3;
 
 	/**
@@ -279,7 +279,7 @@ public final class StrangerCover {
 	static boolean isInTheOpen(ServerPlayer player, Window window) {
 		Vec3 feet = window.feet();
 		Vec3 toPlayer = player.position().subtract(feet).horizontal().normalize();
-		Vec3 toSide = new Vec3(-toPlayer.z, 0, toPlayer.x).scale(HALF_WIDTH);
+		Vec3 toSide = new Vec3(-toPlayer.z, 0, toPlayer.x).scale(window.form.halfWidth());
 		return Stream.of(feet, feet.add(toSide), feet.subtract(toSide))
 				.anyMatch(line -> heightsUpTo(headHeight(window.form))
 						.anyMatch(height -> canSee(player, line, height)

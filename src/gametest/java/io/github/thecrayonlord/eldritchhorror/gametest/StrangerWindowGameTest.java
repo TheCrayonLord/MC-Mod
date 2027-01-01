@@ -267,23 +267,27 @@ public class StrangerWindowGameTest {
 		});
 	}
 
-	/** From off to that side, the glass covers the middle of it, but not its near edge. */
+	/**
+	 * From off to that side, the glass covers the middle of it, but not its near edge. From the lesser offset,
+	 * no more than a hat brim or an arm would show.
+	 */
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void neverSeenThroughABrokenPaneBesideTheGlass(GameTestHelper helper) {
 		withHut(helper, 3, -1, 7, hut -> {
-			for (int side : new int[] {-1, 1}) {
+			for (double offset : new double[] {-2.6, -2, 2, 2.6}) {
+				int side = (int) Math.signum(offset);
 				BlockPos beside = hut.window().east(side);
 				// Nowhere to stand outside the other pane, so that it always comes to the same one.
 				BlockPos groundBeside = hut.outside().offset(side, -1, 0);
 				hut.set(groundBeside, Blocks.AIR);
 				hut.set(beside, Blocks.GLASS);
-				hut.scene.moveTo(hut.scene.start().add(2.6 * side, 0, 2.6));
+				hut.scene.moveTo(hut.scene.start().add(offset, 0, 2.6));
 				hut.appear();
-				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while both panes are whole, side " + side);
+				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while both panes are whole, from " + offset);
 				hut.set(beside, Blocks.AIR);
 				helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE),
-						"sent once the pane beside it is broken, side " + side);
-				hut.assertNone("where its edge would show beside the glass, side " + side);
+						"sent once the pane beside it is broken, from " + offset);
+				hut.assertNone("where its edge would show beside the glass, from " + offset);
 				hut.set(beside, Blocks.STONE);
 				hut.set(groundBeside, Blocks.STONE);
 			}

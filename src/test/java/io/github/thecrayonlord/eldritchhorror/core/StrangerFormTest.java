@@ -40,6 +40,13 @@ class StrangerFormTest {
 	}
 
 	@Test
+	void eachFormIsAsWideAsItsModel() {
+		assertEquals(0.45, StrangerForm.HAT_AND_COAT.halfWidth());
+		assertEquals(0.45, StrangerForm.ALMOST_VILLAGER.halfWidth());
+		assertEquals(0.4, StrangerForm.TALL_PALE.halfWidth());
+	}
+
+	@Test
 	void theLowSanityTierIsASetting() {
 		JsonObject json = new Gson().toJsonTree(config).getAsJsonObject();
 		json.addProperty("strangerLowSanityTier", 1);
