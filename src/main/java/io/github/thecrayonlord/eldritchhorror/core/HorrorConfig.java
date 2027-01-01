@@ -117,7 +117,40 @@ public record HorrorConfig(
 		/* How near to it, in degrees, the player must look to have seen it at the window. */
 		int strangerSeenAngle,
 		/* The chance, from 0 to 1, that it leaves something behind. */
-		double strangerLeaveChance) {
+		double strangerLeaveChance,
+		/* The stage from which night-gaunts hunt, and the time between one player's visits from them. */
+		int gauntFromStage,
+		int gauntMinSeconds,
+		int gauntMaxSeconds,
+		/* The stage from which they come in pairs (8 is never), and how many can be near one player at once. */
+		int gauntPairFromStage,
+		int gauntMaxNearPlayer,
+		/* How far off and how high above the player, in blocks, one appears. */
+		int gauntSpawnDistance,
+		int gauntSpawnHeight,
+		double gauntHealth,
+		/* How fast one flies alone, and with a player, in blocks per tick. */
+		double gauntFlySpeed,
+		double gauntCarrySpeed,
+		/* How near it must be to take hold of a player, in blocks. */
+		double gauntGrabReach,
+		/* How high above the ground it carries, and how far from where it took them, in blocks. */
+		int gauntCarryHeight,
+		int gauntCarryMinDistance,
+		int gauntCarryMaxDistance,
+		/* How high above the ground, in blocks, it lets go. */
+		int gauntDropHeight,
+		/* How much damage makes it let go early. */
+		double gauntReleaseDamage,
+		/* How long it hunts with nobody to take before it leaves. */
+		int gauntPatienceSeconds,
+		/* How long past its distance it looks for safe ground before it comes down anyway. */
+		int gauntDropSearchSeconds,
+		/* How many gaunt hides one drops. */
+		int gauntHideMin,
+		int gauntHideMax,
+		/* How near a warding lantern, in blocks, they will not swoop. */
+		int gauntLanternRadius) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -141,6 +174,13 @@ public record HorrorConfig(
 	/* About half of the night. */
 	private static final int MAX_DUSK_TICKS = 6000;
 	private static final int MAX_SANITY_TIER = 3;
+	private static final int MAX_STAGE = STAGE_THRESHOLD_COUNT + 1;
+	private static final int MAX_GAUNT_SECONDS = 2 * 60 * 60;
+	private static final double MIN_GAUNT_SPEED = 0.05;
+	private static final double MAX_GAUNT_SPEED = 3;
+	private static final int MAX_GAUNT_CARRY_DISTANCE = 1000;
+	/* A fall from much higher than this would kill an unarmoured player. */
+	private static final int MAX_GAUNT_DROP_HEIGHT = 23;
 
 	public HorrorConfig {
 		if (stageThresholds != null) {
@@ -165,7 +205,8 @@ public record HorrorConfig(
 				48,
 				4.5, 9.0, 0.5, 5, 1.0, 0.36,
 				10, 1, 2,
-				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25);
+				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25,
+				3, 240, 600, 5, 2, 48, 24, 30.0, 0.5, 0.9, 1.5, 18, 120, 220, 9, 10.0, 30, 5, 0, 2, 12);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -272,6 +313,31 @@ public record HorrorConfig(
 			windowVanish = d.strangerWindowVanishDistance;
 		}
 
+		int gauntMin = between(gauntMinSeconds, 10, MAX_GAUNT_SECONDS, d.gauntMinSeconds);
+		int gauntMax = between(gauntMaxSeconds, 10, MAX_GAUNT_SECONDS, d.gauntMaxSeconds);
+		if (gauntMin > gauntMax) {
+			gauntMin = d.gauntMinSeconds;
+			gauntMax = d.gauntMaxSeconds;
+		}
+		int carryNearest = between(gauntCarryMinDistance, 8, MAX_GAUNT_CARRY_DISTANCE, d.gauntCarryMinDistance);
+		int carryFarthest = between(gauntCarryMaxDistance, 8, MAX_GAUNT_CARRY_DISTANCE, d.gauntCarryMaxDistance);
+		if (carryNearest > carryFarthest) {
+			carryNearest = d.gauntCarryMinDistance;
+			carryFarthest = d.gauntCarryMaxDistance;
+		}
+		int carryHeight = between(gauntCarryHeight, 6, 64, d.gauntCarryHeight);
+		int dropHeight = between(gauntDropHeight, 0, MAX_GAUNT_DROP_HEIGHT, d.gauntDropHeight);
+		if (dropHeight >= carryHeight) {
+			carryHeight = d.gauntCarryHeight;
+			dropHeight = d.gauntDropHeight;
+		}
+		int hideMin = between(gauntHideMin, 0, MAX_STACK, d.gauntHideMin);
+		int hideMax = between(gauntHideMax, 0, MAX_STACK, d.gauntHideMax);
+		if (hideMin > hideMax) {
+			hideMin = d.gauntHideMin;
+			hideMax = d.gauntHideMax;
+		}
+
 		double max = positive(sanityMax, d.sanityMax);
 		double tier1 = positive(tier1Below, d.tier1Below);
 		double tier2 = positive(tier2Below, d.tier2Below);
@@ -360,7 +426,28 @@ public record HorrorConfig(
 				windowVanish,
 				between(strangerWindowLifetimeSeconds, 5, MAX_STRANGER_SECONDS, d.strangerWindowLifetimeSeconds),
 				between(strangerSeenAngle, 1, 90, d.strangerSeenAngle),
-				notNegative(strangerLeaveChance, 1, d.strangerLeaveChance));
+				notNegative(strangerLeaveChance, 1, d.strangerLeaveChance),
+				between(gauntFromStage, 1, MAX_STAGE, d.gauntFromStage),
+				gauntMin,
+				gauntMax,
+				between(gauntPairFromStage, 1, MAX_STAGE + 1, d.gauntPairFromStage),
+				between(gauntMaxNearPlayer, 1, 8, d.gauntMaxNearPlayer),
+				between(gauntSpawnDistance, 16, 96, d.gauntSpawnDistance),
+				between(gauntSpawnHeight, 8, 64, d.gauntSpawnHeight),
+				between(gauntHealth, 1, 1024, d.gauntHealth),
+				between(gauntFlySpeed, MIN_GAUNT_SPEED, MAX_GAUNT_SPEED, d.gauntFlySpeed),
+				between(gauntCarrySpeed, MIN_GAUNT_SPEED, MAX_GAUNT_SPEED, d.gauntCarrySpeed),
+				between(gauntGrabReach, 0.5, 6, d.gauntGrabReach),
+				carryHeight,
+				carryNearest,
+				carryFarthest,
+				dropHeight,
+				between(gauntReleaseDamage, 0, 1024, d.gauntReleaseDamage),
+				between(gauntPatienceSeconds, 1, 600, d.gauntPatienceSeconds),
+				between(gauntDropSearchSeconds, 0, 60, d.gauntDropSearchSeconds),
+				hideMin,
+				hideMax,
+				between(gauntLanternRadius, 1, 48, d.gauntLanternRadius));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {
@@ -410,6 +497,10 @@ public record HorrorConfig(
 	}
 
 	private static int between(int value, int min, int max, int fallback) {
+		return value >= min && value <= max ? value : fallback;
+	}
+
+	private static double between(double value, double min, double max, double fallback) {
 		return value >= min && value <= max ? value : fallback;
 	}
 

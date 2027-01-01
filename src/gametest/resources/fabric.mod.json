@@ -18,7 +18,8 @@
 			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherDirectorGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.PhantomGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.StrangerGameTest",
-			"io.github.thecrayonlord.eldritchhorror.gametest.StrangerWindowGameTest"
+			"io.github.thecrayonlord.eldritchhorror.gametest.StrangerWindowGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.GauntDropPointGameTest"
 		]
 	},
 	"depends": {

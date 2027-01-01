@@ -1,0 +1,173 @@
+package io.github.thecrayonlord.eldritchhorror.gametest;
+
+import io.github.thecrayonlord.eldritchhorror.world.GauntDropPoint;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Tests of where a player may be dropped. Each builds a small floor in the air of its own area, which is open to
+ * the sky so that nothing is above it, judges it at once and takes it away again.
+ */
+public class GauntDropPointGameTest {
+	/* The height, within the test area, of the floor that each scene is built on. */
+	private static final int FLOOR = 2;
+	private static final BlockPos CENTER = new BlockPos(3, FLOOR, 3);
+
+	@GameTest(skyAccess = true)
+	public void grassIsSafe(GameTestHelper helper) {
+		judge(helper, true, "grass", () -> floor(helper, Blocks.GRASS_BLOCK));
+		judge(helper, true, "short grass", () -> {
+			floor(helper, Blocks.GRASS_BLOCK);
+			helper.setBlock(CENTER.above(), Blocks.SHORT_GRASS);
+		});
+		helper.succeed();
+	}
+
+	@GameTest(skyAccess = true)
+	public void hazardsAreNotSafe(GameTestHelper helper) {
+		judge(helper, false, "a lava pool", () -> pool(helper, Blocks.LAVA, 1));
+		judge(helper, false, "a campfire", () -> onStone(helper, Blocks.CAMPFIRE));
+		judge(helper, false, "a soul campfire", () -> onStone(helper, Blocks.SOUL_CAMPFIRE));
+		judge(helper, false, "fire", () -> onStone(helper, Blocks.FIRE));
+		judge(helper, false, "magma", () -> floor(helper, Blocks.MAGMA_BLOCK));
+		judge(helper, false, "magma under shallow water", () -> {
+			floor(helper, Blocks.MAGMA_BLOCK);
+			helper.setBlock(CENTER.above(), Blocks.WATER);
+		});
+		judge(helper, false, "a cactus", () -> {
+			floor(helper, Blocks.SAND);
+			helper.setBlock(CENTER.above(), Blocks.CACTUS);
+		});
+		judge(helper, false, "a berry bush", () -> {
+			floor(helper, Blocks.GRASS_BLOCK);
+			helper.setBlock(CENTER.above(), Blocks.SWEET_BERRY_BUSH);
+		});
+		judge(helper, false, "powder snow", () -> onStone(helper, Blocks.POWDER_SNOW));
+		judge(helper, false, "a lava cauldron", () -> onStone(helper, Blocks.LAVA_CAULDRON));
+		helper.succeed();
+	}
+
+	@GameTest(skyAccess = true)
+	public void hazardsBesideTheLandingAreNotSafe(GameTestHelper helper) {
+		for (BlockPos beside : new BlockPos[] {CENTER.east(), CENTER.above().west(), CENTER.above(2).north(),
+				CENTER.above().south().east()}) {
+			judge(helper, false, "magma at " + beside, () -> {
+				floor(helper, Blocks.STONE);
+				helper.setBlock(beside, Blocks.MAGMA_BLOCK);
+			});
+		}
+		judge(helper, true, "magma two blocks away", () -> {
+			floor(helper, Blocks.STONE);
+			helper.setBlock(CENTER.above().east(2), Blocks.MAGMA_BLOCK);
+		});
+		helper.succeed();
+	}
+
+	@GameTest(skyAccess = true)
+	public void onlySturdyFloorsAreSafe(GameTestHelper helper) {
+		judge(helper, false, "a tree canopy", () -> floor(helper, Blocks.OAK_LEAVES));
+		judge(helper, false, "a fence", () -> onStone(helper, Blocks.OAK_FENCE));
+		judge(helper, false, "something in the way", () -> onStone(helper, Blocks.TORCH));
+		helper.succeed();
+	}
+
+	@GameTest(skyAccess = true)
+	public void waterIsSafeWhenDeepOrOverAFloor(GameTestHelper helper) {
+		judge(helper, true, "deep water", () -> pool(helper, Blocks.WATER, 2));
+		judge(helper, true, "shallow water over stone", () -> pool(helper, Blocks.WATER, 1));
+		judge(helper, false, "shallow water over leaves", () -> {
+			floor(helper, Blocks.OAK_LEAVES);
+			helper.setBlock(CENTER.above(), Blocks.WATER);
+		});
+		helper.succeed();
+	}
+
+	/** The column is searched only down to the floor here, as the real bottom of the world is under the whole test. */
+	@GameTest(skyAccess = true)
+	public void nothingDownToTheBottomIsNotSafe(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Vec3 point = point(helper);
+		int floor = helper.absolutePos(CENTER).getY();
+		floor(helper, Blocks.STONE);
+		boolean onTheFloor = GauntDropPoint.isSafeBelow(level, point.x, point.z, floor);
+		boolean overNothing = GauntDropPoint.isSafeBelow(level, point.x, point.z, floor + 1);
+		clear(helper);
+		helper.assertTrue(onTheFloor, "a floor at the lowest height should count");
+		helper.assertFalse(overNothing, "an empty column should not be safe");
+		helper.succeed();
+	}
+
+	@GameTest
+	public void unloadedLandIsNotSafeAndStaysUnloaded(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Vec3 far = point(helper).add(100_000, 0, 100_000);
+		BlockPos spot = BlockPos.containing(far);
+		helper.assertFalse(GauntDropPoint.isSafeBelow(level, far.x, far.z), "unloaded land should not be safe");
+		helper.assertTrue(GauntDropPoint.groundHeight(level, far.x, far.z) == level.getMinY(), "no ground is known");
+		helper.assertFalse(level.isLoaded(spot), "asking should not load it");
+		helper.succeed();
+	}
+
+	@GameTest(skyAccess = true)
+	public void groundHeightIsTheTopOfWhatAFallWouldMeet(GameTestHelper helper) {
+		int floor = helper.absolutePos(CENTER).getY();
+		assertGround(helper, floor + 1, () -> floor(helper, Blocks.STONE));
+		assertGround(helper, floor + 1, () -> {
+			floor(helper, Blocks.GRASS_BLOCK);
+			helper.setBlock(CENTER.above(), Blocks.SHORT_GRASS);
+		});
+		assertGround(helper, floor + 0.5, () -> floor(helper, Blocks.STONE_SLAB));
+		assertGround(helper, floor + 1 + 8 / 9.0, () -> pool(helper, Blocks.WATER, 1));
+		helper.succeed();
+	}
+
+	private static void assertGround(GameTestHelper helper, double expected, Runnable build) {
+		Vec3 point = point(helper);
+		build.run();
+		double height = GauntDropPoint.groundHeight(helper.getLevel(), point.x, point.z);
+		clear(helper);
+		helper.assertTrue(Math.abs(height - expected) < 1e-4, "ground at " + height + ", not " + expected);
+	}
+
+	private static void judge(GameTestHelper helper, boolean safe, String what, Runnable build) {
+		Vec3 point = point(helper);
+		build.run();
+		boolean judged = GauntDropPoint.isSafeBelow(helper.getLevel(), point.x, point.z);
+		clear(helper);
+		helper.assertTrue(judged == safe, what + " should " + (safe ? "" : "not ") + "be safe");
+	}
+
+	private static Vec3 point(GameTestHelper helper) {
+		return Vec3.atCenterOf(helper.absolutePos(CENTER));
+	}
+
+	/** A floor of this block, three by three, around the center. */
+	private static void floor(GameTestHelper helper, Block block) {
+		BlockPos.betweenClosed(CENTER.offset(-1, 0, -1), CENTER.offset(1, 0, 1))
+				.forEach(pos -> helper.setBlock(pos, block));
+	}
+
+	private static void onStone(GameTestHelper helper, Block block) {
+		floor(helper, Blocks.STONE);
+		helper.setBlock(CENTER.above(), block);
+	}
+
+	/** A stone floor with this liquid on it, to this depth, walled in. */
+	private static void pool(GameTestHelper helper, Block liquid, int depth) {
+		floor(helper, Blocks.STONE);
+		for (BlockPos pos : BlockPos.betweenClosed(CENTER.offset(-2, 1, -2), CENTER.offset(2, depth, 2))) {
+			boolean wall = Math.abs(pos.getX() - CENTER.getX()) == 2 || Math.abs(pos.getZ() - CENTER.getZ()) == 2;
+			helper.setBlock(pos, wall ? Blocks.STONE : liquid);
+		}
+	}
+
+	private static void clear(GameTestHelper helper) {
+		BlockPos.betweenClosed(CENTER.offset(-2, 0, -2), CENTER.offset(2, 3, 2))
+				.forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+	}
+}

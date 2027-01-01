@@ -1,0 +1,25 @@
+package io.github.thecrayonlord.eldritchhorror.core;
+
+/** Whom a night-gaunt may take, how many come, and when one gives up. */
+public final class GauntRules {
+	private static final int TICKS_PER_SECOND = 20;
+
+	private GauntRules() {
+	}
+
+	/** Whether a night-gaunt may swoop at a player. The group's stage is the lowest among those close together. */
+	public static boolean mayTake(int groupStage, boolean night, boolean overworld, boolean openSky, boolean asleep,
+			boolean gliding, boolean creativeOrSpectator, boolean alreadyCarried, boolean nearLantern,
+			boolean screecherVisitNear, boolean peaceful, HorrorConfig c) {
+		return groupStage >= c.gauntFromStage() && night && overworld && openSky && !asleep && !gliding
+				&& !creativeOrSpectator && !alreadyCarried && !nearLantern && !screecherVisitNear && !peaceful;
+	}
+
+	public static int howMany(int groupStage, HorrorConfig c) {
+		return groupStage >= c.gauntPairFromStage() ? 2 : 1;
+	}
+
+	public static boolean givesUp(int ticksWithoutATarget, boolean dawn, HorrorConfig c) {
+		return dawn || ticksWithoutATarget >= c.gauntPatienceSeconds() * TICKS_PER_SECOND;
+	}
+}

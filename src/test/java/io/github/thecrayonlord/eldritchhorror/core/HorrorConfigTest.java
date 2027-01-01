@@ -103,6 +103,27 @@ class HorrorConfigTest {
 		assertEquals(40, c.strangerWindowLifetimeSeconds());
 		assertEquals(15, c.strangerSeenAngle());
 		assertEquals(0.25, c.strangerLeaveChance());
+		assertEquals(3, c.gauntFromStage());
+		assertEquals(240, c.gauntMinSeconds());
+		assertEquals(600, c.gauntMaxSeconds());
+		assertEquals(5, c.gauntPairFromStage());
+		assertEquals(2, c.gauntMaxNearPlayer());
+		assertEquals(48, c.gauntSpawnDistance());
+		assertEquals(24, c.gauntSpawnHeight());
+		assertEquals(30.0, c.gauntHealth());
+		assertEquals(0.5, c.gauntFlySpeed());
+		assertEquals(0.9, c.gauntCarrySpeed());
+		assertEquals(1.5, c.gauntGrabReach());
+		assertEquals(18, c.gauntCarryHeight());
+		assertEquals(120, c.gauntCarryMinDistance());
+		assertEquals(220, c.gauntCarryMaxDistance());
+		assertEquals(9, c.gauntDropHeight());
+		assertEquals(10.0, c.gauntReleaseDamage());
+		assertEquals(30, c.gauntPatienceSeconds());
+		assertEquals(5, c.gauntDropSearchSeconds());
+		assertEquals(0, c.gauntHideMin());
+		assertEquals(2, c.gauntHideMax());
+		assertEquals(12, c.gauntLanternRadius());
 	}
 
 	@Test
@@ -165,7 +186,11 @@ class HorrorConfigTest {
 			"strangerViewAngle, 180", "strangerSearchTries, 200", "strangerLowSanityTier, 3",
 			"strangerVillageDistance, 128", "strangerWindowChance, 1", "strangerWindowReach, 32",
 			"strangerWindowLifetimeSeconds, 600", "strangerLeaveChance, 1", "strangerDuskTicks, 6000",
-			"strangerSeenAngle, 90"})
+			"strangerSeenAngle, 90", "gauntFromStage, 7", "gauntMaxSeconds, 7200", "gauntPairFromStage, 8",
+			"gauntMaxNearPlayer, 8", "gauntSpawnDistance, 96", "gauntSpawnHeight, 64", "gauntHealth, 1024",
+			"gauntFlySpeed, 3", "gauntCarrySpeed, 3", "gauntGrabReach, 6", "gauntCarryHeight, 64",
+			"gauntCarryMaxDistance, 1000", "gauntReleaseDamage, 1024", "gauntPatienceSeconds, 600",
+			"gauntDropSearchSeconds, 60", "gauntHideMax, 64", "gauntLanternRadius, 48"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -336,6 +361,56 @@ class HorrorConfigTest {
 				"{\"strangerMinDistance\": 8, \"strangerMaxDistance\": 10, \"strangerSlipDistance\": 9}")) {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"gauntFromStage, 1, 0", "gauntMinSeconds, 10, 9", "gauntMaxSeconds, 10, 9", "gauntPairFromStage, 1, 0",
+			"gauntMaxNearPlayer, 1, 0", "gauntSpawnDistance, 16, 15", "gauntSpawnHeight, 8, 7", "gauntHealth, 1, 0.9",
+			"gauntFlySpeed, 0.05, 0.04", "gauntCarrySpeed, 0.05, 0.04", "gauntGrabReach, 0.5, 0.4",
+			"gauntCarryHeight, 6, 5", "gauntCarryMinDistance, 8, 7", "gauntCarryMaxDistance, 8, 7",
+			"gauntDropHeight, 0, -1", "gauntReleaseDamage, 0, -0.1", "gauntPatienceSeconds, 1, 0",
+			"gauntDropSearchSeconds, 0, -1", "gauntHideMin, 0, -1", "gauntHideMax, 0, -1",
+			"gauntLanternRadius, 1, 0"})
+	void sanitizedReplacesGauntValuesBelowTheirLimit(String field, double limit, double below) {
+		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
+		JsonObject json = GSON.fromJson(
+				"{\"gauntMinSeconds\": 10, \"gauntCarryMinDistance\": 8, \"gauntDropHeight\": 0}", JsonObject.class);
+		json.addProperty(field, limit);
+		assertEquals(limit, GSON.toJsonTree(sanitizedWith(json.toString())).getAsJsonObject().get(field).getAsDouble());
+		json.addProperty(field, below);
+		JsonObject sanitized = GSON.toJsonTree(sanitizedWith(json.toString())).getAsJsonObject();
+		assertEquals(GSON.toJsonTree(HorrorConfig.defaults()).getAsJsonObject().get(field), sanitized.get(field));
+	}
+
+	/** These may not be above the other half of their pair either, so that has to be raised to test their limit. */
+	@Test
+	void sanitizedLimitsTheGauntsSmallerValues() {
+		assertEquals(7200, sanitizedWith("{\"gauntMinSeconds\": 7200, \"gauntMaxSeconds\": 7200}").gauntMinSeconds());
+		assertEquals(HorrorConfig.defaults(),
+				sanitizedWith("{\"gauntMinSeconds\": 7201, \"gauntMaxSeconds\": 7201}"));
+		assertEquals(1000, sanitizedWith("{\"gauntCarryMinDistance\": 1000, \"gauntCarryMaxDistance\": 1000}")
+				.gauntCarryMinDistance());
+		assertEquals(HorrorConfig.defaults(),
+				sanitizedWith("{\"gauntCarryMinDistance\": 1001, \"gauntCarryMaxDistance\": 1001}"));
+		assertEquals(64, sanitizedWith("{\"gauntHideMin\": 64, \"gauntHideMax\": 64}").gauntHideMin());
+		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"gauntHideMin\": 65, \"gauntHideMax\": 65}"));
+		assertEquals(23, sanitizedWith("{\"gauntDropHeight\": 23, \"gauntCarryHeight\": 24}").gauntDropHeight());
+		HorrorConfig tooHigh = sanitizedWith("{\"gauntDropHeight\": 24, \"gauntCarryHeight\": 64}");
+		assertEquals(9, tooHigh.gauntDropHeight());
+		assertEquals(64, tooHigh.gauntCarryHeight());
+	}
+
+	@Test
+	void sanitizedResetsGauntPairsWhenCrossed() {
+		for (String bad : List.of("{\"gauntMinSeconds\": 601}", "{\"gauntMaxSeconds\": 239}",
+				"{\"gauntCarryMinDistance\": 221}", "{\"gauntCarryMaxDistance\": 119}", "{\"gauntHideMin\": 3}",
+				"{\"gauntDropHeight\": 18}", "{\"gauntCarryHeight\": 9}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		HorrorConfig close = sanitizedWith("{\"gauntDropHeight\": 5, \"gauntCarryHeight\": 6}");
+		assertEquals(5, close.gauntDropHeight());
+		assertEquals(6, close.gauntCarryHeight());
 	}
 
 	@Test
