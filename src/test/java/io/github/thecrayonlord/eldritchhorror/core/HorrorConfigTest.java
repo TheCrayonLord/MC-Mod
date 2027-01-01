@@ -120,7 +120,6 @@ class HorrorConfigTest {
 		assertEquals(9, c.gauntDropHeight());
 		assertEquals(10.0, c.gauntReleaseDamage());
 		assertEquals(30, c.gauntPatienceSeconds());
-		assertEquals(5, c.gauntDropSearchSeconds());
 		assertEquals(0, c.gauntHideMin());
 		assertEquals(2, c.gauntHideMax());
 		assertEquals(12, c.gauntLanternRadius());
@@ -190,7 +189,7 @@ class HorrorConfigTest {
 			"gauntMaxNearPlayer, 8", "gauntSpawnDistance, 96", "gauntSpawnHeight, 64", "gauntHealth, 1024",
 			"gauntFlySpeed, 3", "gauntCarrySpeed, 3", "gauntGrabReach, 6", "gauntCarryHeight, 64",
 			"gauntCarryMaxDistance, 1000", "gauntReleaseDamage, 1024", "gauntPatienceSeconds, 600",
-			"gauntDropSearchSeconds, 60", "gauntHideMax, 64", "gauntLanternRadius, 48"})
+			"gauntHideMax, 64", "gauntLanternRadius, 48"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -369,8 +368,8 @@ class HorrorConfigTest {
 			"gauntMaxNearPlayer, 1, 0", "gauntSpawnDistance, 16, 15", "gauntSpawnHeight, 8, 7", "gauntHealth, 1, 0.9",
 			"gauntFlySpeed, 0.05, 0.04", "gauntCarrySpeed, 0.05, 0.04", "gauntGrabReach, 0.5, 0.4",
 			"gauntCarryHeight, 6, 5", "gauntCarryMinDistance, 8, 7", "gauntCarryMaxDistance, 8, 7",
-			"gauntDropHeight, 0, -1", "gauntReleaseDamage, 0, -0.1", "gauntPatienceSeconds, 1, 0",
-			"gauntDropSearchSeconds, 0, -1", "gauntHideMin, 0, -1", "gauntHideMax, 0, -1",
+			"gauntDropHeight, 0, -1", "gauntReleaseDamage, 1, 0.9", "gauntPatienceSeconds, 1, 0",
+			"gauntHideMin, 0, -1", "gauntHideMax, 0, -1",
 			"gauntLanternRadius, 1, 0"})
 	void sanitizedReplacesGauntValuesBelowTheirLimit(String field, double limit, double below) {
 		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.

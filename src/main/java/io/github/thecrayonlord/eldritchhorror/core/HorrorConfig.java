@@ -144,8 +144,6 @@ public record HorrorConfig(
 		double gauntReleaseDamage,
 		/* How long it hunts with nobody to take before it leaves. */
 		int gauntPatienceSeconds,
-		/* How long past its distance it looks for safe ground before it comes down anyway. */
-		int gauntDropSearchSeconds,
 		/* How many gaunt hides one drops. */
 		int gauntHideMin,
 		int gauntHideMax,
@@ -206,7 +204,7 @@ public record HorrorConfig(
 				4.5, 9.0, 0.5, 5, 1.0, 0.36,
 				10, 1, 2,
 				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25,
-				3, 240, 600, 5, 2, 48, 24, 30.0, 0.5, 0.9, 1.5, 18, 120, 220, 9, 10.0, 30, 5, 0, 2, 12);
+				3, 240, 600, 5, 2, 48, 24, 30.0, 0.5, 0.9, 1.5, 18, 120, 220, 9, 10.0, 30, 0, 2, 12);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -442,9 +440,8 @@ public record HorrorConfig(
 				carryNearest,
 				carryFarthest,
 				dropHeight,
-				between(gauntReleaseDamage, 0, 1024, d.gauntReleaseDamage),
+				between(gauntReleaseDamage, 1, 1024, d.gauntReleaseDamage),
 				between(gauntPatienceSeconds, 1, 600, d.gauntPatienceSeconds),
-				between(gauntDropSearchSeconds, 0, 60, d.gauntDropSearchSeconds),
 				hideMin,
 				hideMax,
 				between(gauntLanternRadius, 1, 48, d.gauntLanternRadius));

@@ -15,12 +15,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 class GauntFlightTest {
 	private static final HorrorConfig C = HorrorConfig.defaults();
 	private static final GauntFlight.Plan PLAN = new GauntFlight.Plan(1, 0, 150);
-	/* The default drop search time, in ticks. */
-	private static final int SEARCH_TICKS = 100;
-
-	private static GauntFlight.Phase next(GauntFlight.Phase now, double height, double travelled, boolean safeBelow,
-			int ticksSearching) {
-		return GauntFlight.next(now, height, travelled, PLAN, safeBelow, ticksSearching, 0, C);
+	private static GauntFlight.Phase next(GauntFlight.Phase now, double height, double travelled, boolean safeBelow) {
+		return GauntFlight.next(now, height, travelled, PLAN, safeBelow, 0, C);
 	}
 
 	@ParameterizedTest
@@ -41,54 +37,48 @@ class GauntFlightTest {
 	@ParameterizedTest
 	@EnumSource(GauntFlight.Phase.class)
 	void enoughDamageMakesItLetGoAtAnyTime(GauntFlight.Phase now) {
-		assertEquals(DROP, GauntFlight.next(now, 12, 0, PLAN, false, 0, 10, C));
+		assertEquals(DROP, GauntFlight.next(now, 12, 0, PLAN, false, 10, C));
 	}
 
 	@Test
 	void lessDamageDoesNot() {
-		assertEquals(CLIMB, GauntFlight.next(CLIMB, 12, 0, PLAN, false, 0, 9.9, C));
+		assertEquals(CLIMB, GauntFlight.next(CLIMB, 12, 0, PLAN, false, 9.9, C));
 	}
 
 	@Test
 	void climbsToTheCarryHeight() {
-		assertEquals(CLIMB, next(CLIMB, 17.9, 0, true, 0));
-		assertEquals(CRUISE, next(CLIMB, 18, 0, true, 0));
+		assertEquals(CLIMB, next(CLIMB, 17.9, 0, true));
+		assertEquals(CRUISE, next(CLIMB, 18, 0, true));
 	}
 
 	@Test
 	void cruisesUntilItHasGoneFarEnough() {
-		assertEquals(CRUISE, next(CRUISE, 18, 149.9, true, 0));
-		assertEquals(DESCEND, next(CRUISE, 18, 150, true, 0));
+		assertEquals(CRUISE, next(CRUISE, 18, 149.9, true));
+		assertEquals(DESCEND, next(CRUISE, 18, 150, true));
 	}
 
 	@Test
-	void looksForSafeGroundBeforeItDescends() {
-		assertEquals(CRUISE, next(CRUISE, 18, 160, false, SEARCH_TICKS - 1));
-	}
-
-	@Test
-	void descendsAnywayWhenTheSearchTimeRunsOut() {
-		assertEquals(DESCEND, next(CRUISE, 18, 160, false, SEARCH_TICKS));
-		assertEquals(DESCEND, next(DESCEND, 14, 170, false, SEARCH_TICKS));
-		assertEquals(DROP, next(DESCEND, 9, 180, false, SEARCH_TICKS));
+	void fliesOnForAsLongAsTheGroundBelowIsUnsafe() {
+		assertEquals(CRUISE, next(CRUISE, 18, 150, false));
+		assertEquals(CRUISE, next(CRUISE, 9, 100_000, false));
 	}
 
 	@Test
 	void dropsAtTheDropHeight() {
-		assertEquals(DESCEND, next(DESCEND, 9.1, 160, true, 0));
-		assertEquals(DROP, next(DESCEND, 9, 160, true, 0));
-		assertEquals(DROP, next(DESCEND, 4, 160, true, 0));
+		assertEquals(DESCEND, next(DESCEND, 9.1, 160, true));
+		assertEquals(DROP, next(DESCEND, 9, 160, true));
+		assertEquals(DROP, next(DESCEND, 4, 160, true));
 	}
 
 	@Test
 	void cruisesOnWhenTheGroundBelowStopsBeingSafe() {
-		assertEquals(CRUISE, next(DESCEND, 14, 160, false, 0));
-		assertEquals(CRUISE, next(DESCEND, 9, 160, false, 0));
+		assertEquals(CRUISE, next(DESCEND, 14, 160, false));
+		assertEquals(CRUISE, next(DESCEND, 9, 160, false));
 	}
 
 	@Test
 	void aDropStaysADrop() {
-		assertEquals(DROP, next(DROP, 5, 160, false, 0));
+		assertEquals(DROP, next(DROP, 5, 160, false));
 	}
 
 	/** The game takes one point of health for each block fallen beyond the third. */

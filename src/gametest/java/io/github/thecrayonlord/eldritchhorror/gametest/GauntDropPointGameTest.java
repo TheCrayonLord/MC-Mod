@@ -17,6 +17,9 @@ public class GauntDropPointGameTest {
 	/* The height, within the test area, of the floor that each scene is built on. */
 	private static final int FLOOR = 2;
 	private static final BlockPos CENTER = new BlockPos(3, FLOOR, 3);
+	/* How far above the floor an overhang is, and the height that a column is judged from, above all of a scene. */
+	private static final int OVERHANG = 4;
+	private static final int ABOVE = 5;
 
 	@GameTest(skyAccess = true)
 	public void grassIsSafe(GameTestHelper helper) {
@@ -69,10 +72,25 @@ public class GauntDropPointGameTest {
 	}
 
 	@GameTest(skyAccess = true)
-	public void onlySturdyFloorsAreSafe(GameTestHelper helper) {
-		judge(helper, false, "a tree canopy", () -> floor(helper, Blocks.OAK_LEAVES));
-		judge(helper, false, "a fence", () -> onStone(helper, Blocks.OAK_FENCE));
+	public void anythingSolidToLandOnIsSafe(GameTestHelper helper) {
+		judge(helper, true, "a tree canopy", () -> floor(helper, Blocks.OAK_LEAVES));
+		judge(helper, true, "glass", () -> floor(helper, Blocks.GLASS));
+		judge(helper, true, "a slab", () -> floor(helper, Blocks.STONE_SLAB));
+		judge(helper, true, "a fence", () -> onStone(helper, Blocks.OAK_FENCE));
 		judge(helper, false, "something in the way", () -> onStone(helper, Blocks.TORCH));
+		helper.succeed();
+	}
+
+	/** A ladder at the side of its block catches nobody, so what is under it is what counts. */
+	@GameTest(skyAccess = true)
+	public void whatAFallWouldPassByDoesNotCount(GameTestHelper helper) {
+		Runnable ladder = () -> {
+			floor(helper, Blocks.MAGMA_BLOCK);
+			helper.setBlock(CENTER.above(3).south(), Blocks.STONE);
+			helper.setBlock(CENTER.above(3), Blocks.LADDER);
+		};
+		judge(helper, false, "magma under a ladder", ladder);
+		assertGround(helper, helper.absolutePos(CENTER).getY() + 1, ladder);
 		helper.succeed();
 	}
 
@@ -80,10 +98,28 @@ public class GauntDropPointGameTest {
 	public void waterIsSafeWhenDeepOrOverAFloor(GameTestHelper helper) {
 		judge(helper, true, "deep water", () -> pool(helper, Blocks.WATER, 2));
 		judge(helper, true, "shallow water over stone", () -> pool(helper, Blocks.WATER, 1));
-		judge(helper, false, "shallow water over leaves", () -> {
-			floor(helper, Blocks.OAK_LEAVES);
-			helper.setBlock(CENTER.above(), Blocks.WATER);
-		});
+		judge(helper, false, "shallow water over nothing", () -> helper.setBlock(CENTER.above(), Blocks.WATER));
+		helper.succeed();
+	}
+
+	/** An overhang of magma over a stone floor: what is judged is the first thing under the height asked about. */
+	@GameTest(skyAccess = true)
+	public void judgesWhatIsBelowTheHeightGivenNotTheTopOfTheColumn(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Vec3 above = point(helper);
+		Vec3 below = above.subtract(0, ABOVE - 2, 0);
+		int floor = helper.absolutePos(CENTER).getY();
+		floor(helper, Blocks.STONE);
+		helper.setBlock(CENTER.above(OVERHANG), Blocks.MAGMA_BLOCK);
+		boolean safeAbove = GauntDropPoint.isSafeBelow(level, above.x, above.y, above.z);
+		boolean safeBelow = GauntDropPoint.isSafeBelow(level, below.x, below.y, below.z);
+		double groundAbove = GauntDropPoint.groundHeight(level, above.x, above.y, above.z);
+		double groundBelow = GauntDropPoint.groundHeight(level, below.x, below.y, below.z);
+		clear(helper);
+		helper.assertFalse(safeAbove, "from above, the overhang is what is landed on");
+		helper.assertTrue(safeBelow, "from below it, the ground is");
+		helper.assertTrue(groundAbove == floor + OVERHANG + 1, "ground from above: " + groundAbove);
+		helper.assertTrue(groundBelow == floor + 1, "ground from below: " + groundBelow);
 		helper.succeed();
 	}
 
@@ -94,8 +130,8 @@ public class GauntDropPointGameTest {
 		Vec3 point = point(helper);
 		int floor = helper.absolutePos(CENTER).getY();
 		floor(helper, Blocks.STONE);
-		boolean onTheFloor = GauntDropPoint.isSafeBelow(level, point.x, point.z, floor);
-		boolean overNothing = GauntDropPoint.isSafeBelow(level, point.x, point.z, floor + 1);
+		boolean onTheFloor = GauntDropPoint.isSafeBelow(level, point.x, point.y, point.z, floor);
+		boolean overNothing = GauntDropPoint.isSafeBelow(level, point.x, point.y, point.z, floor + 1);
 		clear(helper);
 		helper.assertTrue(onTheFloor, "a floor at the lowest height should count");
 		helper.assertFalse(overNothing, "an empty column should not be safe");
@@ -107,8 +143,8 @@ public class GauntDropPointGameTest {
 		ServerLevel level = helper.getLevel();
 		Vec3 far = point(helper).add(100_000, 0, 100_000);
 		BlockPos spot = BlockPos.containing(far);
-		helper.assertFalse(GauntDropPoint.isSafeBelow(level, far.x, far.z), "unloaded land should not be safe");
-		helper.assertTrue(GauntDropPoint.groundHeight(level, far.x, far.z) == level.getMinY(), "no ground is known");
+		helper.assertFalse(GauntDropPoint.isSafeBelow(level, far.x, far.y, far.z), "unloaded land should not be safe");
+		helper.assertTrue(GauntDropPoint.groundHeight(level, far.x, far.y, far.z) == level.getMinY(), "no ground is known");
 		helper.assertFalse(level.isLoaded(spot), "asking should not load it");
 		helper.succeed();
 	}
@@ -129,7 +165,7 @@ public class GauntDropPointGameTest {
 	private static void assertGround(GameTestHelper helper, double expected, Runnable build) {
 		Vec3 point = point(helper);
 		build.run();
-		double height = GauntDropPoint.groundHeight(helper.getLevel(), point.x, point.z);
+		double height = GauntDropPoint.groundHeight(helper.getLevel(), point.x, point.y, point.z);
 		clear(helper);
 		helper.assertTrue(Math.abs(height - expected) < 1e-4, "ground at " + height + ", not " + expected);
 	}
@@ -137,13 +173,13 @@ public class GauntDropPointGameTest {
 	private static void judge(GameTestHelper helper, boolean safe, String what, Runnable build) {
 		Vec3 point = point(helper);
 		build.run();
-		boolean judged = GauntDropPoint.isSafeBelow(helper.getLevel(), point.x, point.z);
+		boolean judged = GauntDropPoint.isSafeBelow(helper.getLevel(), point.x, point.y, point.z);
 		clear(helper);
 		helper.assertTrue(judged == safe, what + " should " + (safe ? "" : "not ") + "be safe");
 	}
 
 	private static Vec3 point(GameTestHelper helper) {
-		return Vec3.atCenterOf(helper.absolutePos(CENTER));
+		return Vec3.atCenterOf(helper.absolutePos(CENTER.above(ABOVE)));
 	}
 
 	/** A floor of this block, three by three, around the center. */
@@ -167,7 +203,7 @@ public class GauntDropPointGameTest {
 	}
 
 	private static void clear(GameTestHelper helper) {
-		BlockPos.betweenClosed(CENTER.offset(-2, 0, -2), CENTER.offset(2, 3, 2))
+		BlockPos.betweenClosed(CENTER.offset(-2, 0, -2), CENTER.offset(2, OVERHANG, 2))
 				.forEach(pos -> helper.setBlock(pos, Blocks.AIR));
 	}
 }
