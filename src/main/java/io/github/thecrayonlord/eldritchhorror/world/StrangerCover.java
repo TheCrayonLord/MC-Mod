@@ -281,15 +281,15 @@ public final class StrangerCover {
 		Vec3 toPlayer = player.position().subtract(feet).horizontal().normalize();
 		Vec3 toSide = new Vec3(-toPlayer.z, 0, toPlayer.x).scale(window.form.halfWidth());
 		return Stream.of(feet, feet.add(toSide), feet.subtract(toSide))
-				.anyMatch(line -> heightsUpTo(headHeight(window.form))
+				.anyMatch(line -> heightsUpTo(window.form.height())
 						.anyMatch(height -> canSee(player, line, height)
 								&& !isGlassBetween(player, line.add(0, height, 0))));
 	}
 
-	/** Heights from its feet to its head, evenly spread and no more than half a block apart. */
-	private static DoubleStream heightsUpTo(double head) {
-		int steps = (int) Math.ceil((head - FEET) * 2);
-		return IntStream.rangeClosed(0, steps).mapToDouble(step -> Mth.lerp((double) step / steps, FEET, head));
+	/** Heights from its feet to this one, evenly spread and no more than half a block apart. */
+	private static DoubleStream heightsUpTo(double top) {
+		int steps = (int) Math.ceil((top - FEET) * 2);
+		return IntStream.rangeClosed(0, steps).mapToDouble(step -> Mth.lerp((double) step / steps, FEET, top));
 	}
 
 	/** Only for a point that {@link #canSee} has found in sight, as the land between is then loaded. */

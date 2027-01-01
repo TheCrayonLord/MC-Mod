@@ -19,6 +19,7 @@ class CarriedPlayerPoseTest {
 			AvatarRenderState player = carried(turn, false);
 			assertEquals(HEADING, player.bodyRot, "looking " + turn + " away from it");
 			assertFalse(player.isPassenger, "they should hang, not sit");
+			assertFalse(player.isCrouching, "nor crouch, which would also draw them lower");
 		}
 	}
 
@@ -41,6 +42,7 @@ class CarriedPlayerPoseTest {
 	private static AvatarRenderState carried(float turn, boolean upsideDown) {
 		AvatarRenderState player = new AvatarRenderState();
 		player.isPassenger = true;
+		player.isCrouching = true;
 		player.isUpsideDown = upsideDown;
 		CarriedPlayerPose.apply(player, HEADING, HEADING + turn);
 		return player;

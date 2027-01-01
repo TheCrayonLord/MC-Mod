@@ -54,6 +54,9 @@ public class GauntDropPointGameTest {
 			helper.setBlock(CENTER.above(), Blocks.SWEET_BERRY_BUSH);
 		});
 		judge(helper, false, "powder snow", () -> onStone(helper, Blocks.POWDER_SNOW));
+		for (Block spike : new Block[] {Blocks.POINTED_DRIPSTONE, Blocks.ICICLE, Blocks.SULFUR_SPIKE}) {
+			judge(helper, false, spike.toString(), () -> onStone(helper, spike));
+		}
 		judge(helper, false, "a lava cauldron", () -> onStone(helper, Blocks.LAVA_CAULDRON));
 		helper.succeed();
 	}

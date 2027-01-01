@@ -27,6 +27,15 @@ public final class GauntFlight {
 	}
 
 	/**
+	 * Whether it has found nowhere safe for so long that it should go back to where it took the player.
+	 *
+	 * @param outward how far it has flown, level, since it was last there
+	 */
+	public static boolean turnsBack(double outward, Plan plan, HorrorConfig c) {
+		return outward > c.gauntCarryTurnBackFactor() * plan.distance();
+	}
+
+	/**
 	 * The phase of a carry. It never lets go over unsafe ground unless made to: it flies on until the ground is safe.
 	 *
 	 * @param heightAboveGround how high the player is carried above the ground directly below

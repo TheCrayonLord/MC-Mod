@@ -35,6 +35,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -211,26 +212,47 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		}
 		Vec3 feet = c.player.position();
 		double height = feet.y - GauntDropPoint.groundHeight(level, feet.x, feet.y, feet.z);
-		boolean canSetDown = c.travelled >= c.plan.distance() && canSetDown(level, feet, height);
+		boolean canSetDown = c.travelled >= c.plan.distance() && canSetDown(level, c.player, height);
 		c.phase = GauntFlight.next(c.phase, height - HEIGHT_TOLERANCE, c.travelled, c.plan, canSetDown, c.damage, config);
 		double speed = config.gauntCarrySpeed();
 		switch (c.phase) {
 			case CLIMB -> fly(level, c.heading().scale(0.4).add(0, 0.9, 0).scale(speed));
-			case CRUISE -> flyOver(level, c.heading(), feet.y, feet.y - height + config.gauntCarryHeight(),
-					config.gauntCarryHeight(), speed);
+			case CRUISE -> cruise(level, c, feet, feet.y - height);
 			case DESCEND -> fly(level, new Vec3(0, -Math.min(speed, height - config.gauntDropHeight()), 0));
 			case DROP -> {
 				c.player.stopRiding();
 				return;
 			}
 		}
-		c.travelled += getDeltaMovement().horizontalDistance();
+		c.addDistance(getDeltaMovement().horizontalDistance());
+	}
+
+	/** Flies on or, if it has found nowhere to let go for too long, back to where it took the player and past there. */
+	private void cruise(ServerLevel level, GauntCarry c, Vec3 feet, double ground) {
+		double speed = config.gauntCarrySpeed();
+		// Over the void it keeps its height, or it would come back below the land that it left.
+		double height = ground > level.getMinY() ? ground + config.gauntCarryHeight() : feet.y;
+		c.returning |= GauntFlight.turnsBack(c.outward, c.plan, config);
+		if (c.returning) {
+			Vec3 back = c.from.subtract(feet).horizontal();
+			if (back.length() <= speed) {
+				// Right over the spot, so that a step past it cannot make it miss the only safe ground.
+				c.arrive();
+				fly(level, back);
+				return;
+			}
+			c.headBack(back);
+			height = Math.max(height, c.from.y + config.gauntCarryHeight());
+		}
+		flyOver(level, c.heading(), feet.y, height, config.gauntCarryHeight(), speed);
 	}
 
 	/** Whether the landing below is safe, and it can come down to where it lets go without touching anything. */
-	private boolean canSetDown(ServerLevel level, Vec3 feet, double height) {
+	private boolean canSetDown(ServerLevel level, ServerPlayer player, double height) {
+		Vec3 feet = player.position();
 		double lowest = feet.y - Math.max(0, height - config.gauntDropHeight());
-		return GauntDropPoint.isSafeBelow(level, feet.x, feet.y, feet.z)
+		return level.getWorldBorder().isWithinBounds(player.getBoundingBox())
+				&& GauntDropPoint.isSafeBelow(level, feet.x, feet.y, feet.z)
 				&& level.noBlockCollision(this, flyingBox().setMinY(lowest));
 	}
 
@@ -314,7 +336,12 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		}
 	}
 
-	private Vec3 wayRound(ServerLevel level, Vec3 wanted) {
+	private Vec3 wayRound(ServerLevel level, Vec3 unbounded) {
+		// The border reaches up for ever, so there is no climbing over it.
+		Vec3 wanted = withinBorder(level, unbounded);
+		if (carry != null && !wanted.equals(unbounded)) {
+			carry.turnInwards(unbounded, wanted);
+		}
 		// Land that is still loading is waited for.
 		if (!level.isPositionEntityTicking(BlockPos.containing(position().add(wanted)))) {
 			return Vec3.ZERO;
@@ -342,9 +369,18 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 
 	/** Whether it, and whoever it carries, can move by this much without touching a block or leaving the world's border. */
 	private boolean isClear(ServerLevel level, Vec3 movement) {
+		return level.noBlockCollision(this, flyingBox().expandTowards(movement))
+				&& withinBorder(level, movement).equals(movement);
+	}
+
+	/** This movement without what would take it, or whoever it carries, out past the world's border, or farther out. */
+	private Vec3 withinBorder(ServerLevel level, Vec3 movement) {
+		WorldBorder border = level.getWorldBorder();
 		AABB box = flyingBox();
-		return level.noBlockCollision(this, box.expandTowards(movement))
-				&& level.getWorldBorder().isWithinBounds(box.move(movement));
+		return new Vec3(
+				Math.clamp(movement.x, Math.min(0, border.getMinX() - box.minX), Math.max(0, border.getMaxX() - box.maxX)),
+				movement.y,
+				Math.clamp(movement.z, Math.min(0, border.getMinZ() - box.minZ), Math.max(0, border.getMaxZ() - box.maxZ)));
 	}
 
 	private AABB flyingBox() {

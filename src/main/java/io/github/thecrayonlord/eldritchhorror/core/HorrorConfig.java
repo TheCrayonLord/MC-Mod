@@ -146,6 +146,8 @@ public record HorrorConfig(
 		int gauntCarryHeight,
 		int gauntCarryMinDistance,
 		int gauntCarryMaxDistance,
+		/* With nowhere safe to let go by this many times the planned distance, it turns back to where it took them. */
+		int gauntCarryTurnBackFactor,
 		/* How high above the ground, in blocks, it lets go. */
 		int gauntDropHeight,
 		/* How much damage makes it let go early. */
@@ -184,6 +186,8 @@ public record HorrorConfig(
 	/* For each of the stranger's times that is counted in seconds. */
 	private static final int MAX_STRANGER_SECONDS = 600;
 	private static final int MAX_STRANGER_MIN_DISTANCE = 96;
+	/* It stands beyond its cover, which must be this much nearer than the farthest that it may be. */
+	private static final int STRANGER_DISTANCE_SPREAD = 2;
 	/* About half of the night. */
 	private static final int MAX_DUSK_TICKS = 6000;
 	private static final int MAX_SANITY_TIER = 3;
@@ -223,7 +227,7 @@ public record HorrorConfig(
 				4.5, 9.0, 0.5, 5, 1.0, 0.36,
 				10, 1, 2,
 				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25,
-				3, 240, 600, 5, 2, 96, 48, 24, 30.0, 0.5, 0.9, 1.5, 8, 16, 12, 10, 18, 120, 220, 9, 10.0, 30, 64, 10, 60,
+				3, 240, 600, 5, 2, 96, 48, 24, 30.0, 0.5, 0.9, 1.5, 8, 16, 12, 10, 18, 120, 220, 3, 9, 10.0, 30, 64, 10, 60,
 				0, 2, 12, 8);
 	}
 
@@ -315,10 +319,11 @@ public record HorrorConfig(
 			strangerMax = d.strangerMaxMinutes;
 		}
 		int strangerNearest = between(strangerMinDistance, 8, MAX_STRANGER_MIN_DISTANCE, d.strangerMinDistance);
-		int strangerFarthest = between(strangerMaxDistance, 8, MAX_RANGE, d.strangerMaxDistance);
+		int strangerFarthest = between(strangerMaxDistance, 8 + STRANGER_DISTANCE_SPREAD, MAX_RANGE, d.strangerMaxDistance);
 		int strangerSlip = between(strangerSlipDistance, 4, MAX_STRANGER_MIN_DISTANCE, d.strangerSlipDistance);
 		int strangerVanish = between(strangerVanishDistance, 1, MAX_STRANGER_MIN_DISTANCE, d.strangerVanishDistance);
-		if (strangerVanish > strangerSlip || strangerSlip > strangerNearest || strangerNearest > strangerFarthest) {
+		if (strangerVanish > strangerSlip || strangerSlip > strangerNearest
+				|| strangerNearest + STRANGER_DISTANCE_SPREAD > strangerFarthest) {
 			strangerNearest = d.strangerMinDistance;
 			strangerFarthest = d.strangerMaxDistance;
 			strangerSlip = d.strangerSlipDistance;
@@ -464,6 +469,7 @@ public record HorrorConfig(
 				carryHeight,
 				carryNearest,
 				carryFarthest,
+				between(gauntCarryTurnBackFactor, 2, 10, d.gauntCarryTurnBackFactor),
 				dropHeight,
 				between(gauntReleaseDamage, 1, 1024, d.gauntReleaseDamage),
 				between(gauntPatienceSeconds, 1, 600, d.gauntPatienceSeconds),

@@ -8,12 +8,12 @@ public final class GauntRules {
 	}
 
 	/** Whether a night-gaunt may swoop at a player. The group's stage is the lowest among those close together. */
-	public static boolean mayTake(int groupStage, boolean night, boolean overworld, boolean openSky, boolean asleep,
-			boolean gliding, boolean creativeOrSpectator, boolean alreadyCarried, boolean recentlyCarried,
-			boolean nearLantern, boolean screecherVisitNear, boolean peaceful, HorrorConfig c) {
-		return groupStage >= c.gauntFromStage() && night && overworld && openSky && !asleep && !gliding
-				&& !creativeOrSpectator && !alreadyCarried && !recentlyCarried && !nearLantern && !screecherVisitNear
-				&& !peaceful;
+	public static boolean mayTake(int groupStage, boolean night, boolean overworld, boolean openSky,
+			boolean eyesUnderWater, boolean asleep, boolean gliding, boolean creativeOrSpectator, boolean alreadyCarried,
+			boolean recentlyCarried, boolean nearLantern, boolean screecherVisitNear, boolean peaceful, HorrorConfig c) {
+		return groupStage >= c.gauntFromStage() && night && overworld && openSky && !eyesUnderWater
+				&& !asleep && !gliding && !creativeOrSpectator && !alreadyCarried && !recentlyCarried && !nearLantern
+				&& !screecherVisitNear && !peaceful;
 	}
 
 	public static int howMany(int groupStage, HorrorConfig c) {

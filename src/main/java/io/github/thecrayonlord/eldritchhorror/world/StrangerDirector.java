@@ -176,9 +176,12 @@ public final class StrangerDirector {
 		return found.isPresent();
 	}
 
-	/** Whether the player is alive and about in the Overworld, with no visit of the screecher near them. */
+	/**
+	 * Whether the player is alive and about in the Overworld, with no visit of the screecher near them and no
+	 * night-gaunt carrying them.
+	 */
 	public static boolean canCome(ServerPlayer p) {
-		return ScreecherDirector.isGoodTarget(p) && !ScreecherDirector.isVisitNear(p);
+		return ScreecherDirector.isGoodTarget(p) && !ScreecherDirector.isVisitNear(p) && !GauntDirector.isCarried(p);
 	}
 
 	public static boolean hasSighting(ServerPlayer p) {
@@ -232,7 +235,7 @@ public final class StrangerDirector {
 
 	private static void tickBehindCover(ServerPlayer p, BehindCover s, HorrorConfig c) {
 		s.ticksInPhase++;
-		// A viewer whom the screecher is near is as good as gone.
+		// A viewer whom the screecher is near, or a night-gaunt carries, is as good as gone.
 		boolean viewerGone = !canCome(p);
 		boolean coverStands = !viewerGone && StrangerCover.coverStands(p.level(), s.place);
 		boolean hideSpotInView = coverStands && StrangerCover.canSeeHidingSpot(p, s.place);

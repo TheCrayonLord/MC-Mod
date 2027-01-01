@@ -24,5 +24,7 @@ public final class CarriedPlayerPose {
 		player.yRot = player.isUpsideDown ? -headTurn : headTurn;
 		// This alone is what makes the game draw them sitting.
 		player.isPassenger = false;
+		// One who sneaks would also be drawn lower, out of the hands.
+		player.isCrouching = false;
 	}
 }

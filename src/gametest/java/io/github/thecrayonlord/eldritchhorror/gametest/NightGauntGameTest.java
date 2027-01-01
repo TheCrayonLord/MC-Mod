@@ -5,6 +5,7 @@ import static io.github.thecrayonlord.eldritchhorror.gametest.GauntScene.TICKS_P
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.configWith;
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.block.ModBlocks;
 import io.github.thecrayonlord.eldritchhorror.core.GauntFlight;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
@@ -15,12 +16,14 @@ import io.github.thecrayonlord.eldritchhorror.world.GauntDropPoint;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
+import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -53,6 +56,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -67,6 +71,9 @@ public class NightGauntGameTest {
 	private static final int UNLOADED_LAND = 5;
 	private static final int TIMEOUT = 2000;
 	private static final int RAVINE_DEPTH = 60;
+	private static final int ISLAND_HEIGHT = 40;
+	/** How far from the middle, in blocks, land is changed on which nobody can be set down. */
+	private static final int NEAR_LAND = 32;
 	/** A carry as short as the land that a test loads. */
 	private static final HorrorConfig SHORT = configWith("{\"gauntCarryMinDistance\": 40, \"gauntCarryMaxDistance\": 40}");
 	/** By default there may be none. */
@@ -215,6 +222,32 @@ public class NightGauntGameTest {
 		scene.summon();
 		scene.pass(15 * TICKS_PER_SECOND);
 		scene.helper.assertFalse(GauntDirector.isCarried(scene.player), "it should not take " + whom);
+	}
+
+	/** Two blocks of water over the sea bed, and then one, out of which they look as a swimmer does. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void notADiver(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		GauntScene.run(helper, scene -> {
+			BlockPos feet = BlockPos.containing(scene.start);
+			scene.set(feet, Blocks.WATER);
+			scene.set(feet.above(), Blocks.WATER);
+			scene.pass(1);
+			helper.assertTrue(NightTracker.hasOpenSky(scene.level, feet.above()), "the water should be under open sky");
+			helper.assertFalse(GauntDirector.mayTake(scene.player, c), "none should come for a diver");
+			NightGauntEntity gaunt = scene.summon();
+			while (!gaunt.isLeaving()) {
+				scene.player.setAirSupply(scene.player.getMaxAirSupply());
+				scene.tick();
+				helper.assertFalse(GauntDirector.isCarried(scene.player), "it should not dive for them");
+				helper.assertTrue(gaunt.getY() > scene.start.y + 4, "it should keep above the water");
+				helper.assertTrue(gaunt.tickCount <= c.gauntPatienceSeconds() * TICKS_PER_SECOND + 1, "it should give up");
+			}
+			scene.set(feet.above(), Blocks.AIR);
+			scene.pass(1);
+			helper.assertTrue(scene.player.isInWater(), "they should be in the water still");
+			scene.summonAndBeCarried(c);
+		});
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
@@ -389,6 +422,160 @@ public class NightGauntGameTest {
 			scene.fall();
 			helper.assertFalse(player.isAlive(), "an ordinary fall as deep should kill");
 		});
+	}
+
+	/** A tip adds to a fall and doubles what it does, and its damage is not that of a fall. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aReleaseOverDripstoneIsSurvivable(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		GauntScene.run(helper, scene -> {
+			ServerPlayer player = scene.player;
+			NightGauntEntity gaunt = scene.summonAndBeCarried(c);
+			BlockPos tip = BlockPos.containing(scene.start);
+			scene.set(tip, Blocks.POINTED_DRIPSTONE);
+			gaunt.discard();
+			for (int height : new int[] {c.gauntDropHeight(), 30}) {
+				player.setHealth(player.getMaxHealth());
+				// Or the second fall would count as part of the first blow.
+				player.damageCooldownTime = 0;
+				player.setOnGround(false);
+				player.resetFallDistance();
+				GauntDirector.onReleased(player, c);
+				TestPlayers.moveTo(player, Vec3.atBottomCenterOf(tip.above(height)));
+				scene.fall();
+				helper.assertTrue(player.getY() < tip.getY() + 1, "they should land on the tip");
+				float lost = player.getMaxHealth() - player.getHealth();
+				helper.assertTrue(player.isAlive() && lost == c.gauntCarryHeight() - 3,
+						"health lost from " + height + " blocks: " + lost);
+			}
+		});
+	}
+
+	/** The pickup point is the only safe ground anywhere about. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void turnsBackIfThereIsNoSafeGround(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> assertBroughtBack(scene, () -> {
+			BlockPos ground = BlockPos.containing(scene.start).below();
+			forEachAround(ground, 2, pos -> scene.set(pos, Blocks.MAGMA_BLOCK));
+		}));
+	}
+
+	/** An island in the void, high above its bottom: with no ground below, it must not sink under the island. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void turnsBackOverTheVoid(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> {
+			BlockPos island = BlockPos.containing(scene.start).above(ISLAND_HEIGHT - 1);
+			BlockPos.betweenClosed(island.offset(-1, 0, -1), island.offset(1, 0, 1)).forEach(pos -> scene.set(pos, Blocks.STONE));
+			TestPlayers.moveTo(scene.player, Vec3.atBottomCenterOf(island.above()));
+			assertBroughtBack(scene, () -> forEachAround(BlockPos.containing(scene.start).below(), 1, pos -> {
+				for (BlockPos down = pos; down.getY() >= scene.level.getMinY(); down = down.below()) {
+					scene.set(down, Blocks.AIR);
+				}
+			}));
+		});
+	}
+
+	/** Each block at this height within reach of the shortest carry, but for those this near the middle. */
+	private static void forEachAround(BlockPos middle, int spared, Consumer<BlockPos> change) {
+		BlockPos.betweenClosedStream(middle.offset(-NEAR_LAND, 0, -NEAR_LAND), middle.offset(NEAR_LAND, 0, NEAR_LAND))
+				.map(BlockPos::immutable)
+				.filter(pos -> Math.max(Math.abs(pos.getX() - middle.getX()), Math.abs(pos.getZ() - middle.getZ())) > spared)
+				.forEach(change);
+	}
+
+	private static void assertBroughtBack(GauntScene scene, Runnable spoilTheLand) {
+		HorrorConfig c = configWith("{\"gauntCarryMinDistance\": 8, \"gauntCarryMaxDistance\": 8, \"gauntCarryTurnBackFactor\": 2}");
+		GameTestHelper helper = scene.helper;
+		Vec3 from = scene.player.position();
+		NightGauntEntity gaunt = scene.summonAndBeCarried(c);
+		spoilTheLand.run();
+		double farthest = 0;
+		while (GauntDirector.isCarried(scene.player)) {
+			scene.tick();
+			double away = scene.player.position().subtract(from).horizontalDistance();
+			farthest = Math.max(farthest, away);
+			helper.assertTrue(away < NEAR_LAND - 4, "it should have turned back; it came " + away);
+			helper.assertTrue(gaunt.tickCount < 60 * TICKS_PER_SECOND, "it should let go");
+		}
+		helper.assertTrue(farthest > 2 * 8 - 1, "it should look for other ground first, as far as " + farthest);
+		double away = scene.player.position().subtract(from).horizontalDistance();
+		helper.assertTrue(away < 4, "blocks from where it took them: " + away);
+		helper.assertTrue(GauntDropPoint.isSafeBelow(scene.level, scene.player.getX(), scene.player.getY(), scene.player.getZ()),
+				"what is below should be safe");
+		scene.fall();
+		helper.assertTrue(scene.player.isAlive() && Math.abs(scene.player.getY() - from.y) < 1e-6, "they should be back");
+	}
+
+	/* The world's border */
+
+	/** Carried off again and again, as each goes its own way. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void staysWithinTheWorldBorder(GameTestHelper helper) {
+		HorrorConfig c = configWith("{\"gauntCarryMinDistance\": 40, \"gauntCarryMaxDistance\": 40, \"gauntGraceSeconds\": 0}");
+		GauntScene.run(helper, scene -> {
+			for (int i = 0; i < 5; i++) {
+				TestPlayers.moveTo(scene.player, scene.start);
+				scene.player.setHealth(scene.player.getMaxHealth());
+				NightGauntEntity gaunt = scene.summonAndBeCarried(c);
+				withBorder(scene, scene.start, 30, () -> assertSetDownWithinTheBorder(scene, gaunt, c));
+				gaunt.discard();
+			}
+		});
+	}
+
+	/** With their back to it, so that there is no room beside them on that side. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void huntsBesideTheWorldBorder(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		GauntScene.run(helper, scene -> withBorder(scene, scene.start.add(-99.65, 0, 0), 200, () -> {
+			BlockPos lantern = BlockPos.containing(scene.start).west(3);
+			scene.set(lantern, ModBlocks.WARDING_LANTERN);
+			NightGauntEntity circling = scene.summon();
+			while (!circling.isLeaving()) {
+				scene.tick();
+				if (circling.tickCount > c.gauntPatienceSeconds() * TICKS_PER_SECOND / 2) {
+					double above = circling.getY() - scene.start.y;
+					helper.assertTrue(Math.abs(above - c.gauntCircleHeight()) < 2, "it should circle, not climb to " + above);
+				}
+				assertWithinTheBorder(scene, circling.getBoundingBox());
+			}
+			circling.discard();
+			scene.set(lantern, Blocks.AIR);
+			NightGauntEntity gaunt = scene.summonAndBeCarried(SHORT);
+			assertSetDownWithinTheBorder(scene, gaunt, SHORT);
+		}));
+	}
+
+	private static void assertSetDownWithinTheBorder(GauntScene scene, NightGauntEntity gaunt, HorrorConfig c) {
+		while (GauntDirector.isCarried(scene.player)) {
+			scene.tick();
+			scene.helper.assertTrue(scene.height() < c.gauntCarryHeight() + 2, "it should not climb to " + scene.height());
+			assertWithinTheBorder(scene, scene.player.getBoundingBox());
+			scene.helper.assertTrue(gaunt.tickCount < 90 * TICKS_PER_SECOND, "it should let go");
+		}
+		scene.fall();
+		scene.helper.assertTrue(scene.player.isAlive(), "they should live");
+	}
+
+	private static void assertWithinTheBorder(GauntScene scene, AABB box) {
+		// Rounding can put the last of a box a hair past the line.
+		scene.helper.assertTrue(scene.level.getWorldBorder().isWithinBounds(box.deflate(1e-3)), "it should stay within the border");
+	}
+
+	/** Runs this with the world ending so many blocks apart round a place, and puts the border back. */
+	private static void withBorder(GauntScene scene, Vec3 center, double size, Runnable body) {
+		WorldBorder border = scene.level.getWorldBorder();
+		double x = border.getCenterX();
+		double z = border.getCenterZ();
+		double before = border.getSize();
+		try {
+			border.setCenter(center.x, center.z);
+			border.setSize(size);
+			body.run();
+		} finally {
+			border.setCenter(x, z);
+			border.setSize(before);
+		}
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
@@ -566,6 +753,27 @@ public class NightGauntGameTest {
 		return (int) TestPlayers.takePacketsSentTo(player, Packet.class).stream()
 				.filter(packet -> packet instanceof ClientboundSoundPacket || packet instanceof ClientboundSoundEntityPacket)
 				.count();
+	}
+
+	/** A trunk to hide behind stands in front of them all the time. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void noStrangerWhileCarried(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> {
+			ServerPlayer player = scene.player;
+			BlockPos trunk = BlockPos.containing(scene.start).south(30);
+			for (int y = 0; y < 3; y++) {
+				scene.set(trunk.above(y), Blocks.OAK_LOG);
+			}
+			helper.assertTrue(StrangerDirector.appear(player), "the stranger should come to them on the ground");
+			StrangerDirector.tick(player);
+			helper.assertTrue(StrangerDirector.hasSighting(player), "and stay");
+			NightGauntEntity gaunt = scene.summonAndBeCarried(EldritchHorror.config());
+			StrangerDirector.tick(player);
+			helper.assertFalse(StrangerDirector.hasSighting(player), "until they are taken");
+			helper.assertFalse(StrangerDirector.canCome(player), "nor should it come while they are carried");
+			gaunt.discard();
+			helper.assertTrue(StrangerDirector.canCome(player), "but it may once they are let go");
+		});
 	}
 
 	/* Being killed */

@@ -12,6 +12,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SpeleothemBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -174,6 +175,8 @@ public final class GauntDropPoint {
 				|| state.is(Blocks.MAGMA_BLOCK)
 				|| state.is(Blocks.CACTUS)
 				|| state.is(Blocks.SWEET_BERRY_BUSH)
-				|| state.is(Blocks.POWDER_SNOW);
+				|| state.is(Blocks.POWDER_SNOW)
+				// Pointed dripstone and its like.
+				|| state.getBlock() instanceof SpeleothemBlock;
 	}
 }

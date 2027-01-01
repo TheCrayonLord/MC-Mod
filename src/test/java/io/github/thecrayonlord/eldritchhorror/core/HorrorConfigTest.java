@@ -117,6 +117,7 @@ class HorrorConfigTest {
 		assertEquals(18, c.gauntCarryHeight());
 		assertEquals(120, c.gauntCarryMinDistance());
 		assertEquals(220, c.gauntCarryMaxDistance());
+		assertEquals(3, c.gauntCarryTurnBackFactor());
 		assertEquals(9, c.gauntDropHeight());
 		assertEquals(10.0, c.gauntReleaseDamage());
 		assertEquals(30, c.gauntPatienceSeconds());
@@ -197,7 +198,8 @@ class HorrorConfigTest {
 			"strangerSeenAngle, 90", "gauntFromStage, 7", "gauntMaxSeconds, 7200", "gauntPairFromStage, 8",
 			"gauntMaxNearPlayer, 8", "gauntSpawnDistance, 96", "gauntSpawnHeight, 64", "gauntHealth, 1024",
 			"gauntFlySpeed, 3", "gauntCarrySpeed, 3", "gauntGrabReach, 6", "gauntCarryHeight, 20",
-			"gauntCarryMaxDistance, 1000", "gauntReleaseDamage, 1024", "gauntPatienceSeconds, 600",
+			"gauntCarryMaxDistance, 1000", "gauntCarryTurnBackFactor, 10", "gauntReleaseDamage, 1024",
+			"gauntPatienceSeconds, 600",
 			"gauntHideMax, 64", "gauntLanternRadius, 48",
 			"gauntApproachHeight, 64", "gauntSwoopDistance, 64", "gauntCircleHeight, 64", "gauntCircleRadius, 48",
 			"gauntLeaveDistance, 256", "gauntLeaveSeconds, 120", "gauntCapRadius, 256", "gauntLandingSearch, 32",
@@ -328,7 +330,7 @@ class HorrorConfigTest {
 	@ParameterizedTest
 	@CsvSource({
 			"strangerMinMinutes, 1", "strangerMaxMinutes, 1", "strangerRetrySeconds, 5", "strangerMinDistance, 8",
-			"strangerMaxDistance, 8", "strangerSlipDistance, 4", "strangerSlipTicks, 5",
+			"strangerMaxDistance, 10", "strangerSlipDistance, 4", "strangerSlipTicks, 5",
 			"strangerLifetimeSeconds, 5", "strangerViewAngle, 10", "strangerSearchTries, 1",
 			"strangerLowSanityTier, 1", "strangerVillageDistance, 8", "strangerWindowChance, 0",
 			"strangerWindowReach, 3", "strangerWindowVanishDistance, 1", "strangerWindowLifetimeSeconds, 5",
@@ -353,7 +355,7 @@ class HorrorConfigTest {
 				.strangerMinMinutes());
 		assertEquals(HorrorConfig.defaults(),
 				sanitizedWith("{\"strangerMinMinutes\": 601, \"strangerMaxMinutes\": 601}"));
-		assertEquals(96, sanitizedWith("{\"strangerMinDistance\": 96, \"strangerMaxDistance\": 96}")
+		assertEquals(96, sanitizedWith("{\"strangerMinDistance\": 96, \"strangerMaxDistance\": 98}")
 				.strangerMinDistance());
 		assertEquals(24, sanitizedWith("{\"strangerMinDistance\": 97, \"strangerMaxDistance\": 128}")
 				.strangerMinDistance());
@@ -365,13 +367,18 @@ class HorrorConfigTest {
 	@Test
 	void sanitizedResetsStrangerPairsWhenCrossed() {
 		for (String bad : List.of("{\"strangerMaxMinutes\": 19}", "{\"strangerMinMinutes\": 46}",
-				"{\"strangerMaxDistance\": 23}", "{\"strangerMinDistance\": 49}", "{\"strangerSlipDistance\": 25}",
+				"{\"strangerMaxDistance\": 23}", "{\"strangerMaxDistance\": 24}", "{\"strangerMaxDistance\": 25}",
+				"{\"strangerMinDistance\": 49}", "{\"strangerSlipDistance\": 25}",
 				"{\"strangerWindowVanishDistance\": 11}", "{\"strangerWindowReach\": 4, \"strangerWindowVanishDistance\": 5}",
 				"{\"strangerVanishDistance\": 19}", "{\"strangerSlipDistance\": 7}",
 				// Resetting only the crossed two would leave the nearest distance above the farthest.
 				"{\"strangerMinDistance\": 8, \"strangerMaxDistance\": 10, \"strangerSlipDistance\": 9}")) {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
+		// With less than two blocks between them there is no room for a place to stand.
+		HorrorConfig narrow = sanitizedWith("{\"strangerMaxDistance\": 26}");
+		assertEquals(24, narrow.strangerMinDistance());
+		assertEquals(26, narrow.strangerMaxDistance());
 	}
 
 	@ParameterizedTest
@@ -380,7 +387,8 @@ class HorrorConfigTest {
 			"gauntMaxNearPlayer, 1, 0", "gauntSpawnDistance, 16, 15", "gauntSpawnHeight, 8, 7", "gauntHealth, 1, 0.9",
 			"gauntFlySpeed, 0.05, 0.04", "gauntCarrySpeed, 0.05, 0.04", "gauntGrabReach, 0.5, 0.4",
 			"gauntCarryHeight, 6, 5", "gauntCarryMinDistance, 8, 7", "gauntCarryMaxDistance, 8, 7",
-			"gauntDropHeight, 0, -1", "gauntReleaseDamage, 1, 0.9", "gauntPatienceSeconds, 1, 0",
+			"gauntCarryTurnBackFactor, 2, 1", "gauntDropHeight, 0, -1", "gauntReleaseDamage, 1, 0.9",
+			"gauntPatienceSeconds, 1, 0",
 			"gauntHideMin, 0, -1", "gauntHideMax, 0, -1",
 			"gauntLanternRadius, 1, 0",
 			"gauntApproachHeight, 2, 1", "gauntSwoopDistance, 4, 3", "gauntCircleHeight, 4, 3",

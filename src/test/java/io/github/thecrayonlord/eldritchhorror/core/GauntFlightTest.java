@@ -5,6 +5,7 @@ import static io.github.thecrayonlord.eldritchhorror.core.GauntFlight.Phase.CRUI
 import static io.github.thecrayonlord.eldritchhorror.core.GauntFlight.Phase.DESCEND;
 import static io.github.thecrayonlord.eldritchhorror.core.GauntFlight.Phase.DROP;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,15 @@ class GauntFlightTest {
 	void fliesOnForAsLongAsTheGroundBelowIsUnsafe() {
 		assertEquals(CRUISE, next(CRUISE, 18, 150, false));
 		assertEquals(CRUISE, next(CRUISE, 9, 100_000, false));
+	}
+
+	@Test
+	void turnsBackOnceItHasFlownTooFarForItsPlan() {
+		assertFalse(GauntFlight.turnsBack(3 * 150, PLAN, C));
+		assertTrue(GauntFlight.turnsBack(3 * 150 + 0.1, PLAN, C));
+		HorrorConfig sooner = GauntConfigs.with("gauntCarryTurnBackFactor", 2);
+		assertFalse(GauntFlight.turnsBack(300, PLAN, sooner));
+		assertTrue(GauntFlight.turnsBack(300.1, PLAN, sooner));
 	}
 
 	@Test

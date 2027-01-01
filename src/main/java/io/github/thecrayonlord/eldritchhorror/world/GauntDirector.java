@@ -22,6 +22,7 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
@@ -78,7 +79,9 @@ public final class GauntDirector {
 				!(entity instanceof ServerPlayer player && isCarried(player)
 						&& (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.FLY_INTO_WALL))));
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-				!(entity instanceof ServerPlayer player && source.is(DamageTypes.FALL) && easeLanding(player, source, amount)));
+				!(entity instanceof ServerPlayer player
+						&& (source.is(DamageTypes.FALL) || source.is(DamageTypes.STALAGMITE))
+						&& easeLanding(player, source, amount)));
 	}
 
 	private static void tickAll(MinecraftServer server) {
@@ -138,11 +141,12 @@ public final class GauntDirector {
 	/** Whether a night-gaunt may take this player where they are now. */
 	public static boolean mayTake(ServerPlayer p, HorrorConfig c) {
 		ServerLevel level = p.level();
-		// Asked every tick for everyone, so what is around them is looked at only if all else allows it.
-		return p.isAlive() && !p.isRemoved() && mayTake(p, true, false, false, c) && mayTake(p,
-				NightTracker.hasOpenSky(level, BlockPos.containing(p.getEyePosition())),
-				WardingLanterns.isNear(level, p.blockPosition(), c.gauntLanternRadius()),
-				ScreecherDirector.isVisitNear(p), c);
+		// Asked every tick for everyone, so what is around them is looked at only if all else allows it, and the
+		// lanterns last.
+		return p.isAlive() && !p.isRemoved() && mayTake(p, true, false, false, c)
+				&& NightTracker.hasOpenSky(level, BlockPos.containing(p.getEyePosition()))
+				&& mayTake(p, true, WardingLanterns.isNear(level, p.blockPosition(), c.gauntLanternRadius()),
+						ScreecherDirector.isVisitNear(p), c);
 	}
 
 	private static boolean mayTake(ServerPlayer p, boolean openSky, boolean nearLantern, boolean visitNear,
@@ -153,6 +157,7 @@ public final class GauntDirector {
 				NightTracker.isNight(level),
 				level.dimension() == Level.OVERWORLD,
 				openSky,
+				p.isEyeInFluid(FluidTags.WATER),
 				p.isSleeping(),
 				p.isFallFlying(),
 				p.isCreative() || p.isSpectator(),
@@ -280,8 +285,9 @@ public final class GauntDirector {
 	}
 
 	/**
-	 * The last stretch of a fall is counted only as it ends, and can be several blocks. If that makes the landing
-	 * worse than its limit allows, deals what the limit allows in place of it and returns true.
+	 * The last stretch of a fall is counted only as it ends, and can be several blocks, and the tip of a pointed
+	 * dripstone makes any fall worse. If the landing is worse than its limit allows, deals what the limit allows in place of it
+	 * and returns true.
 	 */
 	private static boolean easeLanding(ServerPlayer p, DamageSource source, float damage) {
 		Integer limit = p.getAttached(FALL_LIMIT);

@@ -13,7 +13,9 @@ import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -23,6 +25,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
@@ -157,6 +160,8 @@ public class WardingLanternGameTest {
 		assertPlaced(helper, player, floor, Direction.UP, false);
 		player.setXRot(-90);
 		assertPlaced(helper, player, ceiling, Direction.DOWN, true);
+		helper.setBlock(floor.above(), Blocks.AIR);
+		helper.setBlock(ceiling.below(), Blocks.AIR);
 		helper.succeed();
 	}
 
@@ -180,6 +185,24 @@ public class WardingLanternGameTest {
 		helper.succeed();
 	}
 
+	/** As for the game's own recipes: having what it is made of is enough to be shown it. */
+	@GameTest
+	public void gauntHideUnlocksTheRecipe(GameTestHelper helper) {
+		ResourceKey<Recipe<?>> recipe = ResourceKey.create(Registries.RECIPE, EldritchHorror.id("warding_lantern"));
+		ServerPlayer player = TestPlayers.join(helper);
+		try {
+			player.getInventory().add(new ItemStack(Items.LANTERN));
+			player.inventoryMenu.broadcastChanges();
+			helper.assertFalse(player.getRecipeBook().contains(recipe), "a lantern alone should not unlock it");
+			player.getInventory().add(new ItemStack(ModItems.GAUNT_HIDE));
+			player.inventoryMenu.broadcastChanges();
+			helper.assertTrue(player.getRecipeBook().contains(recipe), "gaunt hide should unlock the recipe");
+		} finally {
+			TestPlayers.leave(player);
+		}
+		helper.succeed();
+	}
+
 	/** What a crafting table gives for these nine stacks, row by row. */
 	private static ItemStack craft(GameTestHelper helper, ItemStack... grid) {
 		ServerLevel level = helper.getLevel();
@@ -187,6 +210,16 @@ public class WardingLanternGameTest {
 		return level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
 				.map(recipe -> recipe.value().assemble(input))
 				.orElse(ItemStack.EMPTY);
+	}
+
+	/** An explosion finds it as hard to break as an ordinary lantern, and a hand does not. */
+	@GameTest
+	public void breaksAtOnceButResistsExplosions(GameTestHelper helper) {
+		helper.assertValueEqual(ModBlocks.WARDING_LANTERN.getExplosionResistance(), Blocks.LANTERN.getExplosionResistance(),
+				"resistance to explosions");
+		helper.assertValueEqual(ModBlocks.WARDING_LANTERN.getExplosionResistance(), 3.5F, "resistance to explosions");
+		helper.assertValueEqual(ModBlocks.WARDING_LANTERN.defaultDestroyTime(), 0F, "time to break it");
+		helper.succeed();
 	}
 
 	@GameTest

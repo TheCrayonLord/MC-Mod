@@ -19,7 +19,8 @@ public final class ModBlocks {
 			BlockBehaviour.Properties.of()
 					.mapColor(MapColor.COLOR_BLACK)
 					.forceSolidOn()
-					.instabreak()
+					// It breaks at one touch, but resists explosions as an ordinary lantern does.
+					.strength(0.0F, 3.5F)
 					.sound(BlockSoundSets.LANTERN)
 					.lightLevel(state -> 10)
 					.noOcclusion()

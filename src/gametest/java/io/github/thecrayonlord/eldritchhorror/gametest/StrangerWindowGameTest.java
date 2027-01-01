@@ -312,13 +312,14 @@ public class StrangerWindowGameTest {
 		});
 	}
 
-	/** The lower half of an opening shows its shoulders, and hides its head. */
+	/** The lower half of an opening shows its shoulders and hides its head, and the upper half shows only the top of it. */
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void theTallFormIsNeverSeenAboveTheGlass(GameTestHelper helper) {
 		BlockState upperHalf = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+		BlockState lowerHalf = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
 		withHut(helper, hut -> {
 			setSanity(hut.scene, EldritchHorror.config().tier2Below() - 1);
-			for (BlockState opening : List.of(Blocks.AIR.defaultBlockState(), upperHalf)) {
+			for (BlockState opening : List.of(Blocks.AIR.defaultBlockState(), upperHalf, lowerHalf)) {
 				hut.appear();
 				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while the wall above the glass is whole");
 				hut.set(hut.window().above(), opening);
