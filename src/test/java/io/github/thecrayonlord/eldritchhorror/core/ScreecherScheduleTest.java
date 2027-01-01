@@ -44,6 +44,14 @@ class ScreecherScheduleTest {
 	}
 
 	@Test
+	void firstIntervalHasItsOwnRange() {
+		RandomGenerator rng = new Random(1);
+		var stats = IntStream.range(0, 10_000).map(i -> ScreecherSchedule.firstInterval(rng, CONFIG)).summaryStatistics();
+		assertEquals(1, stats.getMin());
+		assertEquals(3, stats.getMax());
+	}
+
+	@Test
 	void floorHoldsWhenTheConfiguredMaximumIsLow() {
 		var stats = draws(true, with("{\"screecherMinNights\": 4, \"screecherMaxNights\": 4}"));
 		assertEquals(3, stats.getMin());

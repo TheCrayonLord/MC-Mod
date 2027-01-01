@@ -46,6 +46,9 @@ public record HorrorConfig(
 		/* How long the player can look straight at a phantom, and how long one lasts if left alone. */
 		int phantomStareSeconds,
 		int phantomLifetimeTicks,
+		/* Nights from the first on which someone can hear it to its first visit, which is best heard only. */
+		int screecherFirstVisitMinNights,
+		int screecherFirstVisitMaxNights,
 		int screecherMinNights,
 		int screecherMaxNights,
 		double screecherDodgedFactor,
@@ -114,7 +117,7 @@ public record HorrorConfig(
 				60, 180, 8,
 				240, 600, 48,
 				180, 480, 16, 32, 6, 2, 400,
-				8, 15, 0.5, 3,
+				1, 3, 8, 15, 0.5, 3,
 				0, 75, 150,
 				48, 16, 5, 2, 64,
 				150, 0.5, 4, 0.05, 0.3,
@@ -132,6 +135,12 @@ public record HorrorConfig(
 	public HorrorConfig sanitized() {
 		HorrorConfig d = defaults();
 
+		int firstVisitMin = positive(screecherFirstVisitMinNights, d.screecherFirstVisitMinNights);
+		int firstVisitMax = positive(screecherFirstVisitMaxNights, d.screecherFirstVisitMaxNights);
+		if (firstVisitMin > firstVisitMax) {
+			firstVisitMin = d.screecherFirstVisitMinNights;
+			firstVisitMax = d.screecherFirstVisitMaxNights;
+		}
 		int minNights = positive(screecherMinNights, d.screecherMinNights);
 		int maxNights = positive(screecherMaxNights, d.screecherMaxNights);
 		int floor = positive(screecherMinNightsFloor, d.screecherMinNightsFloor);
@@ -235,6 +244,8 @@ public record HorrorConfig(
 				phantomVanish,
 				positive(phantomStareSeconds, MAX_SECONDS, d.phantomStareSeconds),
 				positive(phantomLifetimeTicks, MAX_TICKS, d.phantomLifetimeTicks),
+				firstVisitMin,
+				firstVisitMax,
 				minNights,
 				maxNights,
 				screecherDodgedFactor > 0 && screecherDodgedFactor <= 1

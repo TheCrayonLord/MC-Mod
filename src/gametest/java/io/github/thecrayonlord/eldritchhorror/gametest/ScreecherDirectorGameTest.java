@@ -199,6 +199,34 @@ public class ScreecherDirectorGameTest {
 		});
 	}
 
+	/** In a new world, for a player whose count has just earned them the second stage. */
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void firstVisitIsOnlyHeard(GameTestHelper helper) {
+		withTarget(helper, 1, scene -> {
+			HorrorConfig c = EldritchHorror.config();
+			scene.world.setNightsUntilVisit(WorldHorror.TYPE.constructor().get().nightsUntilVisit());
+			PlayerHorror.set(scene.player, PlayerHorror.fresh(c).withNightCount(c.stageThresholds().getFirst()));
+			int night = 10;
+			while (!scene.world.visitActive()) {
+				helper.assertTrue(night < 14, "the visit should come at most 3 nights into the second stage");
+				helper.setTime(night * DAY + DUSK);
+				NightTracker.tick(scene.player);
+				TestPlayers.takeSoundsSentTo(scene.player);
+				ScreecherDirector.tick(scene.server);
+				if (!scene.world.visitActive()) {
+					helper.setTime(night * DAY + DAY);
+					NightTracker.tick(scene.player);
+					night++;
+				}
+			}
+			helper.assertValueEqual(PlayerHorror.get(scene.player).stage(), 2, "stage at the first visit");
+			scene.pass(200);
+			helper.assertValueEqual(scene.screeches(scene.player), List.of("screech_far", "screech_far"), "what is heard");
+			helper.assertTrue(scene.screechers().isEmpty(), "nothing should come");
+			scene.assertOver(false, ADAPTED);
+		});
+	}
+
 	/* The warning */
 
 	@GameTest(environment = NIGHT, maxTicks = 2000)

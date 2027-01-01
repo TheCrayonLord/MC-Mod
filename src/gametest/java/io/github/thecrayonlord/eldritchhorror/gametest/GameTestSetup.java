@@ -15,6 +15,7 @@ public class GameTestSetup implements ModInitializer {
 			WorldHorror world = WorldHorror.get(server);
 			// The test world is kept between runs. A visit left on in it would draw a new wait on being ended.
 			world.setVisitActive(false);
+			world.setVisitDodgeable(false);
 			world.setNightsUntilVisit(Integer.MAX_VALUE);
 		});
 	}

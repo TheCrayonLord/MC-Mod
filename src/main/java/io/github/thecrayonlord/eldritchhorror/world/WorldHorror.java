@@ -77,7 +77,7 @@ public final class WorldHorror extends SavedData {
 	}
 
 	private static int firstInterval() {
-		return ScreecherSchedule.nextInterval(ThreadLocalRandom.current(), false, EldritchHorror.config());
+		return ScreecherSchedule.firstInterval(ThreadLocalRandom.current(), EldritchHorror.config());
 	}
 
 	public static WorldHorror get(MinecraftServer server) {

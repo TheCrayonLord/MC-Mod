@@ -8,6 +8,7 @@ import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.world.WorldHorror;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -55,8 +56,14 @@ public class WorldHorrorGameTest {
 		HorrorConfig c = EldritchHorror.config();
 		WorldHorror state = WorldHorror.TYPE.codec().parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow();
 
-		helper.assertTrue(state.nightsUntilVisit() >= c.screecherMinNights()
-				&& state.nightsUntilVisit() <= c.screecherMaxNights(), "first visit outside the interval");
+		for (int i = 0; i < 100; i++) {
+			for (WorldHorror fresh : List.of(WorldHorror.TYPE.constructor().get(),
+					WorldHorror.TYPE.codec().parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow())) {
+				helper.assertTrue(fresh.nightsUntilVisit() >= c.screecherFirstVisitMinNights()
+						&& fresh.nightsUntilVisit() <= c.screecherFirstVisitMaxNights(),
+						"nights until the first visit: " + fresh.nightsUntilVisit());
+			}
+		}
 		helper.assertValueEqual(state.adaptations(), Adaptations.none(), "adaptations");
 		helper.assertValueEqual(state.visitActive(), false, "visit active");
 		helper.assertValueEqual(state.visitDodgeable(), false, "visit dodgeable");

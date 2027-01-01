@@ -54,6 +54,8 @@ class HorrorConfigTest {
 		assertEquals(6, c.phantomVanishDistance());
 		assertEquals(2, c.phantomStareSeconds());
 		assertEquals(400, c.phantomLifetimeTicks());
+		assertEquals(1, c.screecherFirstVisitMinNights());
+		assertEquals(3, c.screecherFirstVisitMaxNights());
 		assertEquals(8, c.screecherMinNights());
 		assertEquals(15, c.screecherMaxNights());
 		assertEquals(0.5, c.screecherDodgedFactor());
@@ -161,6 +163,18 @@ class HorrorConfigTest {
 		assertEquals(8, c.screecherMinNights());
 		assertEquals(15, c.screecherMaxNights());
 		assertEquals(64, c.groupRadius());
+	}
+
+	@Test
+	void sanitizedResetsFirstVisitNightsWhenCrossed() {
+		for (String bad : List.of("{\"screecherFirstVisitMinNights\": 4}", "{\"screecherFirstVisitMinNights\": 0}",
+				"{\"screecherFirstVisitMaxNights\": 0}",
+				"{\"screecherFirstVisitMinNights\": 6, \"screecherFirstVisitMaxNights\": 5}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		HorrorConfig late = sanitizedWith("{\"screecherFirstVisitMinNights\": 20, \"screecherFirstVisitMaxNights\": 20}");
+		assertEquals(20, late.screecherFirstVisitMinNights());
+		assertEquals(20, late.screecherFirstVisitMaxNights());
 	}
 
 	@Test
