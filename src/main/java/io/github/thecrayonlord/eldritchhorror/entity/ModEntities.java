@@ -12,6 +12,8 @@ import net.minecraft.world.entity.MobCategory;
 public final class ModEntities {
 	private static final ResourceKey<EntityType<?>> SCREECHER_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
 			EldritchHorror.id("screecher"));
+	private static final ResourceKey<EntityType<?>> STRANGER_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
+			EldritchHorror.id("stranger"));
 
 	/**
 	 * Just under 5 blocks tall, as pathfinding rounds its height up to whole blocks. It is never
@@ -26,6 +28,15 @@ public final class ModEntities {
 					.noLootTable()
 					.notInPeaceful()
 					.build(SCREECHER_KEY));
+
+	/** Only ever made by a client, to show its player. So it is never saved, and no command can summon it. */
+	public static final EntityType<StrangerEntity> STRANGER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+			STRANGER_KEY, EntityType.Builder.<StrangerEntity>of(StrangerEntity::new, MobCategory.MISC)
+					.sized(0.6F, 1.9F)
+					.noSave()
+					.noSummon()
+					.noLootTable()
+					.build(STRANGER_KEY));
 
 	private ModEntities() {
 	}

@@ -9,14 +9,14 @@ Draw them afterwards with tools/render_screecher.py.
 Lengths are in model units, 16 to a block. +X is the screecher's left and -Z its front.
 """
 
-import json
 import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
 
-from geckolib_model import FACE_CORNERS, FACE_NORMALS, Model, face_size
+from creature_assets import SIDES, Builder, Painter, animate, keys, lattice, lay_out, noise, rounded, smoothstep, wave, \
+    write_json
+from geckolib_model import Model
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/eldritchhorror"
@@ -31,9 +31,6 @@ VARIANT = "bone-grey"
 TEXTURE_SIZE = 128
 # Texture pixels to a model unit.
 DENSITY = 1.3
-
-LEFT, RIGHT = 1, -1
-SIDES = {"l": LEFT, "r": RIGHT}
 
 # ---------------------------------------------------------------------------------------------
 # Posture. Every bone is modelled standing straight up or hanging straight down, and is then
@@ -81,76 +78,27 @@ HIP_BACK = 6
 
 
 # ---------------------------------------------------------------------------------------------
-# Shape. Heights here are from the hips: `add` and `bone` move everything to where it belongs.
+# Shape. Heights here are from the hips: the builder moves everything to where it belongs.
 
-class Builder:
+class ScreecherBuilder(Builder):
+    """Takes heights from the hips, and leans each bone as TILTS says."""
+
     def __init__(self):
-        self.bones = {}
-        # For each cube, in the order of the file: what it is made of.
-        self.materials = []
-        # Places where the texture is darkened: a bone, a point on it, how far and how much.
-        self.smudges = []
+        super().__init__("screecher", TEXTURE_SIZE, (7, 8, 3))
 
-    def bone(self, name, pivot, turn=(0, 0)):
-        """Starts a bone that leans as TILTS says, turned by `turn` around Y and Z."""
+    def lean(self, name, pivot, turn=(0, 0)):
+        """Starts a bone, turned by `turn` around Y and Z."""
         parent = PARENTS[name]
-        x, y, z = pivot
-        data = {"name": name}
-        if parent:
-            data["parent"] = parent
-        data["pivot"] = self.placed(x, y, z) if parent else [0, 0, 0]
-        rotation = [TILTS[name] - (TILTS[parent] if parent else 0), *turn]
-        if any(rotation):
-            data["rotation"] = rounded(rotation)
-        data["cubes"] = []
-        self.bones[name] = data
-
-    def add(self, bone, material, center, size, rotation=None, pivot=None):
-        """Adds a cube, given the middle of it. It turns around its own middle unless told otherwise."""
-        x, y, z = center
-        w, h, d = size
-        cube = {"origin": self.placed(x - w / 2, y - h / 2, z - d / 2), "size": rounded(size)}
-        if rotation:
-            cube["pivot"] = self.placed(*(pivot or center))
-            cube["rotation"] = rounded(rotation)
-        self.bones[bone]["cubes"].append(cube)
-        self.materials.append((bone, material))
-
-    def smudge(self, bone, point, reach, strength):
-        x, y, z = self.placed(*point)
-        self.smudges.append((bone, (-x, y, z), reach, strength))
+        self.bone(name, pivot, parent, (TILTS[name] - (TILTS[parent] if parent else 0), *turn))
 
     @staticmethod
     def placed(x, y, z):
         return rounded((x, y + HIP_HEIGHT, z + HIP_BACK))
 
-    def geometry(self):
-        # `materials` was filled in the order of adding, and the file goes bone by bone.
-        order = {name: at for at, name in enumerate(self.bones)}
-        self.materials.sort(key=lambda entry: order[entry[0]])
-        for data in self.bones.values():
-            if not data["cubes"]:
-                del data["cubes"]
-        return {
-            "format_version": "1.12.0",
-            "minecraft:geometry": [{
-                "description": {
-                    "identifier": "geometry.eldritchhorror.screecher",
-                    "texture_width": TEXTURE_SIZE, "texture_height": TEXTURE_SIZE,
-                    "visible_bounds_width": 7, "visible_bounds_height": 8, "visible_bounds_offset": [0, 3, 0],
-                },
-                "bones": list(self.bones.values()),
-            }],
-        }
-
-
-def rounded(values):
-    return [round(float(value), 3) + 0.0 for value in values]
-
 
 def build():
-    b = Builder()
-    b.bone("root", (0, 0, 0))
+    b = ScreecherBuilder()
+    b.lean("root", (0, 0, 0))
     hips(b)
     loin(b)
     chest(b)
@@ -163,7 +111,7 @@ def build():
 
 
 def hips(b):
-    b.bone("hips", (0, 0, 0))
+    b.lean("hips", (0, 0, 0))
     b.add("hips", "bone", (0, 0.5, 0.8), (5, 4, 4.4))
     b.add("hips", "joint", (0, -2.2, 0.4), (3, 2, 3))
     b.add("hips", "bone", (0, 0.4, 3.6), (2.4, 5, 1.6), (-14, 0, 0))
@@ -173,7 +121,7 @@ def hips(b):
 
 def loin(b):
     """The starved waist: hardly more than a spine with what is left of the belly in front."""
-    b.bone("torso", (0, WAIST, 0))
+    b.lean("torso", (0, WAIST, 0))
     for level in range(3):
         y = WAIST + 1.4 + level * 3.1
         b.add("torso", "bone", (0, y, 2), (3.2, 2.3, 3))
@@ -185,13 +133,13 @@ def loin(b):
 
 def chest(b):
     low = WAIST + LOIN
-    b.bone("chest", (0, low, 0))
+    b.lean("chest", (0, low, 0))
     b.add("chest", "joint", (0, low + 7.5, 2.6), (2.6, 15, 2.6))
     for level in range(4):
         b.add("chest", "bone", (0, low + 1.8 + level * 3.5, 4.9), (1.1, 2, 2.8), (28, 0, 0))
     b.add("chest", "dark", (0, low + 8.4, -0.6), (6, 11, 4.4))
 
-    b.bone("ribs", (0, low + 7, 0))
+    b.lean("ribs", (0, low + 7, 0))
     # Half the width and the depth of each pair, from the lowest up. The lowest does not meet in front.
     for level, (half, depth) in enumerate(((5.2, 5.2), (6.3, 7.4), (6.8, 8), (6.5, 7.6), (5.4, 6.2))):
         y, back = low + 2 + level * 2.85, 2.6
@@ -206,7 +154,7 @@ def chest(b):
     b.add("ribs", "bone", (0, low + 7.6, -4.9), (1.9, 10, 1.1), (-10, 0, 0))
 
     top = low + CHEST
-    b.bone("shoulders", (0, top, 0))
+    b.lean("shoulders", (0, top, 0))
     b.add("shoulders", "bone", (0, top - 0.2, 1.8), (6.4, 3.4, 4.6))
     b.add("shoulders", "bone", (0, top + 0.6, 4.7), (1.3, 2, 2.6), (20, 0, 0))
     for x in SIDES.values():
@@ -218,14 +166,14 @@ def leg(b, side):
     x = SIDES[side] * HIP_X
     upper, lower, foot, toes = f"leg_{side}_upper", f"leg_{side}_lower", f"foot_{side}", f"toes_{side}"
     y = -HIP_DROP
-    b.bone(upper, (x, y, 0))
+    b.lean(upper, (x, y, 0))
     b.add(upper, "joint", (x, y, 0), (3.8, 3.8, 3.8))
     b.add(upper, "bone", (x, y - 5, 0.2), (3.6, 9, 4.6))
     b.add(upper, "bone", (x, y - 11.6, 0), (2.9, 7, 3.3))
     b.smudge(upper, (x, y, 0), 4, 0.25)
 
     y -= THIGH
-    b.bone(lower, (x, y, 0))
+    b.lean(lower, (x, y, 0))
     b.add(lower, "joint", (x, y, 0), (3.3, 3.3, 3.5))
     b.add(lower, "bone", (x, y + 0.2, -2), (2.3, 2.7, 1.1))
     b.add(lower, "bone", (x, y - 8.4, -0.3), (2.4, 14, 2.4))
@@ -234,14 +182,14 @@ def leg(b, side):
     b.smudge(lower, (x, y, 0), 4.5, 0.38)
 
     y -= SHIN
-    b.bone(foot, (x, y, 0))
+    b.lean(foot, (x, y, 0))
     b.add(foot, "joint", (x, y, 0), (2.9, 2.9, 2.9))
     b.add(foot, "bone", (x, y - 5.8, 0), (2.2, 9.4, 2.1))
     b.smudge(lower, (x, y, 0), 4, 0.38)
     b.smudge(foot, (x, y, 0), 4, 0.38)
 
     y -= INSTEP
-    b.bone(toes, (x, y, 0))
+    b.lean(toes, (x, y, 0))
     b.add(toes, "joint", (x, y + 0.1, -0.3), (3.4, 2.4, 2.8))
     for spread in (-1, 0, 1):
         turn, around = (0, spread * 21, 0), (x, y, 0)
@@ -255,14 +203,14 @@ def arm(b, side):
     x = s * ARM_X
     upper, lower, hand, fingers = f"arm_{side}_upper", f"arm_{side}_lower", f"hand_{side}", f"fingers_{side}"
     y = WAIST + LOIN + CHEST
-    b.bone(upper, (x, y, 0), (0, -s * ARM_SPREAD))
+    b.lean(upper, (x, y, 0), (0, -s * ARM_SPREAD))
     b.add(upper, "bone", (x + s * 0.3, y - 0.2, 0), (3.7, 4.2, 4.2), (0, 0, s * 10))
     b.add(upper, "bone", (x, y - 13, 0), (2.3, 22.5, 2.5))
     b.add(upper, "sinew", (x - s * 0.2, y - 8.5, -1.4), (1.6, 11, 1.4))
     b.smudge(upper, (x, y, 0), 4, 0.25)
 
     y -= ARM
-    b.bone(lower, (x, y, 0), (0, -s * FOREARM_SPREAD))
+    b.lean(lower, (x, y, 0), (0, -s * FOREARM_SPREAD))
     b.add(lower, "joint", (x, y, 0), (3, 3.1, 3.1))
     b.add(lower, "bone", (x, y + 0.6, 2), (1.4, 2.6, 1.6), (20, 0, 0))
     # Two bones with a gap between them.
@@ -273,14 +221,14 @@ def arm(b, side):
     b.smudge(lower, (x, y, 0), 5, 0.38)
 
     y -= FOREARM
-    b.bone(hand, (x, y, 0), (-s * HAND_TURN, 0))
+    b.lean(hand, (x, y, 0), (-s * HAND_TURN, 0))
     b.add(hand, "joint", (x, y, 0), (2.8, 2, 2.4))
     b.add(hand, "bone", (x, y - 2.6, 0), (2, 3.6, 4.4))
     b.smudge(lower, (x, y, 0), 4.5, 0.38)
     b.smudge(hand, (x, y, 0), 2.5, 0.4)
 
     y -= PALM
-    b.bone(fingers, (x, y, 0))
+    b.lean(fingers, (x, y, 0))
     for at in range(4):
         z = (at - 1.5) * 1.35
         turn, around = ((at - 1.5) * 10, 0, 0), (x, y, z)
@@ -291,9 +239,9 @@ def arm(b, side):
 
 def neck(b):
     low = WAIST + LOIN + CHEST + SHOULDER
-    b.bone("neck", (0, low, 0))
+    b.lean("neck", (0, low, 0))
     b.add("neck", "bone", (0, low + 3, 0.3), (3.6, 7.4, 3.6))
-    b.bone("neck_upper", (0, low + NECK, 0))
+    b.lean("neck_upper", (0, low + NECK, 0))
     b.add("neck_upper", "bone", (0, low + NECK + 2.9, 0.3), (3, 7.6, 3.2))
     for bone, y in (("neck", low + 1.4), ("neck", low + 4.6), ("neck_upper", low + NECK + 1.2),
                     ("neck_upper", low + NECK + 4.2)):
@@ -307,7 +255,7 @@ def neck(b):
 def head(b):
     """A skull with no eyes, split from top to bottom into two jaws that swing out to the sides."""
     y = WAIST + LOIN + CHEST + SHOULDER + NECK + NECK_UPPER
-    b.bone("head", (0, y, 0))
+    b.lean("head", (0, y, 0))
     b.add("head", "bone", (0, y + 0.3, -0.6), (7.6, 6.8, 7.6))
     b.add("head", "bone", (0, y + 3.8, 0.4), (5, 1.1, 7), (-7, 0, 0))
     b.add("head", "bone", (0, y + 0.3, 4.1), (5.2, 4.8, 2.6), (-12, 0, 0))
@@ -319,7 +267,7 @@ def head(b):
 
     for side, s in SIDES.items():
         jaw = f"jaw_{side}"
-        b.bone(jaw, (s * 3.7, y, -4.4), (-s * JAW_GAP, 0))
+        b.lean(jaw, (s * 3.7, y, -4.4), (-s * JAW_GAP, 0))
         # The plates lean in towards the front, so that the snout narrows.
         b.add(jaw, "bone", (s * 3.1, y, -9), (0.9, 5.6, 9.4), (0, s * 7, 0))
         b.add(jaw, "bone", (s * 1.6, y + 2.4, -9), (2.9, 0.9, 9.2), (5, 0, 0))
@@ -335,47 +283,6 @@ def head(b):
             b.add(jaw, "tooth", (s * 0.3, y + top, along), (length, 0.8, 0.8))
             b.add(jaw, "tooth", (s * 0.3, y - top, along), (length, 0.8, 0.8))
             b.add(jaw, "tooth", (s * 0.4, y + 1.5 - at * 1.5 - shift * 0.6, -13.9), (length, 0.7, 0.9))
-
-
-# ---------------------------------------------------------------------------------------------
-# Texture layout: every face of every cube gets a rectangle of its own.
-
-def lay_out(geometry):
-    """Fills in the "uv" of every cube, and gives back the faces as (cube number, face, x, y, width, height)."""
-    cubes = [cube for bone in geometry["minecraft:geometry"][0]["bones"] for cube in bone.get("cubes", ())]
-    faces = []
-    for number, cube in enumerate(cubes):
-        cube["uv"] = {}
-        for face in FACE_CORNERS:
-            width, height = (max(1, round(length * DENSITY)) for length in face_size(cube["size"], face))
-            faces.append((number, face, width, height))
-    # Rows of falling height, with each row's leftover height filled by stacking low faces in it.
-    waiting = sorted(faces, key=lambda entry: (-entry[3], -entry[2], entry[0]))
-    placed = []
-    y = 0
-    while waiting:
-        row = waiting[0][3]
-        x = 0
-        while x < TEXTURE_SIZE:
-            first = next((face for face in waiting if face[2] <= TEXTURE_SIZE - x and face[3] <= row), None)
-            if first is None:
-                break
-            column, down = first[2], 0
-            while True:
-                fits = next((face for face in waiting if face[2] <= column and face[3] <= row - down), None)
-                if fits is None:
-                    break
-                waiting.remove(fits)
-                number, face, width, height = fits
-                placed.append((number, face, x, y + down, width, height))
-                cubes[number]["uv"][face] = {"uv": [x, y + down], "uv_size": [width, height]}
-                down += height
-            x += column
-        y += row
-    if y > TEXTURE_SIZE:
-        raise SystemExit(f"The texture is too small: the faces need {y} rows of {TEXTURE_SIZE}")
-    print(f"{len(cubes)} cubes, {len(placed)} faces, {y} of {TEXTURE_SIZE} texture rows used")
-    return placed
 
 
 # ---------------------------------------------------------------------------------------------
@@ -408,90 +315,11 @@ VARIANTS = {
 }
 
 
-def lattice(points, seed):
-    """A random number from 0 to 1 for each whole-numbered point, always the same one."""
-    mixed = np.full(points.shape[:-1], seed, np.uint64)
-    with np.errstate(over="ignore"):
-        for axis in range(points.shape[-1]):
-            mixed = (mixed ^ points[..., axis].astype(np.int64).astype(np.uint64)) * np.uint64(0x9E3779B97F4A7C15)
-            mixed ^= mixed >> np.uint64(29)
-    return (mixed % np.uint64(1 << 20)).astype(float) / (1 << 20)
-
-
-def noise(points, scale, seed):
-    """Smooth random values from 0 to 1, that change over about `scale` units."""
-    points = points / np.array(scale)
-    base = np.floor(points)
-    part = points - base
-    part = part * part * (3 - 2 * part)
-    total = np.zeros(len(points))
-    for corner in np.ndindex(2, 2, 2):
-        weight = np.prod(np.where(corner, part, 1 - part), axis=1)
-        total += weight * lattice(base + corner, seed)
-    return total
-
-
-def openness(model, matrices, points, normals, owners, reach=7.0, count=56):
-    """How much of its surroundings each point can see, from 0 to 1, with nothing beyond `reach` counted."""
-    golden = math.pi * (3 - math.sqrt(5))
-    z = 1 - (np.arange(count) + 0.5) * 2 / count
-    ring = np.sqrt(1 - z * z)
-    rays = np.stack((ring * np.cos(golden * np.arange(count)), z, ring * np.sin(golden * np.arange(count))), axis=1)
-    facing = normals @ rays.T
-    nearest = np.full(facing.shape, reach)
-    origins = points + normals * 0.02
-    for number, (cube, matrix) in enumerate(zip(model.cubes, matrices)):
-        back = np.linalg.inv(matrix)
-        start = (origins @ back[:3, :3].T + back[:3, 3])[:, None, :]
-        ray = rays @ back[:3, :3].T
-        ray = np.where(np.abs(ray) < 1e-9, 1e-9, ray)[None]
-        first, second = (cube.low - start) / ray, (cube.low + cube.size - start) / ray
-        enter = np.minimum(first, second).max(axis=2)
-        leave = np.maximum(first, second).min(axis=2)
-        hit = (leave > np.maximum(enter, 0)) & (owners != number)[:, None]
-        nearest = np.where(hit, np.minimum(nearest, np.maximum(enter, 0)), nearest)
-    weight = np.maximum(facing, 0)
-    return (weight * nearest / reach).sum(axis=1) / weight.sum(axis=1)
-
-
-def smoothstep(low, high, value):
-    share = np.clip((value - low) / (high - low), 0, 1)
-    return share * share * (3 - 2 * share)
-
-
-class Painter:
-    """Works out once what the texture shows where; `paint` then colours it in."""
-
+class ScreecherPainter(Painter):
     def __init__(self, geometry, builder, faces):
-        model = Model(geometry)
         # Shadows are taken with the jaws open, or the whole mouth would be black.
-        pose = {f"jaw_{side}": {"rotation": (0, -s * 32, 0)} for side, s in SIDES.items()}
-        matrices = model.cube_matrices(pose)
-        columns = {name: [] for name in ("pixel", "spot", "point", "normal", "owner", "edge")}
-        for number, face, left, top, width, height in faces:
-            cube, matrix = model.cubes[number], matrices[number]
-            corners = cube.corners(face)
-            across, down = np.meshgrid((np.arange(width) + 0.5) / width, (np.arange(height) + 0.5) / height)
-            across, down = across.ravel(), down.ravel()
-            spots = corners[1] + np.outer(across, corners[0] - corners[1]) + np.outer(down, corners[2] - corners[1])
-            columns["pixel"].append(np.stack((left + across * width, top + down * height), axis=1).astype(int))
-            columns["spot"].append(spots @ cube.matrix[:3, :3].T + cube.matrix[:3, 3])
-            columns["point"].append(spots @ matrix[:3, :3].T + matrix[:3, 3])
-            columns["normal"].append(np.tile(matrix[:3, :3] @ FACE_NORMALS[face], (len(spots), 1)))
-            columns["owner"].append(np.full(len(spots), number))
-            sizes = np.array(face_size(cube.size, face))
-            border = np.minimum(np.minimum(across, 1 - across) * sizes[0], np.minimum(down, 1 - down) * sizes[1])
-            columns["edge"].append((border < 0.5) & (sizes.min() > 2.2))
-        for name, parts in columns.items():
-            setattr(self, name, np.concatenate(parts))
-        self.material = np.array([material for _, material in builder.materials])[self.owner]
-        self.openness = openness(model, matrices, self.point, self.normal, self.owner)
-        bones = np.array([bone for bone, _ in builder.materials])[self.owner]
-        self.darkening = np.ones(len(self.owner))
-        for bone, place, reach, strength in builder.smudges:
-            away = np.linalg.norm(self.spot - place, axis=1)
-            shade = 1 - strength * (1 - smoothstep(reach * 0.35, reach, away))
-            self.darkening = np.where(bones == bone, self.darkening * shade, self.darkening)
+        super().__init__(geometry, builder, faces,
+                         {f"jaw_{side}": {"rotation": (0, -s * 32, 0)} for side, s in SIDES.items()})
 
     def paint(self, colors):
         spot, up = self.spot, self.normal[:, 1]
@@ -521,10 +349,7 @@ class Painter:
         bloody *= smoothstep(0.46, 0.66, noise(spot, (1.3, 2.6, 1.3), 53))
         color += (np.array(colors["stain"]) - color) * bloody[:, None]
 
-        image = np.zeros((TEXTURE_SIZE, TEXTURE_SIZE, 4), np.uint8)
-        image[self.pixel[:, 1], self.pixel[:, 0], :3] = np.clip(np.round(color), 0, 255)
-        image[self.pixel[:, 1], self.pixel[:, 0], 3] = 255
-        return Image.fromarray(image)
+        return self.image(color)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -532,7 +357,6 @@ class Painter:
 # and claws are, sampled once a tick. Where a foot is given, the leg is worked out from it, so
 # that feet stay on the ground.
 
-TICK = 0.05
 REST_BALL = HIP_BACK + sum(hanging(length, TILTS[bone])[0] for length, bone in
                            ((THIGH, "leg_l_upper"), (SHIN, "leg_l_lower"), (INSTEP, "foot_l")))
 
@@ -609,7 +433,7 @@ class Pose:
     def tip(self, side):
         """Where the claws of a hand really end up: how far back their middle is, and how high the lowest is."""
         matrix = SKELETON.bone_matrices(self.channels(tuple(TILTS)))[f"fingers_{side}"]
-        x, y, z = Builder.placed(-SIDES[side] * ARM_X, WAIST + LOIN + CHEST - ARM - FOREARM - PALM - FINGERS, 0)
+        x, y, z = ScreecherBuilder.placed(-SIDES[side] * ARM_X, WAIST + LOIN + CHEST - ARM - FOREARM - PALM - FINGERS, 0)
         lowest = min((matrix @ cube.matrix @ (*(cube.low + cube.size * corner), 1))[1]
                      for cube in SKELETON.cubes if cube.bone == f"fingers_{side}" for corner in np.ndindex(2, 2, 2))
         return np.array(((matrix @ (x, y, z, 1))[2], lowest))
@@ -627,21 +451,6 @@ class Pose:
         if "hips" in bones:
             pose["hips"]["position"] = (0, self.hips[1] - HIP_HEIGHT, self.hips[0] - HIP_BACK)
         return pose
-
-
-def wave(turns, size=1.0):
-    return size * math.sin(2 * math.pi * turns)
-
-
-def keys(time, *points):
-    """A value that moves smoothly from one (time, value) to the next."""
-    times, values = zip(*points)
-    if time <= times[0]:
-        return values[0]
-    for at in range(1, len(times)):
-        if time < times[at]:
-            return values[at - 1] + (values[at] - values[at - 1]) * float(smoothstep(times[at - 1], times[at], time))
-    return values[-1]
 
 
 def step(phase, front, back, lift, grounded):
@@ -796,72 +605,18 @@ CYCLES = {
 }
 
 
-def thinned(times, values):
-    """Drops the keys that lie on the line between their neighbours."""
-    kept = [0]
-    for at in range(1, len(times) - 1):
-        last = kept[-1]
-        between = np.arange(last + 1, at + 1)
-        share = ((between - last) / (at + 1 - last))[:, None]
-        if np.abs(values[last] + (values[at + 1] - values[last]) * share - values[between]).max() > 0.05:
-            kept.append(at)
-    return [*kept, len(times) - 1]
-
-
-def animate():
-    animations = {}
-    for name, (function, length, loops, bones) in CYCLES.items():
-        times = [round(at * TICK, 2) for at in range(round(length / TICK) + 1)]
-        poses = [function(time, length).channels(bones) for time in times]
-        animation = {"loop": loops, "animation_length": length, "bones": {}}
-        for bone in bones:
-            channels = {}
-            for channel in poses[0][bone]:
-                values = np.array([pose[bone][channel] for pose in poses], float)
-                if channel == "scale":
-                    # Scales change far less than angles do, so none of their keys are dropped.
-                    kept = range(len(times))
-                else:
-                    # So that no angle goes the long way round from one key to the next.
-                    values = np.unwrap(values, period=360, axis=0) if channel == "rotation" else values
-                    kept = thinned(times, values)
-                channels[channel] = {str(times[at]): rounded(values[at]) for at in kept}
-            animation["bones"][bone] = channels
-        animations[name] = animation
-    return {"format_version": "1.8.0", "animations": animations}
-
-
 # ---------------------------------------------------------------------------------------------
-
-def write_json(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, indent="\t")
-    # Keeps each short list of numbers on one line.
-    lines = []
-    for line in text.split("\n"):
-        if lines and lines[-1].endswith("[") and line.strip()[:1] in "-0123456789":
-            lines[-1] += line.strip()
-        elif lines and lines[-1].endswith(",") and lines[-1].strip()[:1] not in "{}]" and "[" in lines[-1] \
-                and "]" not in lines[-1]:
-            lines[-1] += " " + line.strip()
-        elif lines and "[" in lines[-1] and "]" not in lines[-1] and line.strip() in ("]", "],") \
-                and not lines[-1].endswith("["):
-            lines[-1] += line.strip()
-        else:
-            lines.append(line)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-
 
 SHAPE = build()
 GEOMETRY_DATA = SHAPE.geometry()
-FACES = lay_out(GEOMETRY_DATA)
+FACES = lay_out(GEOMETRY_DATA, DENSITY)
 SKELETON = Model(GEOMETRY_DATA)
 
 
 def main():
     write_json(GEOMETRY, GEOMETRY_DATA)
-    write_json(ANIMATIONS, animate())
-    painter = Painter(GEOMETRY_DATA, SHAPE, FACES)
+    write_json(ANIMATIONS, animate(CYCLES))
+    painter = ScreecherPainter(GEOMETRY_DATA, SHAPE, FACES)
     VARIANT_TEXTURES.mkdir(parents=True, exist_ok=True)
     TEXTURE.parent.mkdir(parents=True, exist_ok=True)
     for name, colors in VARIANTS.items():
