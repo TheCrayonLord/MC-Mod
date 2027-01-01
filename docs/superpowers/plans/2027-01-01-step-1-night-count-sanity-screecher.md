@@ -239,6 +239,7 @@ docs/playtest-step-1.md
   - Sleep: a bed refuses sleep with the vanilla "not safe" message while a screecher is within `screecherSleepBlockRadius` of the player. Before that, sleeping works. If the night is skipped by sleep during the warning phase, the visit ends, `lastVisitDodged = true`.
   - When the visit ends: if driven off, apply `ScreecherAdaptation.afterDriveOff`. Draw `nextInterval`. Clear `visitActive`.
   - On server start with `visitActive == true`: clear it, mark not dodged and not driven off, draw the next interval.
+  - Changed after the final review: any escape from a real visit other than a drive-off, the target's death, or the screecher hunting until dawn counts as dodged, including a restart. A restart never grants an adaptation. See `docs/step-1-decisions.md`.
 
 - [ ] **Step 1:** Game tests: `stageTwoOnlyHears` (no screecher entity after 200 seconds); `stageThreeArrives` (entity present within 170 seconds and within 64 blocks of the target, never spawning inside a block); `sleepRefusedWhenNear`; `sleepAllowedWhenFarAndCountsAsDodge` (next interval is 4 to 8); `driveOffAddsAdaptation`; `restartClearsActiveVisit`; `scheduleIgnoresNightsWithNoEligiblePlayer`; `targetLogsOutEndsVisit`.
 - [ ] **Step 2:** Run, expect FAIL; implement; run, expect PASS. Commit.

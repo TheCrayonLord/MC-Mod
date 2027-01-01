@@ -171,6 +171,10 @@ seconds. Restore yourself with `/eldritch sanity set @s 100`.
 Reply: `A visit to ... has begun`. A distant screech at once, another 75 seconds later from the
 same direction, and then nothing.
 
+In a new world the first visit is due within one to three nights of the second stage, so it may
+start without you as soon as you set the stage. The reply is then `A visit is already under way`:
+that is the same visit, so just listen.
+
 **5. A real visit**
 
 ```
