@@ -180,13 +180,15 @@ public record HorrorConfig(
 		/* How many can be near one player at once, and how near one counts towards that, in blocks. */
 		int deepOneMaxNearPlayer,
 		int deepOneCapRadius,
-		/* How near suitable water a player must be to be raided, in blocks. */
+		/* How near suitable water a player must be to be raided, in blocks. No more than they go from it. */
 		int deepOneShoreDistance,
 		/* How far from the player, in blocks, one comes out of the water. */
 		int deepOneSpawnMinDistance,
 		int deepOneSpawnMaxDistance,
 		/* How many blocks of surface a body of water needs to count as a coast or river. */
 		int deepOneMinWaterSize,
+		/* How wide the water must be, both ways, round the place where one comes up, in blocks. */
+		int deepOneMinWaterWidth,
 		/* How far from its water one goes, in blocks. */
 		int deepOneLandRange,
 		double deepOneHealth,
@@ -278,7 +280,7 @@ public record HorrorConfig(
 				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25,
 				3, 240, 600, 5, 2, 96, 48, 24, 30.0, 0.5, 0.9, 1.5, 8, 16, 12, 10, 18, 120, 220, 3, 9, 10.0, 30, 64, 10, 60,
 				0, 2, 12, 8,
-				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 32, 20, 40, 64, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
+				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 20, 20, 40, 200, 5, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
 				1, 4, 0.15, 16, 30);
 	}
 
@@ -437,6 +439,13 @@ public record HorrorConfig(
 			deepNearest = d.deepOneSpawnMinDistance;
 			deepFarthest = d.deepOneSpawnMaxDistance;
 		}
+		int shoreDistance = between(deepOneShoreDistance, 8, 96, d.deepOneShoreDistance);
+		int landRange = between(deepOneLandRange, 8, 96, d.deepOneLandRange);
+		if (shoreDistance > landRange) {
+			// They would be sent after players whom they turn back before reaching.
+			shoreDistance = d.deepOneShoreDistance;
+			landRange = d.deepOneLandRange;
+		}
 		int scaleMin = between(deepOneScaleMin, 0, 8, d.deepOneScaleMin);
 		int scaleMax = between(deepOneScaleMax, 0, 8, d.deepOneScaleMax);
 		if (scaleMin > scaleMax) {
@@ -573,11 +582,12 @@ public record HorrorConfig(
 				raidMax,
 				between(deepOneMaxNearPlayer, 1, 32, d.deepOneMaxNearPlayer),
 				between(deepOneCapRadius, 16, 256, d.deepOneCapRadius),
-				between(deepOneShoreDistance, 8, 96, d.deepOneShoreDistance),
+				shoreDistance,
 				deepNearest,
 				deepFarthest,
 				between(deepOneMinWaterSize, 16, 1024, d.deepOneMinWaterSize),
-				between(deepOneLandRange, 4, 96, d.deepOneLandRange),
+				between(deepOneMinWaterWidth, 1, 16, d.deepOneMinWaterWidth),
+				landRange,
 				between(deepOneHealth, 1, 1024, d.deepOneHealth),
 				between(deepOneDamage, 0, 100, d.deepOneDamage),
 				between(deepOneLandSpeed, 0.05, 1, d.deepOneLandSpeed),

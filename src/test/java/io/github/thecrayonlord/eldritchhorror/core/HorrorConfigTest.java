@@ -143,10 +143,11 @@ class HorrorConfigTest {
 		assertEquals(8, c.deepOneRaidMax());
 		assertEquals(12, c.deepOneMaxNearPlayer());
 		assertEquals(64, c.deepOneCapRadius());
-		assertEquals(32, c.deepOneShoreDistance());
+		assertEquals(20, c.deepOneShoreDistance());
 		assertEquals(20, c.deepOneSpawnMinDistance());
 		assertEquals(40, c.deepOneSpawnMaxDistance());
-		assertEquals(64, c.deepOneMinWaterSize());
+		assertEquals(200, c.deepOneMinWaterSize());
+		assertEquals(5, c.deepOneMinWaterWidth());
 		assertEquals(24, c.deepOneLandRange());
 		assertEquals(24.0, c.deepOneHealth());
 		assertEquals(5.0, c.deepOneDamage());
@@ -235,8 +236,8 @@ class HorrorConfigTest {
 			"gauntLeaveDistance, 256", "gauntLeaveSeconds, 120", "gauntCapRadius, 256", "gauntLandingSearch, 32",
 				"gauntGraceSeconds, 3600",
 				"deepOneFromStage, 7", "deepOneRaidFromStage, 8", "deepOneMaxSeconds, 7200", "deepOneGroupMax, 12",
-				"deepOneRaidMax, 16", "deepOneMaxNearPlayer, 32", "deepOneCapRadius, 256", "deepOneShoreDistance, 96",
-				"deepOneSpawnMaxDistance, 96", "deepOneMinWaterSize, 1024", "deepOneLandRange, 96", "deepOneHealth, 1024",
+				"deepOneRaidMax, 16", "deepOneMaxNearPlayer, 32", "deepOneCapRadius, 256",
+				"deepOneSpawnMaxDistance, 96", "deepOneMinWaterSize, 1024", "deepOneMinWaterWidth, 16", "deepOneLandRange, 96", "deepOneHealth, 1024",
 				"deepOneDamage, 100", "deepOneLandSpeed, 1", "deepOneSwimSpeed, 5", "deepOneFollowRange, 96",
 				"deepOnePull, 2", "deepOneAirDrainSeconds, 15", "deepOneScaleMax, 8", "deepOneIdolChance, 1",
 				"deepOneGrudgePerKill, 8", "deepOneGrudgeMax, 16", "deepOneHorrorDistance, 64",
@@ -478,7 +479,7 @@ class HorrorConfigTest {
 			"deepOneMaxSeconds, 10, 9", "deepOneGroupMin, 1, 0", "deepOneGroupMax, 1, 0", "deepOneRaidMin, 1, 0",
 			"deepOneRaidMax, 1, 0", "deepOneMaxNearPlayer, 1, 0", "deepOneCapRadius, 16, 15",
 			"deepOneShoreDistance, 8, 7", "deepOneSpawnMinDistance, 8, 7", "deepOneSpawnMaxDistance, 12, 11",
-			"deepOneMinWaterSize, 16, 15", "deepOneLandRange, 4, 3", "deepOneHealth, 1, 0.9", "deepOneDamage, 0, -0.1",
+			"deepOneMinWaterSize, 16, 15", "deepOneMinWaterWidth, 1, 0", "deepOneLandRange, 8, 7", "deepOneHealth, 1, 0.9", "deepOneDamage, 0, -0.1",
 			"deepOneLandSpeed, 0.05, 0.04", "deepOneSwimSpeed, 0.1, 0.09", "deepOneFollowRange, 8, 7",
 			"deepOnePull, 0, -0.1", "deepOneAirDrainSeconds, 0, -1", "deepOneScaleMin, 0, -1", "deepOneScaleMax, 0, -1",
 			"deepOneIdolChance, 0, -0.1", "deepOneGrudgePerKill, 0, -1", "deepOneGrudgeMax, 0, -1",
@@ -487,7 +488,7 @@ class HorrorConfigTest {
 	void sanitizedReplacesDeepOneValuesBelowTheirLimit(String field, double limit, double below) {
 		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
 		JsonObject json = GSON.fromJson("{\"deepOneMinSeconds\": 10, \"deepOneGroupMin\": 1, \"deepOneRaidMin\": 1, "
-				+ "\"deepOneSpawnMinDistance\": 8, \"deepOneScaleMin\": 0}", JsonObject.class);
+				+ "\"deepOneShoreDistance\": 8, \"deepOneSpawnMinDistance\": 8, \"deepOneScaleMin\": 0}", JsonObject.class);
 		json.addProperty(field, limit);
 		assertEquals(limit, GSON.toJsonTree(sanitizedWith(json.toString())).getAsJsonObject().get(field).getAsDouble());
 		json.addProperty(field, below);
@@ -510,6 +511,10 @@ class HorrorConfigTest {
 				.deepOneSpawnMinDistance());
 		assertEquals(20, sanitizedWith("{\"deepOneSpawnMinDistance\": 65, \"deepOneSpawnMaxDistance\": 96}")
 				.deepOneSpawnMinDistance());
+		assertEquals(96, sanitizedWith("{\"deepOneShoreDistance\": 96, \"deepOneLandRange\": 96}")
+				.deepOneShoreDistance());
+		assertEquals(20, sanitizedWith("{\"deepOneShoreDistance\": 97, \"deepOneLandRange\": 96}")
+				.deepOneShoreDistance());
 		assertEquals(8, sanitizedWith("{\"deepOneScaleMin\": 8, \"deepOneScaleMax\": 8}").deepOneScaleMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"deepOneScaleMin\": 9, \"deepOneScaleMax\": 9}"));
 		// The share of the wait is the only limit that is not a whole number.
@@ -522,7 +527,8 @@ class HorrorConfigTest {
 		for (String bad : List.of("{\"deepOneMinSeconds\": 901}", "{\"deepOneMaxSeconds\": 299}",
 				"{\"deepOneGroupMin\": 5}", "{\"deepOneGroupMax\": 2}", "{\"deepOneRaidMin\": 9}",
 				"{\"deepOneRaidMax\": 5}", "{\"deepOneSpawnMinDistance\": 37}", "{\"deepOneSpawnMaxDistance\": 23}",
-				"{\"deepOneScaleMin\": 3}")) {
+				"{\"deepOneScaleMin\": 3}", "{\"deepOneShoreDistance\": 25}", "{\"deepOneLandRange\": 19}",
+				"{\"deepOneShoreDistance\": 60, \"deepOneLandRange\": 59}")) {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		HorrorConfig close = sanitizedWith("{\"deepOneSpawnMinDistance\": 36, \"deepOneSpawnMaxDistance\": 40, "
@@ -531,6 +537,9 @@ class HorrorConfigTest {
 		assertEquals(40, close.deepOneSpawnMaxDistance());
 		assertEquals(4, close.deepOneGroupMin());
 		assertEquals(8, close.deepOneRaidMin());
+		// Just as far inland as the farthest player who is raided.
+		assertEquals(24, sanitizedWith("{\"deepOneShoreDistance\": 24}").deepOneShoreDistance());
+		assertEquals(20, sanitizedWith("{\"deepOneLandRange\": 20}").deepOneLandRange());
 	}
 
 	@Test

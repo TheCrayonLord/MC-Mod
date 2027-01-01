@@ -30,10 +30,19 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * large as the hole over it.
  */
 public final class Shoreline {
-	/** No more than this many blocks are looked at to measure one body of water. */
+	/**
+	 * No more than this many blocks are looked at to measure one body of water. Each block of it has four beside
+	 * it to look at, so this is twice what the largest size that can be asked for needs.
+	 */
 	private static final int MAX_LOOKED_AT = 8192;
-	/** How far from where one comes up the land may be, and how far over that there must be a way on, in blocks. */
-	private static final int SWIM = 6;
+	/* These shape the search for a way out, and are not balance numbers. */
+	/** At how many places, at most, one search looks for a way out. They are picked at random. */
+	private static final int MOST_PLACES = 1000;
+	/**
+	 * How far beyond half the least width of the water the land may be from where one comes up, and how far over
+	 * that there must be a way on, in blocks.
+	 */
+	private static final int SWIM = 4;
 	private static final int WALK = 6;
 	/** How far to either side of the straight way, in degrees, it may come ashore. */
 	private static final List<Integer> ASIDE = List.of(0, 20, -20, 40, -40);
@@ -82,9 +91,20 @@ public final class Shoreline {
 		return Optional.ofNullable(nearest);
 	}
 
+	/** The surface right over this place, where that is water open to the sky and at least two blocks deep. */
+	public static Optional<BlockPos> surfaceOver(ServerLevel level, BlockPos pos) {
+		return surfaceWaterAt(level, pos).filter(surface -> isDeep(level, surface));
+	}
+
 	/**
 	 * A random place in shore water, at the distance from this spot at which Deep Ones appear, from which one
-	 * can soon walk ashore towards the spot.
+	 * can soon walk ashore towards the spot. It is in the middle of a square of such water of the least width
+	 * that is asked for.
+	 *
+	 * <p>This is costly, so call it when a raid is due and not every tick. It looks at every column of land within
+	 * the farthest distance, some 6,500 with the default settings and 37,000 with the largest, and round up to
+	 * {@value #MOST_PLACES} of those with water for a way out, at up to some 60 blocks each. With much water and
+	 * no way out that comes to some 10 milliseconds with the default settings.
 	 */
 	public static Optional<BlockPos> findEntry(ServerLevel level, Vec3 near, HorrorConfig c, RandomSource random) {
 		Bodies bodies = new Bodies(level, c.deepOneMinWaterSize());
@@ -97,7 +117,9 @@ public final class Shoreline {
 				.flatMap(column -> surfaceWaterAt(level, column).stream())
 				.filter(surface -> isBetween(Vec3.atCenterOf(surface).distanceTo(near), c))
 				.filter(surface -> isDeep(level, surface) && level.getWorldBorder().isWithinBounds(surface))
-				.filter(surface -> hasWayOut(level, surface, near))
+				.filter(surface -> isInWideWater(level, surface, c.deepOneMinWaterWidth()))
+				.limit(MOST_PLACES)
+				.filter(surface -> hasWayOut(level, surface, near, SWIM + c.deepOneMinWaterWidth() / 2))
 				.filter(bodies::isLarge)
 				.findFirst();
 	}
@@ -126,6 +148,18 @@ public final class Shoreline {
 	/** To be asked only of surface water. */
 	private static boolean isDeep(ServerLevel level, BlockPos surface) {
 		return isOpenWater(level, surface.below());
+	}
+
+	/** Whether this is the middle of a square this wide that is all deep surface water. */
+	private static boolean isInWideWater(ServerLevel level, BlockPos surface, int width) {
+		int before = (width - 1) / 2;
+		int after = width / 2;
+		for (BlockPos pos : BlockPos.betweenClosed(surface.offset(-before, 0, -before), surface.offset(after, 0, after))) {
+			if (!isSurfaceWater(level, pos) || !isDeep(level, pos)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static boolean isOpenWater(ServerLevel level, BlockPos pos) {
@@ -182,11 +216,11 @@ public final class Shoreline {
 
 	/* The way out */
 
-	private static boolean hasWayOut(ServerLevel level, BlockPos surface, Vec3 near) {
+	private static boolean hasWayOut(ServerLevel level, BlockPos surface, Vec3 near, int swim) {
 		Vec3 from = Vec3.atCenterOf(surface);
 		Vec3 straight = towards(from, near);
 		return ASIDE.stream().anyMatch(degrees -> leadsAshore(level, from,
-				straight.yRot((float) Math.toRadians(degrees)), near));
+				straight.yRot((float) Math.toRadians(degrees)), near, swim));
 	}
 
 	private static Vec3 towards(Vec3 from, Vec3 to) {
@@ -194,9 +228,9 @@ public final class Shoreline {
 	}
 
 	/** Whether going this way from surface water leads through open water to a low bank, with a way on from there. */
-	private static boolean leadsAshore(ServerLevel level, Vec3 from, Vec3 way, Vec3 near) {
+	private static boolean leadsAshore(ServerLevel level, Vec3 from, Vec3 way, Vec3 near, int swim) {
 		Vec3 bank = from.add(way);
-		for (int swum = 1; swum < SWIM && isSurfaceWater(level, BlockPos.containing(bank)); swum++) {
+		for (int swum = 1; swum < swim && isSurfaceWater(level, BlockPos.containing(bank)); swum++) {
 			bank = bank.add(way);
 		}
 		// Straight on from there, so that the strip between the water and a wall round it does not pass for a way.

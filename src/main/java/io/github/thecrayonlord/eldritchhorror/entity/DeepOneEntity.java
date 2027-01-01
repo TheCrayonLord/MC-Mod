@@ -49,8 +49,12 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	private static final int TICKS_PER_SECOND = 20;
 	/** The air at which the game has a player take harm from drowning, and which it never goes below. */
 	private static final int LEAST_AIR = -20;
-	/** The pace on land, in blocks per tick, that a point of the movement speed attribute comes to, or near enough. */
-	private static final double PACE = 0.5;
+	/**
+	 * The pace on land, in blocks per tick, is this times the square of the movement speed attribute, as the game
+	 * has a monster push forwards by its speed, at its speed. It takes 2% off that push, and friction leaves
+	 * 0.6 * 0.91 of the speed from one tick to the next.
+	 */
+	private static final double LAND_PACE = 0.98 / (1 - 0.6 * 0.91);
 	/** The share of the difference between how it swims and how it means to that it makes up each tick. */
 	private static final double SWIM_STEERING = 0.2;
 	private static final float SWIM_TURN_DEGREES = 20;
@@ -62,10 +66,15 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	private static final String HOME_WATER = "home_water";
 
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
-	/** The water that it came out of, at the surface. Null until it is told, or has looked for some. */
+	/** The shore water that it last came out of, at the surface. Null until it is told, or has looked for some. */
 	private @Nullable BlockPos homeWater;
+	/** The last open water that it swam in, at the surface. Null if it has been in none. */
+	private @Nullable BlockPos lastSurface;
+	private boolean wasInDeepWater;
 	/** Whether it has gone too far from its water, and has not been back in any since. */
 	private boolean strayed;
+	/** Whether it has turned on a player who struck it on its way back. */
+	private boolean fightingBack;
 	private boolean returning;
 	private int ticksWithoutTarget;
 
@@ -85,7 +94,10 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 
 	/* Its water */
 
-	/** Tells it the surface water that it comes out of. Call this when spawning it, or it finds some itself. */
+	/**
+	 * Tells it the surface water that it comes out of. Call this when spawning it, or it finds some itself.
+	 * When it leaves other shore water later, that becomes its water instead.
+	 */
 	public void setHomeWater(BlockPos surfaceWater) {
 		homeWater = surfaceWater.immutable();
 	}
@@ -127,13 +139,33 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			discard();
 			return;
 		}
+		boolean inDeepWater = isInDeepWater();
+		noteWater(level, inDeepWater, c);
 		// In any water deep enough to swim in, it is as good as in its own.
-		double fromWater = isInDeepWater() ? 0 : Vec3.atCenterOf(homeWater).subtract(position()).horizontalDistance();
-		strayed = fromWater > 0 && (strayed || DeepOneRules.turnsBack(fromWater, false, true, c));
-		returning = strayed || DeepOneRules.turnsBack(fromWater, dawn, getTarget() != null, c);
+		boolean tooFar = !inDeepWater && isTooFarFromWater(this, c);
+		fightingBack &= getTarget() != null && !isTooFarFromWater(getTarget(), c);
+		strayed = !inDeepWater && (strayed || tooFar && !fightingBack);
+		returning = strayed || DeepOneRules.turnsBack(0, dawn, getTarget() != null, c);
 		if (tickCount % TICKS_PER_SECOND == 0) {
 			markThoseWhoSeeIt(level, c);
 		}
+	}
+
+	/** Makes the shore water that it has just come out of its own. A pond on its way is not, or it could go on from there. */
+	private void noteWater(ServerLevel level, boolean inDeepWater, HorrorConfig c) {
+		if (inDeepWater) {
+			Shoreline.surfaceOver(level, blockPosition()).ifPresent(surface -> lastSurface = surface);
+		} else if (wasInDeepWater && lastSurface != null && !lastSurface.equals(homeWater)
+				&& Shoreline.isShoreWater(level, lastSurface, c)) {
+			homeWater = lastSurface;
+		}
+		wasInDeepWater = inDeepWater;
+	}
+
+	/** Whether this is farther from its water than it goes. */
+	private boolean isTooFarFromWater(Entity entity, HorrorConfig c) {
+		double distance = Vec3.atCenterOf(homeWater).subtract(entity.position()).horizontalDistance();
+		return DeepOneRules.turnsBack(distance, false, true, c);
 	}
 
 	/** A target that it was given, rather than picked itself, is not otherwise let go of. */
@@ -183,17 +215,34 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 		return hurt;
 	}
 
-	/** Sends its victim towards its water in place of away from itself, or down if they are in water. */
+	/**
+	 * Turns on a player who strikes it on its way back, if they are no farther from its water than it goes. It may
+	 * itself be farther off then, and not give up again for that while they stay within its range.
+	 */
+	@Override
+	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+		boolean hurt = super.hurtServer(level, source, damage);
+		if (hurt && returning && source.getEntity() instanceof Player player && canAttack(player)
+				&& NightTracker.isNight(level) && homeWater != null && !isTooFarFromWater(player, EldritchHorror.config())) {
+			setTarget(player);
+			fightingBack = true;
+			strayed = false;
+			returning = false;
+		}
+		return hurt;
+	}
+
+	/** Sends its victim towards its water in place of away from itself, or down if there is water under them. */
 	private void drag(LivingEntity victim, double speed) {
 		if (speed <= 0) {
 			return;
 		}
-		if (victim.isInWater()) {
+		if (victim.isInWater() && isWater(victim.blockPosition().below())) {
 			victim.setDeltaMovement(0, -speed, 0);
 		} else if (homeWater != null) {
 			Vec3 way = Vec3.atCenterOf(homeWater).subtract(victim.position()).horizontal().normalize().scale(speed);
-			// The blow has already lifted them off the ground, over which they would hardly slide.
-			victim.setDeltaMovement(way.x, victim.getDeltaMovement().y, way.z);
+			// The blow has already lifted them off the ground, over which they would hardly slide. In water they do.
+			victim.setDeltaMovement(way.x, victim.isInWater() ? 0 : victim.getDeltaMovement().y, way.z);
 		}
 		// Players move on their own client, which has to be told.
 		victim.syncVelocity = true;
@@ -268,6 +317,12 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			untilRepath = 0;
 		}
 
+		/** Goes no farther home once it has somebody to hunt. */
+		@Override
+		public void stop() {
+			getNavigation().stop();
+		}
+
 		@Override
 		public void tick() {
 			untilRepath--;
@@ -323,7 +378,8 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 				super.tick();
 				return;
 			}
-			double pace = mob.getAttributeValue(Attributes.MOVEMENT_SPEED) * PACE * EldritchHorror.config().deepOneSwimSpeed();
+			double landSpeed = mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
+			double pace = LAND_PACE * landSpeed * landSpeed * EldritchHorror.config().deepOneSwimSpeed();
 			Vec3 way = operation == Operation.WAIT ? Vec3.ZERO
 					: new Vec3(wantedX, wantedY, wantedZ).subtract(mob.position());
 			operation = Operation.WAIT;

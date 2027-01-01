@@ -32,6 +32,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -125,29 +126,81 @@ public class DeepOneGameTest {
 				.thenSucceed();
 	}
 
-	/** Through open water, so that only its swimming counts. */
+	/** From farther along the shore than it goes inland. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
-	public void swimsFasterThanItWalks(GameTestHelper helper) {
+	public void huntsFarAlongTheShore(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
-			scene.pool(-4, 2, 4, 40, 3);
-			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 1));
-			DeepOneEntity swimmer = scene.spawn(scene.spot(0, GROUND - 1, 30));
-			swimmer.setHomeWater(scene.at(0, GROUND, 20));
-			double swum = blocksCovered(scene, swimmer);
-			swimmer.discard();
-			DeepOneEntity walker = scene.spawn(scene.spot(0, 0, -18));
-			walker.setHomeWater(scene.at(0, GROUND, 2));
-			double walked = blocksCovered(scene, walker);
-			helper.assertTrue(walked > 2 && swum > walked * 1.2, "in 2 seconds it swam " + swum + " and walked " + walked);
+			scene.pool(-4, 2, 40, 10, 3);
+			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 0));
+			BlockPos entry = scene.at(35, GROUND, 6);
+			DeepOneEntity deepOne = scene.spawn(Vec3.atBottomCenterOf(entry.below()));
+			deepOne.setHomeWater(entry);
+			deepOne.setTarget(scene.player);
+			float health = scene.player.getHealth();
+			for (int i = 0; i < 40 * TICKS_PER_SECOND && scene.player.getHealth() == health; i++) {
+				helper.assertFalse(deepOne.isReturning(), "it should not give up, " + deepOne.position());
+				scene.tick();
+			}
+			helper.assertTrue(scene.player.getHealth() < health, "it should reach and hurt them");
+			helper.assertFalse(deepOne.isInWater(), "on land");
+			helper.assertTrue(Vec3.atCenterOf(deepOne.homeWater()).closerThan(scene.player.position(), 8),
+					"its water should be what it came out of last, not " + deepOne.homeWater());
+			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 0));
+			strike(scene, deepOne, scene.player);
+			Vec3 pull = scene.player.getDeltaMovement();
+			helper.assertTrue(pull.z > Math.abs(pull.x), "they should be pulled into the water before them: " + pull);
 		});
 	}
 
-	private static double blocksCovered(DeepOneScene scene, DeepOneEntity deepOne) {
+	/** Out of the lake, through a garden pond, and on: the pond does not become its water. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aPondIsNotItsWater(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			scene.pool(-1, 3, 1, 5, 3);
+			DeepOneEntity deepOne = scene.spawn(scene.spot(0, GROUND - 1, 4));
+			deepOne.setHomeWater(scene.lakeWater());
+			TestPlayers.moveTo(scene.player, scene.spot(0, 0, -4));
+			float health = scene.player.getHealth();
+			helper.assertTrue(scene.passUntil(1, deepOne::isInWater), "it should start in the pond");
+			helper.assertTrue(scene.passUntil(20, () -> scene.player.getHealth() < health), "it should reach and hurt them");
+			assertHome(helper, deepOne, scene.lakeWater(), "the lake");
+		});
+	}
+
+	/** Through open water, so that only its swimming counts, and at other speeds on land than the usual one too. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void swimsFasterThanItWalksByTheSetting(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.pool(-4, 2, 4, 40, 3);
+			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 1));
+			for (double landSpeed : new double[] {CONFIG.deepOneLandSpeed(), 0.15, 0.3}) {
+				DeepOneEntity swimmer = scene.spawn(scene.spot(0, GROUND - 1, 30));
+				swimmer.setHomeWater(scene.at(0, GROUND, 20));
+				swimmer.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(landSpeed);
+				double swum = topPace(scene, swimmer);
+				swimmer.discard();
+				DeepOneEntity walker = scene.spawn(scene.spot(0, 0, -18));
+				walker.setHomeWater(scene.at(0, GROUND, 2));
+				walker.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(landSpeed);
+				double walked = topPace(scene, walker);
+				walker.discard();
+				helper.assertTrue(walked > 0.03 && Math.abs(swum / walked / CONFIG.deepOneSwimSpeed() - 1) < 0.05,
+						"at " + landSpeed + ", in a tick it swam " + swum + " and walked " + walked);
+			}
+		});
+	}
+
+	/** The most that it covers in a tick. Over a longer time, it loses some to finding its way afresh, by chance. */
+	private static double topPace(DeepOneScene scene, DeepOneEntity deepOne) {
 		scene.helper.assertTrue(scene.passUntil(5, () -> deepOne.getTarget() != null), "it should notice them");
-		scene.pass(1);
-		Vec3 from = deepOne.position();
-		scene.pass(2);
-		return deepOne.position().subtract(from).horizontalDistance();
+		double top = 0;
+		for (int i = 0; i < 3 * TICKS_PER_SECOND; i++) {
+			Vec3 from = deepOne.position();
+			scene.tick();
+			top = Math.max(top, deepOne.position().subtract(from).horizontalDistance());
+		}
+		return top;
 	}
 
 	/* The blow */
@@ -183,6 +236,26 @@ public class DeepOneGameTest {
 			helper.assertTrue(scene.player.isInWater(), "the player should be swimming");
 			strike(scene, scene.inLake(), scene.player);
 			helper.assertValueEqual(scene.player.getDeltaMovement(), new Vec3(0, -CONFIG.deepOnePull(), 0), "speed");
+		});
+	}
+
+	/** Standing in water with the ground right under it, and on the bed of deeper water: along, and not into the ground. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aBlowInTheShallowsPullsThemOut(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			scene.pool(-3, 3, 3, 7, 1);
+			for (BlockPos feet : List.of(scene.at(0, GROUND, 4), scene.at(0, GROUND - 2, 9))) {
+				TestPlayers.moveTo(scene.player, Vec3.atBottomCenterOf(feet));
+				scene.scene.tick();
+				helper.assertTrue(scene.player.isInWater(), "the player should be in water");
+				DeepOneEntity deepOne = scene.inLake();
+				strike(scene, deepOne, scene.player);
+				deepOne.discard();
+				Vec3 thrown = scene.player.getDeltaMovement();
+				helper.assertTrue(thrown.closerThan(new Vec3(0, 0, CONFIG.deepOnePull()), 1e-6),
+						"they should be pulled level towards its water: " + thrown);
+			}
 		});
 	}
 
@@ -303,13 +376,14 @@ public class DeepOneGameTest {
 			scene.lake();
 			int range = CONFIG.deepOneLandRange();
 			DeepOneEntity deepOne = scene.inLake();
-			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 11 - range - 5));
+			// Measured from where it comes out, at 8 blocks.
+			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - range - 4));
 			float health = scene.player.getHealth();
 			helper.assertTrue(scene.passUntil(10, () -> deepOne.getTarget() != null), "it should notice them");
 			double farthest = 0;
 			for (int i = 0; i < 40 * TICKS_PER_SECOND && (i < 2 || !deepOne.isReturning()); i++) {
 				scene.tick();
-				farthest = Math.max(farthest, fromWater(scene, deepOne));
+				farthest = Math.max(farthest, fromItsWater(deepOne));
 			}
 			helper.assertTrue(deepOne.isReturning(), "it should turn back");
 			helper.assertTrue(farthest > range - 1 && farthest < range + 1, "blocks from its water: " + farthest);
@@ -317,11 +391,86 @@ public class DeepOneGameTest {
 			boolean back = false;
 			for (int i = 0; i < 30 * TICKS_PER_SECOND && !back; i++) {
 				scene.tick();
-				helper.assertTrue(fromWater(scene, deepOne) < range + 1, "it should not go on");
+				helper.assertTrue(fromItsWater(deepOne) < range + 1, "it should not go on");
 				back = deepOne.isInWater();
 			}
 			helper.assertTrue(back, "it should go all the way back");
 			helper.assertTrue(scene.player.getHealth() == health, "and the player be unharmed");
+		});
+	}
+
+	private static double fromItsWater(DeepOneEntity deepOne) {
+		return Vec3.atCenterOf(deepOne.homeWater()).subtract(deepOne.position()).horizontalDistance();
+	}
+
+	/** One that has gone too far inland, with the player who led it there still before it. */
+	private static DeepOneEntity ledTooFar(DeepOneScene scene) {
+		scene.lake();
+		DeepOneEntity deepOne = scene.inLake();
+		TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - CONFIG.deepOneLandRange() - 4));
+		scene.helper.assertTrue(scene.passUntil(40, () -> deepOne.getTarget() != null && deepOne.isReturning()),
+				"it should turn back");
+		scene.pass(1);
+		scene.helper.assertTrue(deepOne.isReturning() && !deepOne.isInWater(), "and be on its way");
+		return deepOne;
+	}
+
+	private static void hit(DeepOneScene scene, DeepOneEntity deepOne, ServerPlayer player) {
+		scene.helper.assertTrue(deepOne.hurtServer(scene.level, player.damageSources().playerAttack(player), 1),
+				"the player's blow should land");
+		scene.tick();
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void fightsBackOnItsWayHome(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			DeepOneEntity deepOne = ledTooFar(scene);
+			hit(scene, deepOne, scene.player);
+			helper.assertTrue(deepOne.isReturning(), "one who is out of its range should not stop it");
+			ServerPlayer other = scene.scene.join(scene.spot(0, 0, 8 - CONFIG.deepOneLandRange() + 6), 1);
+			scene.pass(1);
+			helper.assertTrue(deepOne.isReturning(), "nor one who leaves it alone");
+			hit(scene, deepOne, other);
+			helper.assertFalse(deepOne.isReturning(), "one within its range should");
+			helper.assertTrue(deepOne.getTarget() == other, "and be its target");
+		});
+	}
+
+	/** Struck by one within its range while it is itself just beyond that. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void fightsBackFromBeyondItsRange(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			int range = CONFIG.deepOneLandRange();
+			DeepOneEntity deepOne = scene.spawn(scene.spot(0, 0, 8 - range - 2));
+			deepOne.setHomeWater(scene.at(0, GROUND, 8));
+			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - range + 5));
+			scene.tick();
+			helper.assertTrue(deepOne.isReturning(), "it should be on its way");
+			hit(scene, deepOne, scene.player);
+			helper.assertTrue(!deepOne.isReturning() && deepOne.getTarget() == scene.player, "it should turn on them");
+			float health = scene.player.getHealth();
+			helper.assertTrue(scene.passUntil(10, () -> deepOne.isReturning() || scene.player.getHealth() < health), "and come");
+			helper.assertTrue(scene.player.getHealth() < health, "and hurt them, without giving up first");
+			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - range - 4));
+			helper.assertTrue(scene.passUntil(20, deepOne::isReturning), "but they should not lead it too far");
+			helper.assertTrue(fromItsWater(deepOne) < range + 1, "blocks from its water: " + fromItsWater(deepOne));
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void fightsNobodyAtDawn(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			DeepOneEntity deepOne = scene.inLake();
+			helper.assertTrue(scene.passUntil(20, () -> fromWater(scene, deepOne) > 8), "it should come ashore");
+			helper.setTime(DAWN);
+			scene.tick();
+			float health = scene.player.getHealth();
+			hit(scene, deepOne, scene.player);
+			helper.assertTrue(deepOne.isReturning(), "it should keep going");
+			helper.assertTrue(scene.passUntil(20, deepOne::isRemoved), "until it is gone");
+			helper.assertTrue(scene.player.getHealth() == health, "without a blow");
 		});
 	}
 
