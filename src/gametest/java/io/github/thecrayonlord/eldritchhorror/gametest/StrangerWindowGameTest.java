@@ -37,7 +37,9 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -67,8 +69,12 @@ public class StrangerWindowGameTest {
 		}
 
 		void set(BlockPos pos, Block block) {
+			set(pos, block.defaultBlockState());
+		}
+
+		void set(BlockPos pos, BlockState state) {
 			before.putIfAbsent(at(pos), scene.level().getBlockState(at(pos)));
-			scene.level().setBlockAndUpdate(at(pos), block.defaultBlockState());
+			scene.level().setBlockAndUpdate(at(pos), state);
 		}
 
 		void fill(BlockPos from, BlockPos to, Block block) {
@@ -258,6 +264,64 @@ public class StrangerWindowGameTest {
 			hut.assertNone("where its feet would show under the glass");
 			hut.set(belowWindow, Blocks.GLASS);
 			hut.appear();
+		});
+	}
+
+	/** From off to that side, the glass covers the middle of it, but not its near edge. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void neverSeenThroughABrokenPaneBesideTheGlass(GameTestHelper helper) {
+		withHut(helper, 3, -1, 7, hut -> {
+			for (int side : new int[] {-1, 1}) {
+				BlockPos beside = hut.window().east(side);
+				// Nowhere to stand outside the other pane, so that it always comes to the same one.
+				BlockPos groundBeside = hut.outside().offset(side, -1, 0);
+				hut.set(groundBeside, Blocks.AIR);
+				hut.set(beside, Blocks.GLASS);
+				hut.scene.moveTo(hut.scene.start().add(2.6 * side, 0, 2.6));
+				hut.appear();
+				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while both panes are whole, side " + side);
+				hut.set(beside, Blocks.AIR);
+				helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE),
+						"sent once the pane beside it is broken, side " + side);
+				hut.assertNone("where its edge would show beside the glass, side " + side);
+				hut.set(beside, Blocks.STONE);
+				hut.set(groundBeside, Blocks.STONE);
+			}
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void neverSeenThroughADoorwayBesideTheGlass(GameTestHelper helper) {
+		withHut(helper, 3, -1, 7, hut -> {
+			for (int side : new int[] {-1, 1}) {
+				BlockPos doorway = hut.window().east(side);
+				hut.fill(doorway.below(), doorway, Blocks.AIR);
+				hut.scene.moveTo(hut.scene.start());
+				hut.appear();
+				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while they face the glass, side " + side);
+				hut.scene.moveTo(hut.scene.start().add(2.6 * side, 0, 2.6));
+				helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE),
+						"sent once its edge shows in the doorway, side " + side);
+				hut.assertNone("where its edge would show in the doorway, side " + side);
+				hut.fill(doorway.below(), doorway, Blocks.STONE);
+			}
+		});
+	}
+
+	/** The lower half of an opening shows its shoulders, and hides its head. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void theTallFormIsNeverSeenAboveTheGlass(GameTestHelper helper) {
+		BlockState upperHalf = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
+		withHut(helper, hut -> {
+			setSanity(hut.scene, EldritchHorror.config().tier2Below() - 1);
+			for (BlockState opening : List.of(Blocks.AIR.defaultBlockState(), upperHalf)) {
+				hut.appear();
+				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while the wall above the glass is whole");
+				hut.set(hut.window().above(), opening);
+				helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent with " + opening + " above");
+				hut.assertNone("with " + opening + " above the glass");
+				hut.set(hut.window().above(), Blocks.STONE);
+			}
 		});
 	}
 

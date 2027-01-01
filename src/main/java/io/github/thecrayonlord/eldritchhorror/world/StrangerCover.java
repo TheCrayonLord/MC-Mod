@@ -277,9 +277,19 @@ public final class StrangerCover {
 
 	/** Whether the player could see any of it with no glass between, as from a doorway or from outside. */
 	static boolean isInTheOpen(ServerPlayer player, Window window) {
-		return DoubleStream.of(FEET, window.form.height() / 2, CHEST, headHeight(window.form))
-				.anyMatch(height -> canSee(player, window.feet(), height)
-						&& !isGlassBetween(player, window.feet().add(0, height, 0)));
+		Vec3 feet = window.feet();
+		Vec3 toPlayer = player.position().subtract(feet).horizontal().normalize();
+		Vec3 toSide = new Vec3(-toPlayer.z, 0, toPlayer.x).scale(HALF_WIDTH);
+		return Stream.of(feet, feet.add(toSide), feet.subtract(toSide))
+				.anyMatch(line -> heightsUpTo(headHeight(window.form))
+						.anyMatch(height -> canSee(player, line, height)
+								&& !isGlassBetween(player, line.add(0, height, 0))));
+	}
+
+	/** Heights from its feet to its head, evenly spread and no more than half a block apart. */
+	private static DoubleStream heightsUpTo(double head) {
+		int steps = (int) Math.ceil((head - FEET) * 2);
+		return IntStream.rangeClosed(0, steps).mapToDouble(step -> Mth.lerp((double) step / steps, FEET, head));
 	}
 
 	/** Only for a point that {@link #canSee} has found in sight, as the land between is then loaded. */
