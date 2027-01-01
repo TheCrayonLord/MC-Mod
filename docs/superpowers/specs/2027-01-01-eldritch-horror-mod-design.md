@@ -2,7 +2,7 @@
 
 **Status:** draft, not yet approved. Nothing is to be built from this until Levi approves it.
 **Date:** 2027-01-01
-**Working title:** none yet (see Open questions).
+**Name:** Eldritch Horror. (Decided: "something simple like Eldritch Horror".)
 
 Throughout this document, **Decided** marks something Levi chose in conversation.
 **Proposed** marks a call made while writing this up that Levi has not yet seen or confirmed.
@@ -67,11 +67,9 @@ Four ways to build it were considered.
 | C | Fabric, Minecraft 26.4.1 | Newest Minecraft; Fabric stable there | ArPhEx cannot run alongside until its author updates |
 | D | Datapack, no loader | Friends install almost nothing | Cannot do tentacles, gap-squeezing, per-player hallucinations. Rejected |
 
-**Decision: on hold.** Levi asked to postpone the choice between B and C. The recommendation on the table is B, because running ArPhEx alongside was the reason for leaving A, and moving up one Minecraft release later is manageable.
+**Decision: C, Fabric on Minecraft 26.4.1.** (Decided by Levi.) The cost is accepted: ArPhEx cannot be played alongside until its author releases a 26.4 version, so the tie-in in 5.8 waits for that.
 
-Everything below is written to hold for either B or C. Where the choice matters, it says so.
-
-**Common to B and C (Proposed):** Java mod; GeckoLib for creature animation; all tunable numbers in one settings file; server-authoritative logic so it works in multiplayer.
+**Also (Proposed):** Java mod; GeckoLib for creature animation; all tunable numbers in one settings file; server-authoritative logic so it works in multiplayer.
 
 ## 5. The design
 
@@ -130,6 +128,8 @@ Rough shape and scale mockups are in `mockups/`. They are throwaway sketches awa
 - In stage 2 the player only hears it. From stage 3 it comes.
 - **It cannot be killed.** A hard, costly fight drives it off and it drops something strange. It always returns, and returns changed. (Decided)
 - Proposed: each return adds one adaptation drawn from how it was last driven off (for example, resisting the kind of damage used most). It leaves at dawn. It does not break blocks, but it reaches through openings and waits.
+- **Sleep** (Decided): if the screecher is nearby, the player cannot sleep. If it is still far off, they can rush to a bed and sleep.
+- **With friends** (Decided for now, to be revisited): there is one screecher, shared by everyone in the world.
 - With ArPhEx installed, that mod's Spider Moth may sometimes come in its place, so players cannot be sure which is out there. (Proposed, depends on 5.8)
 
 **Night-gaunts** (the night sky, from stage 3)
@@ -160,6 +160,8 @@ Rough shape and scale mockups are in `mockups/`. They are throwaway sketches awa
 **The stranger** (daytime, from stage 1)
 
 - A figure who appears by day, watches, and is gone when approached. Never attacks and never speaks. (Decided)
+- **How it is seen** (Decided, Levi's idea): from a distance it is half hidden behind a tree or a building. As the player gets closer it slips fully behind the cover, and when the player looks behind, nothing is there.
+- Its look is not chosen yet. Three options are in `mockups/`: hat and coat, tall and pale, almost a villager.
 - Sometimes leaves something where they stood. (Decided)
 - Inspired by Nyarlathotep, but not named in the game. (Proposed)
 
@@ -205,7 +207,7 @@ Sometimes, on sleeping, the player wakes somewhere else. They do not choose it. 
 - **What happens there:** exploring. The clearest lore is here.
 - **The danger:** after a while something notices the player and draws closer the longer they stay.
 - **Stakes** (Decided): the player arrives empty-handed. Their real belongings are never at risk. If caught, they wake with a heavy sanity loss and nothing to show. If they find the way out, they keep one thing they found.
-- **With friends:** only the dreamer goes; others see them asleep a little longer. Players sleeping close together can share one dream. (Proposed, not yet confirmed by Levi)
+- **With friends:** players sleeping close together share one dream (Decided). Otherwise only the dreamer goes, and others see them asleep a little longer (Proposed).
 
 ### 5.8 Playing alongside ArPhEx (optional)
 
@@ -221,7 +223,7 @@ What is known: ArPhEx's settings offer spawn-rate adjustments and modes that bri
 What is untested: whether its bosses, which use their own stalking logic, and its biome-sized Tormentor behave when another mod blocks or summons them.
 So this step begins with a test in a real world. If the bosses do not cooperate, only the ordinary monsters are tied in.
 
-This section only applies if the version decision lands on one ArPhEx supports.
+**Deferred.** With Fabric 26.4.1 chosen, this waits until ArPhEx supports that version. Levi does not have ArPhEx installed, so its settings file is not available to check.
 
 ### 5.9 Art and sound
 
@@ -234,12 +236,12 @@ This section only applies if the version decision lands on one ArPhEx supports.
 
 A reviewer read this document as a builder would and found gaps. These are the proposed answers. The ones that change what gets built are repeated under Open questions.
 
-- **Sleeping through danger.** Sleep must not be a way to skip every threat. Proposed: once the screecher's first screech has sounded that night, beds refuse sleep until it has gone. On other nights sleep works as normal, as it does in Minecraft when no monster is near.
-- **Whose screecher.** Each player has their own schedule and their own screecher history. When it comes, it comes for that player, but it is a real creature: anyone nearby sees it and can fight it.
+- **Sleeping through danger.** Settled by Levi, see the screecher in 5.3. Proposed detail: "nearby" is a set distance in the settings file, and a visit dodged by sleeping comes back sooner.
+- **Whose screecher.** Settled by Levi for now: one, shared. Proposed detail: each visit picks one player to hunt, and anyone nearby sees it and can fight it.
 - **What the "lowest count" group rule covers.** Ordinary creature spawns only. Stage starts, omens, sanity and the screecher's schedule stay personal.
 - **The dreamer's body.** It stays in bed and cannot be harmed or targeted while they dream. The night passes normally for everyone else. A dream lasts a few minutes of real time.
 - **The dream place's structure.** One shared dimension, with each dream placed in its own area. Minor; builder's call.
-- **Death.** The night count survives death. Sanity survives death too, so dying is not a way to clear it. Ordinary Minecraft death rules apply everywhere in the Overworld, including after a night-gaunt drop. The anti-goal about losing items applies to the dream place, which the player does not choose to enter.
+- **Death** (Decided): dying only loses items, as in normal Minecraft. The night count and sanity survive it. This applies everywhere in the Overworld, including after a night-gaunt drop. The anti-goal about losing items applies to the dream place, which the player does not choose to enter.
 - **Project structure.** One loader only. A project that supports two loaders at once adds real overhead and is not planned. Steps cannot be planned in detail until the version question is answered.
 - **GeckoLib.** Search results indicate releases for both 26.3 and 26.4.1. This has not been checked at the source and must be confirmed before committing to a version.
 
@@ -270,16 +272,14 @@ Later update, out of scope here: Cthulhu.
 
 ## 8. Open questions for Levi
 
-1. **Minecraft version and loader:** NeoForge 26.3 (runs with ArPhEx) or Fabric 26.4.1 (newest)? On hold at Levi's request.
-2. **Mockups:** which of the six are heading the right way, and which should be redone?
-3. **The shoggoth:** can it ever be killed, or only escaped, like the kraken's body?
-4. **The mod's name.**
-5. **Sharing a dream:** should friends sleeping near each other enter the same dream?
-6. **ArPhEx settings file:** if Levi has the mod installed, its settings file would show exactly what it lets us control.
-7. **Sleeping through danger:** is "beds refuse sleep once the screecher has screeched" the right rule, or should sleep be restricted more, or less?
-8. **The screecher with friends:** one screecher per player (proposed), or one shared by everyone in the world?
-9. **Enough content?** Two gaps the reviewer spotted:
-   - a player who lives inland meets nothing new in stage 2 except a distant sound, because Deep Ones only appear near water;
-   - after night 20 the only new things are bigger raids and screecher changes, yet the goal is fear that lasts 20 hours and more.
-   Should the first version add an inland night threat and further stages, or is this accepted for now?
-10. **Death:** do the proposed rules in 5.10 feel right, especially ordinary item loss after a night-gaunt carries a player off?
+Answered on 2027-01-01 and folded in above: version and loader, name, sleep, the screecher with friends, death, shared dreams, the ArPhEx settings file.
+
+1. **More content** (Levi: "yes, we want more content"). What to add is not chosen yet. Proposals on the table:
+   - an inland night threat for stage 2: ghouls that dig up from below, so a hole in the ground is not safe;
+   - stage 5, around night 35: a blight that falls near the player's home and slowly turns land and animals wrong;
+   - stage 6, around night 50: hounds that hunt players who have read too much of the lore, arriving through the corners of rooms;
+   - stage 7, around night 75: the sleeper stirs, with tremors and a changed sky, leading into the Cthulhu update.
+2. **The shoggoth's look:** which of the three redone mockups, A, B or C?
+3. **The stranger's look:** which of the three options, or a mix?
+4. **The other four mockups:** screecher, night-gaunt, Deep Ones, kraken. Right direction, or redo?
+5. **The shoggoth:** can it ever be killed, or only escaped?
