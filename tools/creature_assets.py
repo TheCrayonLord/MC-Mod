@@ -63,6 +63,16 @@ class Builder:
         self.bones[bone]["cubes"].append(cube)
         self.materials.append((bone, material))
 
+    def limb(self, bone, material, start, end, thick, beyond=0.0):
+        """Adds a cube from one point to another, `thick` wide and deep, that goes `beyond` both."""
+        start, end = np.array(start, float), np.array(end, float)
+        up = (start - end) / np.linalg.norm(start - end)
+        lean = math.degrees(math.asin(np.clip(up[2], -1, 1)))
+        roll = math.degrees(math.atan2(up[0], up[1]))
+        wide, deep = thick
+        self.add(bone, material, tuple((start + end) / 2), (wide, np.linalg.norm(start - end) + 2 * beyond, deep),
+                 (-lean, 0, roll))
+
     def smudge(self, bone, point, reach, strength, material=None):
         x, y, z = self.placed(*point)
         self.smudges.append((bone, (-x, y, z), reach, strength, material))

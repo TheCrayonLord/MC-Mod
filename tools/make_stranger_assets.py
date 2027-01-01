@@ -9,7 +9,6 @@ tools/render_creature.py stranger.
 Lengths are in model units, 16 to a block. +X is the stranger's left and -Z its front.
 """
 
-import math
 from pathlib import Path
 
 import numpy as np
@@ -42,16 +41,6 @@ class StrangerBuilder(Builder):
         out, height = heights["arms"]
         for side, s in SIDES.items():
             self.bone(f"arm_{side}", (s * out, height, 0), "body")
-
-    def limb(self, bone, material, start, end, thick, beyond=0.0):
-        """Adds a cube from one point to another, `thick` wide and deep, that goes `beyond` both."""
-        start, end = np.array(start, float), np.array(end, float)
-        up = (start - end) / np.linalg.norm(start - end)
-        lean = math.degrees(math.asin(np.clip(up[2], -1, 1)))
-        roll = math.degrees(math.atan2(up[0], up[1]))
-        wide, deep = thick
-        self.add(bone, material, tuple((start + end) / 2),
-                 (wide, np.linalg.norm(start - end) + 2 * beyond, deep), (-lean, 0, roll))
 
 
 def hat_and_coat():

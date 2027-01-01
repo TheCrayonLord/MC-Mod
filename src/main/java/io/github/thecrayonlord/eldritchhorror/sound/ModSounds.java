@@ -19,6 +19,8 @@ public final class ModSounds {
 	public static final Holder<SoundEvent> SCREECH_FAR = create("screech_far");
 	public static final Holder<SoundEvent> SCREECH_NEAR = create("screech_near");
 	public static final Holder<SoundEvent> OMEN_DRONE = create("omen_drone");
+	public static final Holder<SoundEvent> DEEP_ONE_CROAK = create("deep_one_croak");
+	public static final Holder<SoundEvent> DEEP_ONE_HURT = create("deep_one_hurt");
 
 	/** How far a sound at volume 1 carries. Each further 1 of volume carries it as far again. */
 	private static final double RANGE_PER_VOLUME = 16;

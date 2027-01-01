@@ -64,6 +64,22 @@ def drone(rng):
             for t, _ in timed(range(4 * RATE))]
 
 
+def croak(rng, seconds, pitch, rise, cutoff):
+    """A throat full of water: a low note broken up into slow pulses, with bubbles in it."""
+    phase = pulse = 0.0
+    sound = []
+    for t, wet in timed(low_pass(noise(rng, seconds), 700)):
+        share = t / seconds
+        bend = 1 + rise * math.sin(math.pi * share)
+        phase += pitch * bend / RATE
+        pulse += (26 - 12 * share) * bend / RATE
+        throat = math.exp(-5 * (pulse % 1))
+        voice = sine(phase + 0.5 * sine(0.5 * phase)) + 0.5 * sine(2.02 * phase) + 0.3 * sine(3.97 * phase)
+        bubbles = 0.3 * sine(7 * phase + 2 * sine(9 * t)) * max(0, sine(5.3 * t)) ** 4
+        sound.append((throat * (voice + 2.5 * wet) + bubbles * throat) * math.sin(math.pi * share) ** 0.5)
+    return low_pass(sound, cutoff)
+
+
 def timed(*tracks):
     for i, values in enumerate(zip(*tracks)):
         yield (i / RATE, *values)
@@ -90,6 +106,8 @@ def main():
     write("screech_far", screech(rng, 3.0, 620, 900), 0.6)
     write("screech_near", screech(rng, 2.0, 780, 6000), 0.9)
     write("omen_drone", drone(rng), 0.7)
+    write("deep_one_croak", croak(rng, 1.5, 68, 0.15, 900), 0.7)
+    write("deep_one_hurt", croak(rng, 0.6, 118, 0.7, 2200), 0.8)
 
 
 if __name__ == "__main__":

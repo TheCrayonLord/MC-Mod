@@ -28,5 +28,17 @@
 		"sounds": [
 			"eldritchhorror:omen_drone"
 		]
+	},
+	"deep_one_croak": {
+		"subtitle": "subtitles.eldritchhorror.deep_one_croak",
+		"sounds": [
+			"eldritchhorror:deep_one_croak"
+		]
+	},
+	"deep_one_hurt": {
+		"subtitle": "subtitles.eldritchhorror.deep_one_hurt",
+		"sounds": [
+			"eldritchhorror:deep_one_hurt"
+		]
 	}
 }

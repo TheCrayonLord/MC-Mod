@@ -8,10 +8,13 @@ import static io.github.thecrayonlord.eldritchhorror.gametest.GauntScene.TICKS_P
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.entity.DeepOneEntity;
+import io.github.thecrayonlord.eldritchhorror.entity.DeepOneVariant;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
+import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,15 +22,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -654,13 +661,148 @@ public class DeepOneGameTest {
 		DeepOneScene.run(helper, scene -> {
 			DeepOneEntity deepOne = scene.spawn(scene.spot(5, 0, 0));
 			deepOne.setHomeWater(scene.at(1, 2, 3));
-			TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, scene.level.registryAccess());
-			helper.assertTrue(deepOne.save(saved), "it should be saved");
-			DeepOneEntity loaded = ModEntities.DEEP_ONE.create(scene.level, EntitySpawnReason.LOAD);
-			loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, scene.level.registryAccess(), saved.buildResult()));
+			DeepOneEntity loaded = load(scene, save(scene, deepOne));
 			assertHome(helper, loaded, scene.at(1, 2, 3), "what it was told");
 			helper.assertFalse(loaded.isPersistenceRequired(), "and like any monster it may despawn");
 		});
+	}
+
+	/* What clients see and hear of it */
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void savedWithItsVariant(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			Set<DeepOneVariant> seen = EnumSet.noneOf(DeepOneVariant.class);
+			for (int i = 0; i < 200 && seen.size() < DeepOneVariant.values().length; i++) {
+				DeepOneEntity deepOne = ModEntities.DEEP_ONE.create(scene.level, EntitySpawnReason.EVENT);
+				if (seen.add(deepOne.variant())) {
+					CompoundTag saved = save(scene, deepOne);
+					// Each is made with a variant of its own, so once could be luck.
+					for (int again = 0; again < 10; again++) {
+						helper.assertValueEqual(load(scene, saved).variant(), deepOne.variant(), "variant once loaded");
+					}
+					saved.remove("variant");
+					helper.assertValueEqual(load(scene, saved).variant(), DeepOneVariant.DEFAULT, "variant if none was saved");
+				}
+			}
+			helper.assertValueEqual(seen.size(), DeepOneVariant.values().length, "variants");
+		});
+	}
+
+	private static CompoundTag save(DeepOneScene scene, DeepOneEntity deepOne) {
+		TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, scene.level.registryAccess());
+		scene.helper.assertTrue(deepOne.save(saved), "it should be saved");
+		return saved.buildResult();
+	}
+
+	private static DeepOneEntity load(DeepOneScene scene, CompoundTag saved) {
+		DeepOneEntity loaded = ModEntities.DEEP_ONE.create(scene.level, EntitySpawnReason.LOAD);
+		loaded.load(TagValueInput.create(ProblemReporter.DISCARDING, scene.level.registryAccess(), saved));
+		return loaded;
+	}
+
+	/** From the lake to the player, by what a client is told: swimming under water, not on land, and each blow. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void clientsAreToldHowItMoves(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			DeepOneEntity deepOne = scene.inLake();
+			helper.assertTrue(scene.passUntil(1, deepOne::isUnderWater), "it should start under water");
+			// What it is in is worked out early in its tick, and the flag after its move of the tick before.
+			scene.tick();
+			assertToldOfSwimming(helper, deepOne, true, "under water");
+			float health = scene.player.getHealth();
+			helper.assertTrue(scene.passUntil(20, () -> !deepOne.isInWater() && deepOne.onGround()), "it should come ashore");
+			scene.tick();
+			assertToldOfSwimming(helper, deepOne, false, "on land");
+			helper.assertTrue(scene.passUntil(20, () -> scene.player.getHealth() < health), "it should reach and hurt them");
+
+			scene.pool(-4, -8, 4, -4, 1);
+			DeepOneEntity wading = scene.spawn(scene.spot(0, GROUND, -6));
+			wading.setNoAi(true);
+			scene.tick();
+			scene.tick();
+			helper.assertTrue(wading.isInWater(), "it should stand in the shallow pool");
+			assertToldOfSwimming(helper, wading, false, "in water that it can stand in");
+		});
+	}
+
+	/** By the data that a client would be sent of it, read as the client reads it, into one of its own. */
+	private static void assertToldOfSwimming(GameTestHelper helper, DeepOneEntity deepOne, boolean swimming, String where) {
+		DeepOneEntity shown = ModEntities.DEEP_ONE.create(helper.getLevel(), EntitySpawnReason.LOAD);
+		// Only what differs from how any entity starts is sent.
+		List<SynchedEntityData.DataValue<?>> sent = deepOne.getEntityData().getNonDefaultValues();
+		if (sent != null) {
+			shown.getEntityData().assignValues(sent);
+		}
+		helper.assertValueEqual(shown.isSwimming(), swimming, "swimming " + where);
+		if (deepOne.variant() != DeepOneVariant.DEFAULT) {
+			helper.assertValueEqual(shown.variant(), deepOne.variant(), "variant");
+		}
+	}
+
+	/** A player who can see it is sent the attack at the blow, and not before. */
+	@GameTest(environment = NIGHT, maxTicks = 100)
+	public void clientsAreToldOfItsBlows(GameTestHelper helper) {
+		ServerPlayer player = TestPlayers.join(helper);
+		TestPlayers.leaveBeforeTimeout(helper, player);
+		GauntScene.awaken(player);
+		BlockPos.betweenClosed(0, 1, 0, 7, 1, 7).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+		TestPlayers.acceptTeleport(player);
+		TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
+		// A client is told only of what is on land that it has been sent, which goes by where its player is known to be.
+		helper.getLevel().getChunkSource().move(player);
+		DeepOneEntity deepOne = helper.spawn(ModEntities.DEEP_ONE, new Vec3(4.5, 2, 2.5));
+		deepOne.setNoAi(true);
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(PlayerLookup.tracking(deepOne).contains(player),
+						"the player's client should know of it"))
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertValueEqual(TestPlayers.takeBlowsSentTo(player, deepOne), 0L, "blows before it strikes");
+					helper.assertTrue(deepOne.doHurtTarget(helper.getLevel(), player), "the blow should land");
+					helper.assertValueEqual(TestPlayers.takeBlowsSentTo(player, deepOne), 1L, "blows once it has");
+					deepOne.discard();
+					TestPlayers.leave(player);
+				}, player))
+				.thenSucceed();
+	}
+
+	/** One on land and one under water, both struck and both at the moment of a croak. */
+	@GameTest(environment = NIGHT)
+	public void silentInWater(GameTestHelper helper) {
+		ServerPlayer player = TestPlayers.join(helper);
+		TestPlayers.leaveBeforeTimeout(helper, player);
+		TestPlayers.acceptTeleport(player);
+		TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(2.5, 2, 2.5)));
+		BlockPos.betweenClosed(0, 1, 0, 7, 4, 7).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+		BlockPos.betweenClosed(1, 2, 1, 2, 3, 6).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+		BlockPos.betweenClosed(5, 2, 1, 6, 3, 6).forEach(pos -> helper.setBlock(pos, Blocks.WATER));
+		DeepOneEntity ashore = helper.spawn(ModEntities.DEEP_ONE, new Vec3(2, 2, 5));
+		DeepOneEntity sunk = helper.spawn(ModEntities.DEEP_ONE, new Vec3(6, 2, 5));
+		ashore.setNoAi(true);
+		sunk.setNoAi(true);
+		helper.startSequence()
+				.thenIdle(2)
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertTrue(sunk.isInWater() && !ashore.isInWater(), "one in water and one not");
+					TestPlayers.takeSoundsSentTo(player);
+					voice(helper, sunk);
+					helper.assertTrue(TestPlayers.takeSoundsSentTo(player).isEmpty(), "nothing should be heard in water");
+					voice(helper, ashore);
+					List<SoundEvent> heard = TestPlayers.takeSoundsSentTo(player).stream().map(sent -> sent.getSound().value())
+							.toList();
+					helper.assertValueEqual(heard, List.of(ModSounds.DEEP_ONE_CROAK.value(), ModSounds.DEEP_ONE_HURT.value()),
+							"sounds on land");
+					ashore.discard();
+					sunk.discard();
+					TestPlayers.leave(player);
+				}, player))
+				.thenSucceed();
+	}
+
+	private static void voice(GameTestHelper helper, DeepOneEntity deepOne) {
+		deepOne.playAmbientSound();
+		deepOne.hurtServer(helper.getLevel(), helper.getLevel().damageSources().generic(), 1);
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)

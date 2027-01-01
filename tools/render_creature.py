@@ -4,6 +4,7 @@ loads. Needs numpy and Pillow.
 
     python3 tools/render_creature.py stranger
     python3 tools/render_creature.py night_gaunt
+    python3 tools/render_creature.py deep_one
 
 Run from anywhere, after the script that makes the creature's files. It overwrites the pictures in
 docs/art/<creature>. tools/render_screecher.py draws the screecher with what is here.
@@ -372,7 +373,89 @@ def night_gaunt():
                                              ("passing by", 0.8, -50))], out / "night.png")
 
 
-CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt}
+# ---------------------------------------------------------------------------------------------
+# The Deep One.
+
+DEEP_ONE_VARIANTS = ("grey-green", "pale-belly", "dark-brine")
+SAND = grain("sand", (196, 182, 136), 0.16, None)
+# What lies under the sea in the night picture, and the surface over it, which hides most of that.
+SEA_BED = grain("sea bed", (92, 96, 84), 0.3, None)
+MOONLIT_SEA = {"sky": ((5, 7, 14), (22, 29, 44)), "ground": (11, 19, 32), "light": (0.5, 0.56, 0.72)}
+UNDER_WATER = {"sky": ((34, 78, 104), (12, 34, 56)), "ground": (26, 50, 58), "light": (0.72, 0.95, 1)}
+
+
+def water():
+    """One block of the water's surface, with low streaks of light on it."""
+    y, x = np.mgrid[0:BLOCK, 0:BLOCK]
+    streaks = lattice(np.stack((y, (x + 3 * y) // 6), axis=-1), 77)
+    texture = np.zeros((BLOCK, BLOCK, 4))
+    texture[..., :3] = np.array((26, 48, 84)) * (0.8 + 0.5 * streaks[..., None])
+    texture[..., 3] = 205
+    return texture
+
+
+def shore():
+    """Sand up to z = 0, just above a sea that lies at a height of 0 and gets deeper by steps. The water comes last."""
+    wide, out = 14 * BLOCK, 9 * BLOCK
+    land = box_faces((-wide, 2 - BLOCK, -14 * BLOCK), (2 * wide, BLOCK, 14 * BLOCK), SAND)
+    for z, depth in ((0, 1), (2, 2), (4, 3)):
+        land += box_faces((-wide, 2 - (depth + 1) * BLOCK, z * BLOCK), (2 * wide, BLOCK, out - z * BLOCK), SEA_BED)
+    return land, box_faces((-wide, -0.02, 0), (2 * wide, 0.02, out), water())
+
+
+def deep_one():
+    out = ART / "deep-one"
+    model = Model.load(ASSETS / "geckolib/models/entity/deep_one.geo.json")
+    textures = {name: load_texture(ASSETS / f"textures/entity/deep_one_{name.replace('-', '_')}.png")
+                for name in DEEP_ONE_VARIANTS}
+    animations = load_animations(ASSETS / "geckolib/animations/entity/deep_one.animation.json")
+
+    def figure(animation="idle", seconds=0.0, variant=DEEP_ONE_VARIANTS[0], over=None, **where):
+        """`over` is an attack this many seconds in, on top of the animation."""
+        pose = pose_at(animations[animation], seconds)
+        if over is not None:
+            pose |= pose_at(animations["attack"], over)
+        return creature_faces(model, textures[variant], pose, **where)
+
+    for name in DEEP_ONE_VARIANTS:
+        faces = figure(variant=name)
+        view = {"size": (860, 1200), "target": (0, 16.5, 0), "tall": 38, "tilt": 4}
+        sheet([(f"{name}: front", draw(faces, 0, **view)), ("its left side", draw(faces, 90, **view)),
+               ("back", draw(faces, 180, **view)), ("three-quarter", draw(faces, 38, **view))], out / f"views-{name}.png")
+    faces = player_faces((40, 0, 0), PLAYER_SCALE)
+    for name, x in zip(DEEP_ONE_VARIANTS, (17, -6, -29)):
+        faces += figure("walk", 0.3, name, place=(x, 0, 0), bearing=30)
+    sheet([("a player's height, then: " + ", ".join(DEEP_ONE_VARIANTS),
+            draw(faces, 0, 4, (2200, 1100), (5, 17, 0), 46))], out / "variants.png")
+    head = {"size": (900, 900), "target": (0, 24, -2), "tall": 16}
+    sheet([("the head", draw(figure(), 35, 6, **head)), ("from straight in front", draw(figure(), 0, 0, **head)),
+           ("from its left", draw(figure(), 90, 0, **head))], out / "head.png")
+
+    swimming = {"size": (1000, 900), "target": (0, 14, 0), "tall": 40, "scene": UNDER_WATER}
+    sheet([("swimming: its left side", draw(figure("swim", 0.2), 90, 2, **swimming)),
+           ("three-quarter", draw(figure("swim", 0.2), 40, 8, **swimming)),
+           ("half a stroke later", draw(figure("swim", 0.75), 40, 8, **swimming))], out / "pose-swim.png")
+    fighting = {"size": (1000, 1100), "target": (0, 18, -3), "tall": 42, "tilt": 4}
+    sheet([("attacking: the arms come up", draw(figure(over=0.15), 50, **fighting)),
+           ("and rake down", draw(figure(over=0.35), 50, **fighting)),
+           ("from the front", draw(figure(over=0.15), 0, **fighting))], out / "pose-attack.png")
+
+    land, surface = shore()
+    # To its right is to the left of whoever looks at it. Each: animation, seconds, x, height of its feet, z, bearing.
+    group = (("walk", 0.3, 22, 2, -46, -14), ("walk", 0.85, -34, 2, -24, 10), ("walk", 0.55, -2, 2, -12, 4),
+             ("walk", 0.1, -52, -14, 14, 16), ("walk", 0.6, 52, -14, 20, -12), ("idle", 0, -18, -24, 44, 0),
+             ("swim", 0.3, 24, -20, 62, -6))
+    faces = [*land]
+    for at, (animation, seconds, x, height, z, bearing) in enumerate(group):
+        faces += figure(animation, seconds, DEEP_ONE_VARIANTS[at % 3], place=(x, height, z), bearing=bearing)
+    sheet([("", draw(faces + surface, 0, 7, (2200, 1100), (0, 14, 0), 62, 9 * BLOCK, MOONLIT_SEA))], out / "night-beach.png")
+    far = figure("walk", 0.3, place=(-14, 2, -4), bearing=20) + figure("walk", 0.8, "dark-brine", place=(18, 2, 0),
+                                                                     bearing=-60)
+    sheet([("20 blocks away, by night, zoomed in",
+            draw(land + far + surface, 0, 3, (1600, 900), (0, 18, 0), 46, 20 * BLOCK, MOONLIT_SEA))], out / "night-far.png")
+
+
+CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt, "deep_one": deep_one}
 
 
 def main():

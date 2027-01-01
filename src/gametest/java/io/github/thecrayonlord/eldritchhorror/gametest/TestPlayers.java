@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
+import com.geckolib.network.packet.entity.EntityAnimTriggerPacket;
 import com.mojang.authlib.GameProfile;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
 import io.github.thecrayonlord.eldritchhorror.net.StrangerPayload;
@@ -24,6 +25,7 @@ import net.minecraft.server.level.TicketType;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
@@ -132,6 +134,12 @@ final class TestPlayers {
 	/** What was sent of the stranger down this player's connection since any packets were last asked for. */
 	static List<StrangerPayload> takeStrangersSentTo(ServerPlayer player) {
 		return takePayloadsSentTo(player, StrangerPayload.class);
+	}
+
+	/** How many attack animations of this entity were sent down this player's connection since any packets were last asked for. */
+	static long takeBlowsSentTo(ServerPlayer player, Entity attacker) {
+		return takePayloadsSentTo(player, EntityAnimTriggerPacket.class).stream()
+				.filter(sent -> sent.entityId() == attacker.getId() && sent.animName().equals("attack")).count();
 	}
 
 	private static <T extends CustomPacketPayload> List<T> takePayloadsSentTo(ServerPlayer player, Class<T> type) {

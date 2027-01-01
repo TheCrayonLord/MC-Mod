@@ -3,20 +3,29 @@ package io.github.thecrayonlord.eldritchhorror.entity;
 import com.geckolib.animatable.GeoEntity;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.animation.object.PlayState;
 import com.geckolib.util.GeckoLibUtil;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.DeepOneRules;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
+import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import io.github.thecrayonlord.eldritchhorror.world.Shoreline;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -64,6 +73,23 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	/** How often it looks for a way back to its water again if it has none. */
 	private static final int REPATH_TICKS = 20;
 	private static final String HOME_WATER = "home_water";
+	private static final String VARIANT = "variant";
+
+	private static final EntityDataAccessor<Integer> VARIANT_ID = SynchedEntityData.defineId(DeepOneEntity.class,
+			EntityDataSerializers.INT);
+
+	/** The least time between two croaks. Most come within a few seconds of it. */
+	private static final int CROAK_TICKS = 30 * TICKS_PER_SECOND;
+
+	private static final String MOVEMENT_CONTROLLER = "movement";
+	private static final String ACTION_CONTROLLER = "action";
+	/** How long it takes to go over from one way of moving to another, so that it does not jump between them. */
+	private static final int GAIT_BLEND_TICKS = 5;
+	private static final int ATTACK_BLEND_TICKS = 2;
+	private static final String ATTACK_ANIMATION = "attack";
+	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
+	private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
+	private static final RawAnimation SWIM = RawAnimation.begin().thenLoop("swim");
 
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	/** The shore water that it last came out of, at the surface. Null until it is told, or has looked for some. */
@@ -81,6 +107,9 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	public DeepOneEntity(EntityType<? extends DeepOneEntity> type, Level level) {
 		super(type, level);
 		moveControl = new AmphibiousMoveControl(this);
+		if (!level.isClientSide()) {
+			entityData.set(VARIANT_ID, Util.getRandom(DeepOneVariant.values(), getRandom()).ordinal());
+		}
 	}
 
 	public static AttributeSupplier.Builder createAttributes(HorrorConfig c) {
@@ -116,12 +145,14 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
 		output.storeNullable(HOME_WATER, BlockPos.CODEC, homeWater);
+		output.store(VARIANT, DeepOneVariant.CODEC, variant());
 	}
 
 	@Override
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
 		homeWater = input.read(HOME_WATER, BlockPos.CODEC).orElse(null);
+		entityData.set(VARIANT_ID, input.read(VARIANT, DeepOneVariant.CODEC).orElse(DeepOneVariant.DEFAULT).ordinal());
 	}
 
 	/* What it does each tick */
@@ -205,6 +236,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 
 	@Override
 	public boolean doHurtTarget(ServerLevel level, Entity target) {
+		triggerAnim(ACTION_CONTROLLER, ATTACK_ANIMATION);
 		boolean hurt = super.doHurtTarget(level, target);
 		if (hurt && target instanceof LivingEntity victim) {
 			HorrorConfig c = EldritchHorror.config();
@@ -446,11 +478,70 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 		return false;
 	}
 
-	/* Animation */
+	/* Its voice */
+
+	/** Nothing is heard of it in water, neither its voice nor its swimming. */
+	@Override
+	public void playSound(SoundEvent sound, float volume, float pitch) {
+		if (!isInWater()) {
+			super.playSound(sound, volume, pitch);
+		}
+	}
+
+	@Override
+	protected SoundEvent getAmbientSound() {
+		return ModSounds.DEEP_ONE_CROAK.value();
+	}
+
+	@Override
+	public int getAmbientSoundInterval() {
+		return CROAK_TICKS;
+	}
+
+	@Override
+	protected SoundEvent getHurtSound(DamageSource source) {
+		return ModSounds.DEEP_ONE_HURT.value();
+	}
+
+	@Override
+	protected SoundEvent getDeathSound() {
+		return ModSounds.DEEP_ONE_HURT.value();
+	}
+
+	/* Its look. The names are those of the animations that its model must have. */
+
+	@Override
+	protected void defineSynchedData(SynchedEntityData.Builder data) {
+		super.defineSynchedData(data);
+		data.define(VARIANT_ID, DeepOneVariant.DEFAULT.ordinal());
+	}
+
+	/** Chosen at random when it is made, and kept for good. */
+	public DeepOneVariant variant() {
+		return DeepOneVariant.byId(entityData.get(VARIANT_ID));
+	}
+
+	/**
+	 * The game's own flag for swimming, which clients are told of, is set while it is in water deep enough to swim in.
+	 * It stays upright in shallower water.
+	 */
+	@Override
+	public void updateSwimming() {
+		if (!level().isClientSide()) {
+			setSwimming(isInDeepWater());
+		}
+	}
 
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		// It has no model yet, and so no animations.
+		controllers.add(new AnimationController<DeepOneEntity>(MOVEMENT_CONTROLLER, GAIT_BLEND_TICKS, test -> {
+			if (test.animatable().isSwimming()) {
+				return test.setAndContinue(SWIM);
+			}
+			return test.setAndContinue(test.isMoving() ? WALK : IDLE);
+		}));
+		controllers.add(new AnimationController<DeepOneEntity>(ACTION_CONTROLLER, ATTACK_BLEND_TICKS, test -> PlayState.STOP)
+				.triggerableAnim(ATTACK_ANIMATION, RawAnimation.begin().thenPlay(ATTACK_ANIMATION)));
 	}
 
 	@Override
