@@ -29,8 +29,11 @@ import org.jspecify.annotations.Nullable;
  * Decides when the screecher comes and for whom, gives the warning, and records how each visit
  * ended. There is at most one visit at a time in the world.
  *
- * <p>How far a visit has got is not saved, only that one is on: if the server stops during a
- * visit, that visit is over.
+ * <p>A visit on which it comes counts as dodged unless it ran its course: it was driven off, it
+ * hunted until dawn, or its target died.
+ *
+ * <p>How far a visit has got is not saved, only that one is on and whether ending it now would be a
+ * dodge: if the server stops during a visit, that visit is over.
  */
 public final class ScreecherDirector {
 	/** The stage from which a player hears the screecher, and the one from which it comes for them. */
@@ -64,6 +67,10 @@ public final class ScreecherDirector {
 		private int failedArrivals;
 		/** Null during the warning. */
 		private @Nullable ScreecherEntity screecher;
+		/** Whether the rest of the night was skipped by sleep. */
+		private boolean nightSkipped;
+		/** Whether it is settled how this visit ends, though the screecher may still be on its way out. */
+		private boolean settled;
 
 		private Visit(ServerPlayer target, boolean comes, double angle) {
 			this.target = target;
@@ -90,7 +97,7 @@ public final class ScreecherDirector {
 	public static void recover(MinecraftServer server) {
 		visit = null;
 		if (WorldHorror.get(server).visitActive()) {
-			endVisit(server, false);
+			endVisit(server);
 		}
 	}
 
@@ -183,7 +190,9 @@ public final class ScreecherDirector {
 
 	private static void begin(MinecraftServer server, Visit started) {
 		visit = started;
-		WorldHorror.get(server).setVisitActive(true);
+		WorldHorror world = WorldHorror.get(server);
+		world.setVisitActive(true);
+		world.setVisitDodgeable(started.comes);
 	}
 
 	private static double randomAngle() {
@@ -197,12 +206,15 @@ public final class ScreecherDirector {
 			// Left so far behind that it can no longer move, it would never get to leave by itself.
 			if (!overworld.isPositionEntityTicking(v.screecher.blockPosition())) {
 				v.screecher.discard();
+			} else if (v.screecher.isLeaving()) {
+				settle(overworld, v);
 			}
 		} else if (isGoodTarget(v.target) && NightTracker.isNight(overworld)
 				&& NightTracker.nightIndex(overworld) == v.night) {
 			tickWarning(overworld, v);
 		} else {
-			endVisit(overworld.getServer(), false);
+			settle(overworld, v);
+			endVisit(overworld.getServer());
 		}
 	}
 
@@ -214,7 +226,7 @@ public final class ScreecherDirector {
 		if (v.warningTicks == ticks(c.screecherSecondScreechSeconds())) {
 			screech(overworld, v, v.comes ? ModSounds.SCREECH_NEAR : ModSounds.SCREECH_FAR);
 			if (!v.comes) {
-				endVisit(overworld.getServer(), false);
+				endVisit(overworld.getServer());
 				return;
 			}
 		}
@@ -223,7 +235,7 @@ public final class ScreecherDirector {
 				&& !arrive(overworld.getServer(), v)) {
 			v.failedArrivals++;
 			if (v.failedArrivals > c.screecherSpawnRetries()) {
-				endVisit(overworld.getServer(), false);
+				endVisit(overworld.getServer());
 			}
 		}
 		v.warningTicks++;
@@ -277,11 +289,40 @@ public final class ScreecherDirector {
 
 	/* The end of a visit */
 
-	/** Called when players have slept the night away. That dodges a screecher that was still to come. */
+	/** Called when players have slept the night away. That dodges the screecher, even one that had arrived. */
 	static void nightSkipped(MinecraftServer server) {
-		if (visit != null && visit.screecher == null) {
-			endVisit(server, visit.comes);
+		if (visit == null) {
+			return;
 		}
+		visit.nightSkipped = true;
+		if (visit.screecher == null) {
+			endVisit(server);
+		}
+	}
+
+	/**
+	 * To be called as soon as the visit is ending, so that nothing which happens while the screecher
+	 * is on its way out changes whether it was dodged.
+	 */
+	private static void settle(ServerLevel overworld, Visit v) {
+		if (v.settled) {
+			return;
+		}
+		v.settled = true;
+		if (ranItsCourse(overworld, v)) {
+			WorldHorror.get(overworld.getServer()).setVisitDodgeable(false);
+		}
+	}
+
+	private static boolean ranItsCourse(ServerLevel overworld, Visit v) {
+		if (v.target.isDeadOrDying()) {
+			return true;
+		}
+		if (v.screecher == null) {
+			return false;
+		}
+		boolean dawn = !NightTracker.isNight(overworld) || NightTracker.nightIndex(overworld) != v.night;
+		return v.screecher.isDrivenOff() || dawn && !v.nightSkipped;
 	}
 
 	private static void screecherGone(ScreecherEntity screecher) {
@@ -289,12 +330,13 @@ public final class ScreecherDirector {
 			return;
 		}
 		MinecraftServer server = visit.target.level().getServer();
+		settle(server.overworld(), visit);
 		if (screecher.isDrivenOff()) {
 			WorldHorror world = WorldHorror.get(server);
 			world.setAdaptations(ScreecherAdaptation.afterDriveOff(world.adaptations(), screecher.damageThisVisit(),
 					EldritchHorror.config()));
 		}
-		endVisit(server, false);
+		endVisit(server);
 	}
 
 	/** Ends the visit that is on at once, as neither dodged nor driven off. False if there is none. */
@@ -303,17 +345,20 @@ public final class ScreecherDirector {
 			return false;
 		}
 		ScreecherEntity screecher = visit.screecher;
-		endVisit(server, false);
+		WorldHorror.get(server).setVisitDodgeable(false);
+		endVisit(server);
 		if (screecher != null) {
 			screecher.discard();
 		}
 		return true;
 	}
 
-	private static void endVisit(MinecraftServer server, boolean dodged) {
+	private static void endVisit(MinecraftServer server) {
 		visit = null;
 		WorldHorror world = WorldHorror.get(server);
+		boolean dodged = world.visitDodgeable();
 		world.setVisitActive(false);
+		world.setVisitDodgeable(false);
 		world.setLastVisitDodged(dodged);
 		world.setNightsUntilVisit(ScreecherSchedule.nextInterval(ThreadLocalRandom.current(), dodged,
 				EldritchHorror.config()));

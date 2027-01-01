@@ -29,6 +29,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.clock.ClockTimeMarkers;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
@@ -280,7 +282,7 @@ public class ScreecherDirectorGameTest {
 			scene.pass(10);
 			TestPlayers.leave(scene.player);
 			scene.pass(1);
-			scene.assertOver(false, ADAPTED);
+			scene.assertOver(true, ADAPTED);
 		});
 	}
 
@@ -302,7 +304,7 @@ public class ScreecherDirectorGameTest {
 			scene.pass(10);
 			scene.player.teleportTo(scene.server.getLevel(Level.NETHER), 0.5, 64, 0.5, Set.of(), 0, 0, true);
 			scene.pass(1);
-			scene.assertOver(false, ADAPTED);
+			scene.assertOver(true, ADAPTED);
 			helper.assertValueEqual(ScreecherDirector.startVisit(scene.server, scene.player), Start.BAD_TARGET,
 					"a visit to the Nether");
 		});
@@ -315,7 +317,7 @@ public class ScreecherDirectorGameTest {
 			scene.pass(10);
 			helper.setTime(DAY);
 			scene.pass(1);
-			scene.assertOver(false, ADAPTED);
+			scene.assertOver(true, ADAPTED);
 		});
 	}
 
@@ -413,7 +415,7 @@ public class ScreecherDirectorGameTest {
 			helper.assertTrue(scene.world.visitActive(), "it should go on looking for a few seconds");
 			scene.pass(10);
 			helper.assertTrue(scene.screechers().isEmpty(), "it should not have come");
-			scene.assertOver(false, ADAPTED);
+			scene.assertOver(true, ADAPTED);
 		});
 	}
 
@@ -435,10 +437,105 @@ public class ScreecherDirectorGameTest {
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = 2000)
-	public void leavingByItselfAddsNothing(GameTestHelper helper) {
+	public void beingRemovedCountsAsDodged(GameTestHelper helper) {
 		withTarget(helper, 3, scene -> {
 			scene.summon().discard();
+			scene.assertOver(true, ADAPTED);
+		});
+	}
+
+	/** Lets the screecher leave and its visit end, as the server's ticks would. */
+	private static void untilGone(Scene scene, ScreecherEntity screecher) {
+		for (int i = 0; i < 300 && !screecher.isRemoved(); i++) {
+			screecher.tick();
+			ScreecherDirector.tick(scene.server);
+		}
+		scene.helper.assertTrue(screecher.isRemoved(), "it should be gone");
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void huntingUntilDawnIsNotADodge(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			ScreecherEntity screecher = scene.summon();
+			screecher.tick();
+			helper.setTime(DAY);
+			untilGone(scene, screecher);
 			scene.assertOver(false, ADAPTED);
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void killingItsTargetIsNotADodge(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			ScreecherEntity screecher = scene.summon();
+			scene.player.setHealth(0);
+			untilGone(scene, screecher);
+			scene.assertOver(false, ADAPTED);
+		});
+	}
+
+	/** It is dodged even if dawn comes while it is on its way out. */
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void loggingOutOfTheHuntIsADodge(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			ScreecherEntity screecher = scene.summon();
+			ServerPlayer witness = TestPlayers.join(helper);
+			try {
+				TestPlayers.moveTo(witness, screecher.position().add(5, 0, 0));
+				TestPlayers.leave(scene.player);
+				screecher.tick();
+				ScreecherDirector.tick(scene.server);
+				helper.assertFalse(screecher.isRemoved(), "it should still be on its way out");
+				helper.setTime(DAY);
+				untilGone(scene, screecher);
+			} finally {
+				TestPlayers.leave(witness);
+			}
+			scene.assertOver(true, ADAPTED);
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void leavingTheHuntForTheNetherIsADodge(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			ScreecherEntity screecher = scene.summon();
+			scene.player.teleportTo(scene.server.getLevel(Level.NETHER), 0.5, 64, 0.5, Set.of(), 0, 0, true);
+			untilGone(scene, screecher);
+			scene.assertOver(true, ADAPTED);
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void peacefulIsADodge(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			Difficulty before = scene.level.getDifficulty();
+			try {
+				scene.start();
+				scene.server.setDifficulty(Difficulty.PEACEFUL, true);
+				scene.pass(170);
+				scene.assertOver(true, ADAPTED);
+
+				scene.server.setDifficulty(before, true);
+				ScreecherEntity screecher = scene.summon();
+				scene.server.setDifficulty(Difficulty.PEACEFUL, true);
+				screecher.checkDespawn();
+				helper.assertTrue(screecher.isRemoved(), "it should be gone");
+				scene.assertOver(true, ADAPTED);
+			} finally {
+				scene.server.setDifficulty(before, true);
+			}
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void restartAfterADriveOffIsNotADodge(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			ScreecherEntity screecher = scene.summon();
+			screecher.hurtServer(scene.level, scene.player.damageSources().playerAttack(scene.player), 200);
+			ScreecherDirector.tick(scene.server);
+			ScreecherDirector.recover(scene.server);
+			scene.assertOver(false, ADAPTED);
+			screecher.discard();
 		});
 	}
 
@@ -452,7 +549,7 @@ public class ScreecherDirectorGameTest {
 			screecher.setPos(screecher.position().add(5000, 0, 0));
 			scene.pass(1);
 			helper.assertTrue(screecher.isRemoved(), "it should be gone");
-			scene.assertOver(false, ADAPTED);
+			scene.assertOver(true, ADAPTED);
 		});
 	}
 
@@ -475,11 +572,16 @@ public class ScreecherDirectorGameTest {
 	public void restartClearsActiveVisit(GameTestHelper helper) {
 		withTarget(helper, 3, scene -> {
 			scene.start();
-			scene.world.setLastVisitDodged(true);
 			ScreecherDirector.recover(scene.server);
-			scene.assertOver(false, ADAPTED);
+			scene.assertOver(true, ADAPTED);
 			scene.pass(200);
 			helper.assertTrue(scene.screechers().isEmpty(), "the visit should not go on after a restart");
+
+			// One that would only have been heard cannot be dodged.
+			setStage(scene.player, 2);
+			scene.start();
+			ScreecherDirector.recover(scene.server);
+			scene.assertOver(false, ADAPTED);
 
 			scene.world.setNightsUntilVisit(2);
 			ScreecherDirector.recover(scene.server);
@@ -492,7 +594,7 @@ public class ScreecherDirectorGameTest {
 		withTarget(helper, 3, scene -> {
 			ScreecherEntity old = scene.summon();
 			ScreecherDirector.recover(scene.server);
-			scene.assertOver(false, ADAPTED);
+			scene.assertOver(true, ADAPTED);
 
 			// A real restart does not bring the entity back. One driven off and removed now must count for nothing.
 			scene.world.setNightsUntilVisit(777);
@@ -578,6 +680,31 @@ public class ScreecherDirectorGameTest {
 				helper.assertFalse(ScreecherDirector.blocksSleep(player), "it is far off");
 				helper.assertTrue(goToBed(player, head).right().isPresent(), "the bed should take the player");
 				player.stopSleepInBed(true, true);
+			} finally {
+				for (BlockPos pos : List.of(head, head.south())) {
+					scene.level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+				}
+			}
+		});
+	}
+
+	/** A player who was in bed already as it arrived can sleep on. */
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void sleepingOnAfterItArrivesIsADodge(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			ServerPlayer player = scene.player;
+			BlockPos head = placeBed(scene.level, player.blockPosition().east());
+			try {
+				helper.assertTrue(goToBed(player, head).right().isPresent(), "the player should fall asleep");
+				ScreecherEntity screecher = scene.summon();
+				for (int i = 0; i <= ServerPlayer.SLEEP_DURATION; i++) {
+					player.doTick();
+				}
+				scene.level.clockManager().moveToTimeMarker(scene.level.registryAccess().getOrThrow(WorldClocks.OVERWORLD),
+						ClockTimeMarkers.WAKE_UP_FROM_SLEEP);
+				player.stopSleepInBed(false, false);
+				untilGone(scene, screecher);
+				scene.assertOver(true, ADAPTED);
 			} finally {
 				for (BlockPos pos : List.of(head, head.south())) {
 					scene.level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);

@@ -30,6 +30,7 @@ public class WorldHorrorGameTest {
 			state.setNightsUntilVisit(5);
 			state.setAdaptations(adaptations);
 			state.setVisitActive(true);
+			state.setVisitDodgeable(true);
 			state.setLastVisitDodged(true);
 			state.setLastTickedNight(42);
 			helper.assertTrue(state.isDirty(), "changes were not marked for saving");
@@ -40,6 +41,7 @@ public class WorldHorrorGameTest {
 			helper.assertValueEqual(loaded.nightsUntilVisit(), 5, "nights until visit");
 			helper.assertValueEqual(loaded.adaptations(), adaptations, "adaptations");
 			helper.assertValueEqual(loaded.visitActive(), true, "visit active");
+			helper.assertValueEqual(loaded.visitDodgeable(), true, "visit dodgeable");
 			helper.assertValueEqual(loaded.lastVisitDodged(), true, "last visit dodged");
 			helper.assertValueEqual(loaded.lastTickedNight(), 42L, "last ticked night");
 		} finally {
@@ -57,6 +59,7 @@ public class WorldHorrorGameTest {
 				&& state.nightsUntilVisit() <= c.screecherMaxNights(), "first visit outside the interval");
 		helper.assertValueEqual(state.adaptations(), Adaptations.none(), "adaptations");
 		helper.assertValueEqual(state.visitActive(), false, "visit active");
+		helper.assertValueEqual(state.visitDodgeable(), false, "visit dodgeable");
 		helper.assertValueEqual(state.lastVisitDodged(), false, "last visit dodged");
 		helper.assertValueEqual(state.lastTickedNight(), -1L, "last ticked night");
 		helper.succeed();

@@ -46,6 +46,7 @@ public final class WorldHorror extends SavedData {
 			ADAPTATIONS_CODEC.optionalFieldOf("adaptations", Adaptations.none())
 					.forGetter(WorldHorror::adaptations),
 			Codec.BOOL.optionalFieldOf("visit_active", false).forGetter(WorldHorror::visitActive),
+			Codec.BOOL.optionalFieldOf("visit_dodgeable", false).forGetter(WorldHorror::visitDodgeable),
 			Codec.BOOL.optionalFieldOf("last_visit_dodged", false).forGetter(WorldHorror::lastVisitDodged),
 			Codec.LONG.optionalFieldOf("last_ticked_night", NO_NIGHT).forGetter(WorldHorror::lastTickedNight)
 	).apply(instance, WorldHorror::new));
@@ -57,20 +58,22 @@ public final class WorldHorror extends SavedData {
 	private int nightsUntilVisit;
 	private Adaptations adaptations;
 	private boolean visitActive;
+	private boolean visitDodgeable;
 	private boolean lastVisitDodged;
 	private long lastTickedNight;
 
 	private WorldHorror(Optional<Integer> nightsUntilVisit, Adaptations adaptations, boolean visitActive,
-			boolean lastVisitDodged, long lastTickedNight) {
+			boolean visitDodgeable, boolean lastVisitDodged, long lastTickedNight) {
 		this.nightsUntilVisit = nightsUntilVisit.orElseGet(WorldHorror::firstInterval);
 		this.adaptations = adaptations;
 		this.visitActive = visitActive;
+		this.visitDodgeable = visitDodgeable;
 		this.lastVisitDodged = lastVisitDodged;
 		this.lastTickedNight = lastTickedNight;
 	}
 
 	private static WorldHorror fresh() {
-		return new WorldHorror(Optional.empty(), Adaptations.none(), false, false, NO_NIGHT);
+		return new WorldHorror(Optional.empty(), Adaptations.none(), false, false, false, NO_NIGHT);
 	}
 
 	private static int firstInterval() {
@@ -93,6 +96,14 @@ public final class WorldHorror extends SavedData {
 		return visitActive;
 	}
 
+	/**
+	 * Whether the visit that is on would be dodged if it ended now: it is one on which the screecher
+	 * comes, and has not yet ended as it should.
+	 */
+	public boolean visitDodgeable() {
+		return visitDodgeable;
+	}
+
 	public boolean lastVisitDodged() {
 		return lastVisitDodged;
 	}
@@ -113,6 +124,11 @@ public final class WorldHorror extends SavedData {
 
 	public void setVisitActive(boolean active) {
 		visitActive = active;
+		setDirty();
+	}
+
+	public void setVisitDodgeable(boolean dodgeable) {
+		visitDodgeable = dodgeable;
 		setDirty();
 	}
 
