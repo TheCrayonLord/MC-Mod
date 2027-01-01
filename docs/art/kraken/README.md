@@ -6,7 +6,11 @@ Each tentacle is a thick, tapering arm that stands 4 to 5 blocks out of the wate
 wet, with barnacles near the waterline. Its underside is pale, with two rows of suckers, and its tip is curled. When
 it grips, it arches over and lays its end on the near side of the boat.
 
-The shadow is a dark shape about 24 blocks long and 9 wide, with arms trailing behind. It has no face.
+The shadow is a dark shape about 26 blocks long and 9 wide, blunt in front, with arms trailing behind. It has no face.
+Whoever is under water sees the solid body, with ten arms that spread to all sides. The tentacles come out of it.
+
+Nothing of it pops up or vanishes. The shadow and the body fade in over a second and a half, and fade out as long. The
+tentacles fade in and out in under half a second, while they are under the surface.
 
 To change it, edit `tools/make_kraken_assets.py` and run it, then `python3 tools/render_creature.py kraken`. The first
 script writes the files that the game loads, and the second draws the pictures below. The written files are ordinary
@@ -19,9 +23,10 @@ hand.
 stands in the water. Its hitbox is 1.8 blocks wide and 4 high, and can be struck from up to 1 block outside that.
 The end of the tentacle lies about 2.8 blocks outside the hitbox, nearer to the player than the part that counts.
 
-**With a swimmer it is the other way about.** The tentacle that holds one goes down with them, and is drawn beside them
-far under the surface. What can be hit reaches from there up to the surface, higher than what is drawn, so that someone
-who looks down at it from a boat can strike it.
+**With a swimmer** the tentacle goes down beside them, and is drawn out the longer. Its trunk runs up to the surface, it
+bends over there, and its end comes down to the swimmer. The whole trunk can be hit, from beside them up to the surface,
+so someone in a boat can strike it. Its bend stands a block or two out of the water, and what comes down to them cannot
+be hit.
 
 `KrakenAssetsTest` checks how far what is above the water stands out from its hitbox, in blocks at most:
 
@@ -30,7 +35,7 @@ who looks down at it from a boat can strike it.
 | rises | 0.45 | 2.3 | 2.5 |
 | sways | 0.45 | 1.7 | 1.4 |
 | grips, its standing part | 0.45 | 0.45 | 0.5 |
-| grips, the rest of it | not limited: it has to reach the boat | | |
+| grips, the rest of it | not limited | 2.8 at the usual distance, and none of that can be hit | not limited |
 | sinks | 0.45 | 1.9 | 0 |
 | thrashes once cut | 0.9 | 3.2 | 3 |
 
@@ -45,6 +50,10 @@ no light gets that deep, so the water there is as dark as the body. What could b
 So for anyone above the water, the shadow is laid on the surface right above the kraken, at its full size. It is cut
 out where boats are, or it would lie over their floors. The setting for its depth does not change how it looks from
 above. Anyone under water sees a solid black shape at its true depth instead.
+
+The darker squares on the water near the horizon are not the kraken's. They are there before it comes as well, at the
+same places (`in-game-no-kraken.png`), and elsewhere each time the game is started. So the game's own drawing of the sea
+makes them, at least in this client.
 
 ## Its sounds
 
@@ -84,12 +93,23 @@ day is noon and the night is midnight, at the default brightness.
 | `in-game-risen-rider.png` | The same, as the rider sees it |
 | `in-game-gripped.png`, `in-game-gripped-night.png` | Gripping the boat |
 | `in-game-cut.png` | One of them cut and thrashing while the others hold on |
-| `in-game-under-water.png` | The shadow seen from under water, with night vision |
+| `in-game-under-water.png` | The body seen from under water, with night vision |
+| `in-game-under-water-risen.png` | The same once the tentacles are up |
+| `in-game-fading.png` | Fading in and out: two rows from above the water, and two from under it |
+| `in-game-swimmer-warned.png` | The shadow under a swimmer, with night vision |
+| `in-game-swimmer-held.png` | A swimmer held 12 blocks down |
+| `in-game-swimmer-view.png` | As the swimmer sees it: taken, pulled down, held, cutting it, free, and another time let go |
+| `in-game-no-kraken.png` | Two views with no kraken, and the same with its shadow: the dark squares are in both |
 
 In this client the boat went 4.5 blocks a second before the kraken came, 1.8 while it stirred and 0 once the tentacles
 were up. After all of them were cut it went 4.5 again. The client did not crash.
 
-The shadow was seen with the "improved transparency" video setting on as well, which draws water in another way.
+A swimmer was pulled down by exactly the same 0.25 blocks every tick, and then kept still. Holding the jump key or
+swimming aside did not move the view at all. Three blows with an iron sword from where they were held freed them, and
+they swam up at once. One who did nothing was let go after 15 seconds with 6 of 300 ticks of air left, 12 blocks down.
+So they begin to drown on the way up.
 
-Not verified: how smoothly it all moves, as the pictures are stills; its sounds, which this client could not play; and
-any real graphics card.
+The fading was seen with the "improved transparency" video setting on as well, which draws water in another way.
+
+Not verified: how smoothly it all looks at full speed, as the pictures are stills; a second player who watches or who
+strikes from a boat, in a real client; its sounds, which this client could not play; and any real graphics card.
