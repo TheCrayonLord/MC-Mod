@@ -42,6 +42,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
@@ -57,6 +58,8 @@ public class NightGauntGameTest {
 	private static final int TIMEOUT = 2000;
 	/** A carry as short as the land that a test loads. */
 	private static final HorrorConfig SHORT = configWith("{\"gauntCarryMinDistance\": 40, \"gauntCarryMaxDistance\": 40}");
+	/** By default there may be none. */
+	private static final HorrorConfig HIDES = configWith("{\"gauntHideMin\": 2, \"gauntHideMax\": 3}");
 
 	/* The hunt and the snatch */
 
@@ -431,14 +434,13 @@ public class NightGauntGameTest {
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void killedByAPlayerDropsHide(GameTestHelper helper) {
-		HorrorConfig c = EldritchHorror.config();
 		GauntScene.run(helper, scene -> {
-			NightGauntEntity gaunt = scene.summonAndBeCarried(c);
+			NightGauntEntity gaunt = scene.summonAndBeCarried(HIDES);
 			gaunt.hurtServer(scene.level, scene.player.damageSources().playerAttack(scene.player), 1000);
 			helper.assertTrue(gaunt.isDeadOrDying(), "it should die");
 			helper.assertFalse(scene.player.isPassenger(), "and let go");
 			int hides = hides(scene);
-			helper.assertTrue(hides >= c.gauntHideMin() && hides <= c.gauntHideMax(), "hides dropped: " + hides);
+			helper.assertTrue(hides >= HIDES.gauntHideMin() && hides <= HIDES.gauntHideMax(), "hides dropped: " + hides);
 			scene.pass(25);
 			helper.assertTrue(gaunt.isRemoved(), "nothing should be left of it");
 		});
@@ -447,7 +449,7 @@ public class NightGauntGameTest {
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void killedOtherwiseDropsNothing(GameTestHelper helper) {
 		GauntScene.run(helper, scene -> {
-			NightGauntEntity gaunt = scene.summon();
+			NightGauntEntity gaunt = scene.summon(scene.player, HIDES);
 			gaunt.hurtServer(scene.level, scene.level.damageSources().generic(), 1000);
 			helper.assertTrue(gaunt.isDeadOrDying(), "it should die");
 			helper.assertValueEqual(hides(scene), 0, "hides dropped");
@@ -603,7 +605,8 @@ public class NightGauntGameTest {
 			for (BlockPos pos : BlockPos.betweenClosed(floor.offset(-2, 0, -2), floor.offset(2, 3, 2))) {
 				boolean wall = Math.abs(pos.getX() - floor.getX()) == 2 || Math.abs(pos.getZ() - floor.getZ()) == 2;
 				if (pos.getY() == floor.getY() + 3) {
-					level.setBlockAndUpdate(pos, Blocks.OAK_LEAVES.defaultBlockState());
+					// Persistent, as leaves with no tree decay by themselves.
+					level.setBlockAndUpdate(pos, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true));
 				} else if (wall) {
 					level.setBlockAndUpdate(pos, Blocks.GLASS.defaultBlockState());
 				}
