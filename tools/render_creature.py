@@ -543,9 +543,9 @@ def kraken():
     plain = box_faces((-60 * BLOCK, -0.2, -60 * BLOCK), (120 * BLOCK, 0.1, 120 * BLOCK), np.array([[(*OPEN_SEA_BLUE, 255.0)]]))
     above = plain + creature_faces(shape, laid, swimming) + boat_faces((0, 0, 0))
     under = {**OPEN_SEA, "sky": ((6, 14, 26), (20, 46, 78)), "ground": (4, 8, 16)}
-    sheet([("as it is laid on the water, from above", draw(above, 90, 89, (1100, 900), (0, 0, 16), 340, scene=OPEN_SEA)),
+    sheet([("as it is laid on the water, from above", draw(above, 90, 89, (1100, 900), (0, 0, 32), 360, scene=OPEN_SEA)),
            ("its solid shape, for whoever is under water", draw(creature_faces(body, shade, swimming), 50, -22, (1100, 900),
-                                                                (0, 0, 16), 300, scene=under))], out / "shadow.png")
+                                                                (0, 0, 32), 350, scene=under))], out / "shadow.png")
 
 
 CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt, "deep_one": deep_one, "kraken": kraken}

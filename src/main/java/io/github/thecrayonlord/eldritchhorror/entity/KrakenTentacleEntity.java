@@ -56,10 +56,15 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		SINKING
 	}
 
-	/** How long one takes to go down. */
-	public static final int SINK_TICKS = 20;
-	/** How long one that is cut takes: it thrashes first. */
-	public static final int CUT_TICKS = 30;
+	/** How long it takes to come out of the dark, and to go back into it. */
+	private static final int FADE_TICKS = 8;
+	/** How long it is seen to go down before it fades. Then it is under the surface, but not out of a swimmer's sight. */
+	private static final int SEEN_SINKING_TICKS = 20;
+	/** The same for one that is cut: it thrashes first. */
+	private static final int SEEN_CUT_TICKS = 29;
+	/** How long one takes to go down and be gone. A little longer than is needed, as clients may hear late of it. */
+	public static final int SINK_TICKS = SEEN_SINKING_TICKS + FADE_TICKS + 2;
+	public static final int CUT_TICKS = SEEN_CUT_TICKS + FADE_TICKS + 1;
 	/** How long it waits to be tended again before it takes its encounter to be over. */
 	private static final int FORGOTTEN_TICKS = 20;
 	/**
@@ -71,6 +76,10 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	/** How long it takes from one thing that it is seen to do to the next. */
 	private static final int BLEND_TICKS = 8;
 	private static final int BLEND_TICKS_WHEN_CUT = 2;
+	/** How fast its bend comes up to the surface over a swimmer who was far below when it took them, in blocks a tick. */
+	private static final double DRAW_OUT_SPEED = 1;
+	/** What is left of that bend a tick later, once it lets go. */
+	private static final double DRAW_IN = 0.8;
 	private static final RawAnimation RISE = RawAnimation.begin().thenPlayAndHold("rise");
 	private static final RawAnimation SWAY = RawAnimation.begin().thenLoop("sway");
 	private static final RawAnimation GRIP = RawAnimation.begin().thenLoop("grip");
@@ -95,6 +104,11 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	/** How far it has closed on the boat, from 0 to 1, now and a tick ago. For clients only. */
 	private float closing;
 	private float closingBefore;
+	/** How far its bend stands above its own place to reach the surface, in blocks, now and a tick ago. */
+	private double drawnOut;
+	private double drawnOutBefore;
+	private final Fading clearness = new Fading();
+	private int ticksGoing;
 
 	public KrakenTentacleEntity(EntityType<? extends KrakenTentacleEntity> type, Level level) {
 		super(type, level);
@@ -185,6 +199,10 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		closingBefore = closing;
 		boolean holds = state() == State.GRIPPING && !isDeadOrDying();
 		closing = Mth.approach(closing, holds ? 1 : 0, 1F / blendTicks());
+		drawnOutBefore = drawnOut;
+		drawnOut = holds ? Math.min(entityData.get(HEIGHT), drawnOut + DRAW_OUT_SPEED) : drawnOut * DRAW_IN;
+		boolean goes = state() == State.SINKING || isDeadOrDying();
+		clearness.tick(!goes || ++ticksGoing <= (isDeadOrDying() ? SEEN_CUT_TICKS : SEEN_SINKING_TICKS), FADE_TICKS);
 		// One that is cut is removed as the dead are.
 		if (level().isClientSide() || isDeadOrDying()) {
 			return;
@@ -343,6 +361,16 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	/** How much of the way it has come down on the boat, from 0 to 1, since it took hold of it. */
 	public float closing(float partialTick) {
 		return Mth.lerp(partialTick, closingBefore, closing);
+	}
+
+	/** How far above its own place its bend stands, in blocks, so that it is seen from the surface to the swimmer. */
+	public double drawnOut(float partialTick) {
+		return Mth.lerp(partialTick, drawnOutBefore, drawnOut);
+	}
+
+	/** How clearly it is seen, from 0 to 1. Whoever is under water sees it before it breaks the surface. */
+	public float clearness(float partialTick) {
+		return clearness.at(partialTick);
 	}
 
 	private int blendTicks() {

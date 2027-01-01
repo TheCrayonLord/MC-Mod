@@ -4,13 +4,11 @@ import com.geckolib.constant.DataTickets;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.RenderPassInfo;
-import com.mojang.blaze3d.vertex.PoseStack;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import java.util.List;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
@@ -37,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  */
 public class KrakenShadowRenderer extends GeoEntityRenderer<KrakenShadowEntity, EntityRenderState> {
 	/** How far it can be from its hitbox, in blocks: it is far longer than that is. */
-	private static final double REACH_OUTSIDE_HITBOX = 12;
+	private static final double REACH_OUTSIDE_HITBOX = 14;
 	/** How far above it the surface is looked for, in blocks: farther than it ever swims below a boat. */
 	private static final int DEEPEST = 40;
 	/** How far above the water the shade lies, in blocks. */
@@ -117,22 +115,20 @@ public class KrakenShadowRenderer extends GeoEntityRenderer<KrakenShadowEntity, 
 	@Override
 	public void submitRenderTasks(RenderPassInfo<EntityRenderState> pass, OrderedSubmitNodeCollector tasks,
 			@Nullable RenderType type) {
-		SubmitNodeCollection all = tasks instanceof SubmitNodeStorage storage ? storage.order(0)
-				: tasks instanceof SubmitNodeCollection collection ? collection : null;
-		if (all == null || type == null || pass.getGeckolibData(KrakenShadowModel.SURFACE) == null) {
+		boolean isShade = pass.getGeckolibData(KrakenShadowModel.SURFACE) != null;
+		if (type != null && !isShade && FadingBody.isFading(pass)) {
+			FadingBody.submit(pass, tasks, 2, getTextureLocation(pass.renderState()));
+			return;
+		}
+		SubmitNodeCollection all = FadingBody.collection(tasks, 0);
+		if (all == null || type == null || !isShade) {
 			super.submitRenderTasks(pass, tasks, type);
 			return;
 		}
 		Vec3 eye = pass.cameraState().pos;
 		List<ShadeCutter.Boat> boats = pass.getOrDefaultGeckolibData(BOATS, new Boats(List.of())).all.stream()
 				.map(boat -> new ShadeCutter.Boat(boat.x() - eye.x, boat.z() - eye.z, boat.yaw())).toList();
-		all.afterTerrain.submit(new CustomFeatureRenderer.Submit(pass.poseStack().last().copy(), type, (pose, vertices) -> {
-			PoseStack poses = pass.poseStack();
-			poses.pushPose();
-			poses.last().set(pose);
-			pass.renderPosed(() -> pass.model().render(pass, new ShadeCutter(vertices, boats), pass.packedLight(),
-					pass.packedOverlay(), pass.renderColor()));
-			poses.popPose();
-		}));
+		all.afterTerrain.submit(new CustomFeatureRenderer.Submit(pass.poseStack().last().copy(), type, (pose, vertices) ->
+				FadingBody.draw(pass, pose, new ShadeCutter(vertices, boats), pass.renderColor())));
 	}
 }

@@ -11,10 +11,13 @@ package io.github.thecrayonlord.eldritchhorror.client;
  * @param lift how much higher the whole has to be, in model units
  */
 record TentacleReach(double[] turns, double lift) {
-	/** The first segment that can bend, counted from 0. Those below it are always under water. */
+	/**
+	 * The first segment that can bend, counted from 0. Its foot is always right under where the tentacle stands. Those
+	 * below it are always under water, and come from the middle, where the body is.
+	 */
 	private static final int FIRST_BENT = 3;
 	/** The segment whose far end lies on the boat. What comes after it keeps its curl. */
-	private static final int HOLDING = 16;
+	static final int HOLDING = 16;
 	private static final int STEPS = 20;
 
 	/**
@@ -65,7 +68,7 @@ record TentacleReach(double[] turns, double lift) {
 		double height = joints[0];
 		for (int i = 0; i <= HOLDING; i++) {
 			double length = joints[i + 1] - joints[i];
-			forward += length * Math.sin(Math.toRadians(leans[i]));
+			forward += i < FIRST_BENT ? 0 : length * Math.sin(Math.toRadians(leans[i]));
 			height += length * Math.cos(Math.toRadians(leans[i]));
 		}
 		return new double[] {forward, height};

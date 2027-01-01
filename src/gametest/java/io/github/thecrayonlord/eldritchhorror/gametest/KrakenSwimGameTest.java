@@ -380,7 +380,7 @@ public class KrakenSwimGameTest {
 			sea.pass(left + 2);
 			helper.assertTrue(boat.isRemoved(), "the boat should be crushed no later than with them in it");
 			helper.assertFalse(sea.isOver(), "it should still hold them");
-			sea.pass(20);
+			sea.pass(KrakenTentacleEntity.SINK_TICKS + 1);
 			helper.assertValueEqual(sea.tentacles().size(), 1, "tentacles once the boat is gone");
 			assertAt(sea, SURFACE - POOL + 2, "pulled down");
 			helper.assertTrue(sea.passUntil(C.krakenHoldSeconds(), sea::isOver), "it should let go");

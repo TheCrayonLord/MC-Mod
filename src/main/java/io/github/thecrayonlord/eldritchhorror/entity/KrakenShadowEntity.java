@@ -8,8 +8,11 @@ import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -31,21 +34,28 @@ import org.jspecify.annotations.Nullable;
 public class KrakenShadowEntity extends Entity implements GeoEntity {
 	/** How long it waits to be moved again before it takes its encounter to be over. */
 	private static final int FORGOTTEN_TICKS = 20;
-	private static final int SINK_TICKS = 20;
+	private static final int FADE_TICKS = 30;
+	/** A little longer than it takes to fade, as clients hear late that it sinks. */
+	static final int SINK_TICKS = FADE_TICKS + 4;
 	private static final double SINK_SPEED = 0.3;
 	/** The farthest it glides in a tick: faster than any boat is rowed. */
 	private static final double GLIDE_SPEED = 0.6;
+	/** How fast it drifts before it faces the way that it is to go. */
+	private static final double DRIFT_SPEED = 0.05;
+	/** So near to its place, in blocks, it no longer turns towards that: it only comes to lie in line with its way there. */
+	private static final double NEAR = 0.5;
 	/** The most that it turns in a tick, in degrees. Anything so large is slow to come about. */
-	private static final float TURN_SPEED = 2;
+	private static final float TURN_SPEED = 3;
+	private static final EntityDataAccessor<Boolean> SINKING = SynchedEntityData.defineId(KrakenShadowEntity.class,
+			EntityDataSerializers.BOOLEAN);
 	private static final RawAnimation SWIM = RawAnimation.begin().thenLoop("swim");
 
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	private int ticksAlone;
+	/** Which way it last had to go, or not a number before it was ever told. */
+	private float heading = Float.NaN;
 	private int ticksSinking;
-	private boolean sinking;
-	/** How clearly it is seen, from 0 to 1, now and a tick ago. For clients only. */
-	private float clearness;
-	private float clearnessBefore;
+	private final Fading clearness = new Fading();
 
 	public KrakenShadowEntity(EntityType<? extends KrakenShadowEntity> type, Level level) {
 		super(type, level);
@@ -56,36 +66,48 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 	/** To be called every tick while the encounter goes on. It goes no farther than land that is loaded. */
 	public void glideTo(Vec3 place) {
 		ticksAlone = 0;
+		if (entityData.get(SINKING)) {
+			return;
+		}
 		Vec3 way = place.subtract(position());
-		Vec3 next = way.length() > GLIDE_SPEED ? position().add(way.normalize().scale(GLIDE_SPEED)) : place;
-		if (!sinking && ((ServerLevel) level()).isPositionEntityTicking(BlockPos.containing(next))) {
-			if (way.horizontalDistanceSqr() > 1.0E-4) {
-				float heading = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
-				setYRot(Mth.approachDegrees(getYRot(), heading, TURN_SPEED));
-			}
+		double off = way.horizontalDistance();
+		if (off > NEAR) {
+			heading = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+		} else if (Float.isNaN(heading)) {
+			heading = getYRot();
+		}
+		setYRot(Mth.approachDegrees(getYRot(), heading, TURN_SPEED));
+		// It goes as fast as it faces the way. While it still comes about, it drifts.
+		double facing = Math.cos(Math.toRadians(getYRot() - heading));
+		double speed = off > NEAR ? Math.max(DRIFT_SPEED, GLIDE_SPEED * facing) : GLIDE_SPEED;
+		double share = Math.min(1, speed / Math.max(off, 1.0E-9));
+		Vec3 next = position().add(way.x * share, Math.clamp(way.y, -GLIDE_SPEED, GLIDE_SPEED), way.z * share);
+		if (((ServerLevel) level()).isPositionEntityTicking(BlockPos.containing(next))) {
 			setPos(next);
 		}
 	}
 
 	/** Has it go down and be gone. */
 	public void sink() {
-		sinking = true;
+		entityData.set(SINKING, true);
 	}
 
 	@Override
 	public void tick() {
 		super.tick();
+		clearness.tick(!entityData.get(SINKING), FADE_TICKS);
 		if (level().isClientSide()) {
-			clearnessBefore = clearness;
-			// Clients are not told that it sinks, but they see it go down.
-			clearness = Mth.approach(clearness, yo - getY() > SINK_SPEED / 2 ? 0 : 1, 1F / SINK_TICKS);
 			return;
 		}
 		if (++ticksAlone > FORGOTTEN_TICKS) {
 			sink();
 		}
-		if (sinking) {
-			setPos(position().add(0, -SINK_SPEED, 0));
+		if (entityData.get(SINKING)) {
+			Vec3 lower = position().add(0, -SINK_SPEED, 0);
+			// In the floor it would not be seen for the last of its fading.
+			if (level().getFluidState(BlockPos.containing(lower)).is(FluidTags.WATER)) {
+				setPos(lower);
+			}
 			if (++ticksSinking >= SINK_TICKS) {
 				discard();
 			}
@@ -153,6 +175,7 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder data) {
+		data.define(SINKING, false);
 	}
 
 	@Override
@@ -169,8 +192,9 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 		return LinearInterpolationHandler.create(this);
 	}
 
+	/** How clearly it is seen, from 0 to 1. It starts from 0 for every viewer, whenever they first see it. */
 	public float clearness(float partialTick) {
-		return Mth.lerp(partialTick, clearnessBefore, clearness);
+		return clearness.at(partialTick);
 	}
 
 	@Override

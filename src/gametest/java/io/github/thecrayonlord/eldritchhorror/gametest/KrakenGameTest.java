@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -182,7 +183,66 @@ public class KrakenGameTest {
 		});
 	}
 
+	/** It swims back once it has passed, and comes to rest in line with its way, whichever way the boat points. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void itsShadowComesToRestInLineWithItsWay(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			boat.setYRot(90);
+			sea.rise(DEFAULTS);
+			sea.tick();
+			KrakenShadowEntity shadow = sea.shadows().getFirst();
+			Vec3 before = shadow.position();
+			for (int i = 0; i < (DEFAULTS.krakenStirSeconds() + DEFAULTS.krakenRiseSeconds() + DEFAULTS.krakenGripSeconds())
+					* TICKS_PER_SECOND; i++) {
+				sea.tick();
+				Vec3 moved = shadow.position().subtract(before).multiply(1, 0, 1);
+				double backwards = -moved.dot(Vec3.directionFromRotation(0, shadow.getYRot()));
+				helper.assertTrue(backwards < 0.1, "it slid " + backwards + " backwards in a tick");
+				before = shadow.position();
+			}
+			double off = shadow.position().subtract(boat.position()).horizontalDistance();
+			helper.assertTrue(off < 0.5, "it should lie under the boat, not " + off + " from there");
+			float askew = Math.abs(Mth.wrapDegrees(2 * (shadow.getYRot() - 90))) / 2;
+			helper.assertTrue(askew < 2, "it came to rest " + askew + " degrees askew");
+		});
+	}
+
 	/* What clients see and hear of it */
+
+	/** Nothing of it is there or gone from one moment to the next. This says how clearly each part is drawn. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void itsPartsFadeInAndOut(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			sea.boatWithPlayer();
+			sea.rise(C);
+			sea.tick();
+			KrakenShadowEntity shadow = sea.shadows().getFirst();
+			assertFades(sea, shadow, true, () -> shadow.clearness(1));
+			sea.passUntil(C.krakenStirSeconds() + 1, () -> !sea.tentacles().isEmpty());
+			KrakenTentacleEntity tentacle = sea.tentacles().getFirst();
+			assertFades(sea, tentacle, true, () -> tentacle.clearness(1));
+			KrakenTentacleEntity cut = sea.tentacles().getLast();
+			cut(sea, cut);
+			assertFades(sea, cut, false, () -> cut.clearness(1));
+			KrakenShadowEntity last = sea.shadows().getFirst();
+			KrakenDirector.end(sea.attack());
+			assertFades(sea, last, false, () -> last.clearness(1));
+			helper.assertTrue(tentacle.isRemoved() && tentacle.clearness(1) == 0, "the tentacle should fade as well");
+		});
+	}
+
+	private static void assertFades(KrakenScene sea, Entity part, boolean in, Supplier<Float> clearness) {
+		float before = clearness.get();
+		sea.helper.assertTrue(in ? before < 0.3 : before == 1, "it began at " + before);
+		for (int i = 0; i < 60 && (in ? before < 1 : !part.isRemoved()); i++) {
+			sea.tick();
+			float now = clearness.get();
+			sea.helper.assertTrue(Math.abs(now - before) < 0.25, "it went from " + before + " to " + now + " in a tick");
+			before = now;
+		}
+		sea.helper.assertValueEqual(before, in ? 1F : 0F, "how clearly it is seen at last");
+	}
 
 	/** All that a client knows of a tentacle is what is sent of its data. What it is seen to do follows from that. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
