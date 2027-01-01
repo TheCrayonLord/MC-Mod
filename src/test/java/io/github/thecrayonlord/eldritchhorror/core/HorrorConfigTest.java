@@ -53,6 +53,9 @@ class HorrorConfigTest {
 		assertEquals(75, c.screecherSecondScreechSeconds());
 		assertEquals(150, c.screecherArrivalSeconds());
 		assertEquals(48, c.screecherSpawnDistance());
+		assertEquals(16, c.screecherSpawnSearchRadius());
+		assertEquals(5, c.screecherSpawnRetries());
+		assertEquals(2, c.screecherSpawnRetrySeconds());
 		assertEquals(64, c.screecherSleepBlockRadius());
 		assertEquals(150, c.screecherDriveOffDamage());
 		assertEquals(0.5, c.screecherAdaptResist());
@@ -96,6 +99,8 @@ class HorrorConfigTest {
 		assertEquals(0.5, sanitizedWith("{\"screecherAdaptResist\": 1.5}").screecherAdaptResist());
 		assertEquals(0.5, sanitizedWith("{\"screecherDodgedFactor\": 0}").screecherDodgedFactor());
 		assertEquals(150, sanitizedWith("{\"screecherDriveOffDamage\": 1e999}").screecherDriveOffDamage());
+		assertEquals(5, sanitizedWith("{\"screecherSpawnRetries\": -1}").screecherSpawnRetries());
+		assertEquals(2, sanitizedWith("{\"screecherSpawnRetrySeconds\": 0}").screecherSpawnRetrySeconds());
 		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 0}").screecherReach());
 		assertEquals(9.0, sanitizedWith("{\"screecherAttackDamage\": -1}").screecherAttackDamage());
 		assertEquals(1.0, sanitizedWith("{\"screecherAttackSeconds\": 0}").screecherAttackSeconds());
@@ -158,6 +163,17 @@ class HorrorConfigTest {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		assertEquals(8, sanitizedWith("{\"screecherMinNightsFloor\": 8}").screecherMinNightsFloor());
+	}
+
+	@Test
+	void sanitizedResetsSpawnDistanceWhenTheSearchWouldReachTheTarget() {
+		for (String bad : List.of("{\"screecherSpawnSearchRadius\": 48}", "{\"screecherSpawnDistance\": 16}",
+				"{\"screecherSpawnSearchRadius\": -1}", "{\"screecherSpawnDistance\": 0}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		HorrorConfig exact = sanitizedWith("{\"screecherSpawnDistance\": 1, \"screecherSpawnSearchRadius\": 0}");
+		assertEquals(1, exact.screecherSpawnDistance());
+		assertEquals(0, exact.screecherSpawnSearchRadius());
 	}
 
 	@Test

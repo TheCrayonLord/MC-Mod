@@ -184,7 +184,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		if (isLeaving()) {
 			ticksLeaving++;
 			if (ticksLeaving > c.screecherLeaveSeconds() * TICKS_PER_SECOND
-					|| level.players().stream().noneMatch(player -> isVisibleTo(player, LONGEST_SIGHT))) {
+					|| level.players().stream().noneMatch(this::isInSightOf)) {
 				discard();
 			}
 		} else {
@@ -206,6 +206,11 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 			quarryLastNoticed = quarry.position();
 		}
 		setAggressive(noticed);
+	}
+
+	/** Whether nothing stands between it and this player's eyes, whichever way they are looking. */
+	public boolean isInSightOf(ServerPlayer player) {
+		return isVisibleTo(player, LONGEST_SIGHT);
 	}
 
 	private boolean isVisibleTo(ServerPlayer player, double range) {

@@ -48,6 +48,9 @@ public final class NightTracker {
 		EntitySleepEvents.STOP_SLEEPING.register((entity, bed) -> {
 			if (entity instanceof ServerPlayer player && player.isSleepingLongEnough()) {
 				sleptThrough(player);
+				if (sleepJustEnded(player.level())) {
+					ScreecherDirector.nightSkipped(player.level().getServer());
+				}
 			}
 		});
 	}

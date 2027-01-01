@@ -9,6 +9,7 @@ import io.github.thecrayonlord.eldritchhorror.core.StageRules;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
+import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
 import java.util.Locale;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -66,21 +67,39 @@ public final class EldritchCommand {
 				.then(screecher());
 	}
 
-	// Screecher subcommands. There is no screecher yet, so all three only say so.
 	private static LiteralArgumentBuilder<CommandSourceStack> screecher() {
 		return Commands.literal("screecher")
 				.then(Commands.literal("summon")
 						.then(Commands.argument(PLAYER, EntityArgument.player())
-								.executes(c -> screecherUnavailable(c.getSource()))))
+								.executes(c -> summonScreecher(c.getSource(), player(c)))))
 				.then(Commands.literal("visit")
 						.then(Commands.argument(PLAYER, EntityArgument.player())
-								.executes(c -> screecherUnavailable(c.getSource()))))
+								.executes(c -> startScreecherVisit(c.getSource(), player(c)))))
 				.then(Commands.literal("dismiss")
-						.executes(c -> screecherUnavailable(c.getSource())));
+						.executes(c -> dismissScreecher(c.getSource())));
 	}
 
-	private static int screecherUnavailable(CommandSourceStack source) {
-		return fail(source, Component.translatable(KEY + "screecher.unavailable"));
+	private static int summonScreecher(CommandSourceStack source, ServerPlayer p) {
+		return screecherReply(source, p, ScreecherDirector.summon(source.getServer(), p), "summoned");
+	}
+
+	private static int startScreecherVisit(CommandSourceStack source, ServerPlayer p) {
+		return screecherReply(source, p, ScreecherDirector.startVisit(source.getServer(), p), "visit");
+	}
+
+	private static int dismissScreecher(CommandSourceStack source) {
+		return ScreecherDirector.dismiss(source.getServer())
+				? reply(source, Component.translatable(KEY + "screecher.dismissed"))
+				: fail(source, Component.translatable(KEY + "screecher.no_visit"));
+	}
+
+	private static int screecherReply(CommandSourceStack source, ServerPlayer p, ScreecherDirector.Start start,
+			String success) {
+		if (start == ScreecherDirector.Start.STARTED) {
+			return reply(source, Component.translatable(KEY + "screecher." + success, p.getDisplayName()));
+		}
+		return fail(source, Component.translatable(KEY + "screecher." + start.name().toLowerCase(Locale.ROOT),
+				p.getDisplayName()));
 	}
 
 	private static ServerPlayer player(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

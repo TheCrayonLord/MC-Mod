@@ -13,5 +13,13 @@
 	"commands.eldritchhorror.omen.begun": "%s now has the omen of stage %s",
 	"commands.eldritchhorror.omen.day": "An omen can only be raised at night",
 	"commands.eldritchhorror.omen.last_stage": "%s is at the last stage; there is nothing further",
-	"commands.eldritchhorror.screecher.unavailable": "The screecher is not available yet"
+	"commands.eldritchhorror.screecher.summoned": "The screecher has come for %s",
+	"commands.eldritchhorror.screecher.visit": "A visit to %s has begun",
+	"commands.eldritchhorror.screecher.dismissed": "The visit is over",
+	"commands.eldritchhorror.screecher.no_visit": "There is no visit to end",
+	"commands.eldritchhorror.screecher.already_active": "A visit is already under way",
+	"commands.eldritchhorror.screecher.bad_target": "%s must be alive, in the Overworld and not a spectator",
+	"commands.eldritchhorror.screecher.day": "The screecher only comes at night",
+	"commands.eldritchhorror.screecher.peaceful": "The screecher does not come in Peaceful difficulty",
+	"commands.eldritchhorror.screecher.no_room": "There is no room for the screecher near %s"
 }

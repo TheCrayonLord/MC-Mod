@@ -44,6 +44,11 @@ public record HorrorConfig(
 		int screecherSecondScreechSeconds,
 		int screecherArrivalSeconds,
 		int screecherSpawnDistance,
+		/* How far from the ideal place, in blocks, to look for one where it can appear. */
+		int screecherSpawnSearchRadius,
+		/* How many more times to look if there is none, and the time between tries. */
+		int screecherSpawnRetries,
+		int screecherSpawnRetrySeconds,
 		int screecherSleepBlockRadius,
 		double screecherDriveOffDamage,
 		double screecherAdaptResist,
@@ -84,7 +89,7 @@ public record HorrorConfig(
 				240, 600, 48,
 				8, 15, 0.5, 3,
 				0, 75, 150,
-				48, 64,
+				48, 16, 5, 2, 64,
 				150, 0.5, 4, 0.05, 0.3,
 				48,
 				4.5, 9.0, 1.0, 0.36,
@@ -135,6 +140,14 @@ public record HorrorConfig(
 			screechMax = d.falseScreechMaxSeconds;
 		}
 
+		int spawnDistance = positive(screecherSpawnDistance, d.screecherSpawnDistance);
+		int searchRadius = notNegative(screecherSpawnSearchRadius, d.screecherSpawnSearchRadius);
+		if (searchRadius >= spawnDistance) {
+			// It could appear on top of its target.
+			spawnDistance = d.screecherSpawnDistance;
+			searchRadius = d.screecherSpawnSearchRadius;
+		}
+
 		int sinewMin = notNegative(screecherSinewMin, d.screecherSinewMin);
 		int sinewMax = notNegative(screecherSinewMax, d.screecherSinewMax);
 		if (sinewMin > sinewMax || sinewMax > MAX_STACK) {
@@ -180,7 +193,10 @@ public record HorrorConfig(
 				firstScreech,
 				secondScreech,
 				arrival,
-				positive(screecherSpawnDistance, d.screecherSpawnDistance),
+				spawnDistance,
+				searchRadius,
+				notNegative(screecherSpawnRetries, d.screecherSpawnRetries),
+				positive(screecherSpawnRetrySeconds, d.screecherSpawnRetrySeconds),
 				positive(screecherSleepBlockRadius, d.screecherSleepBlockRadius),
 				positive(screecherDriveOffDamage, d.screecherDriveOffDamage),
 				screecherAdaptResist >= 0 && screecherAdaptResist <= 1

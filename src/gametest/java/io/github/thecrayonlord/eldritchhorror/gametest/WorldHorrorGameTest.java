@@ -25,21 +25,26 @@ public class WorldHorrorGameTest {
 		WorldHorror state = WorldHorror.get(server);
 		Adaptations adaptations = new Adaptations(Map.of(DamageKind.MELEE, 2, DamageKind.FIRE, 1), 3);
 
-		state.setNightsUntilVisit(5);
-		state.setAdaptations(adaptations);
-		state.setVisitActive(true);
-		state.setLastVisitDodged(true);
-		state.setLastTickedNight(42);
-		helper.assertTrue(state.isDirty(), "changes were not marked for saving");
-		server.overworld().getDataStorage().saveAndJoin();
+		WorldState before = WorldState.of(state);
+		try {
+			state.setNightsUntilVisit(5);
+			state.setAdaptations(adaptations);
+			state.setVisitActive(true);
+			state.setLastVisitDodged(true);
+			state.setLastTickedNight(42);
+			helper.assertTrue(state.isDirty(), "changes were not marked for saving");
+			server.overworld().getDataStorage().saveAndJoin();
 
-		WorldHorror loaded = reload(server);
-		helper.assertTrue(loaded != null && loaded != state, "nothing was read back from disk");
-		helper.assertValueEqual(loaded.nightsUntilVisit(), 5, "nights until visit");
-		helper.assertValueEqual(loaded.adaptations(), adaptations, "adaptations");
-		helper.assertValueEqual(loaded.visitActive(), true, "visit active");
-		helper.assertValueEqual(loaded.lastVisitDodged(), true, "last visit dodged");
-		helper.assertValueEqual(loaded.lastTickedNight(), 42L, "last ticked night");
+			WorldHorror loaded = reload(server);
+			helper.assertTrue(loaded != null && loaded != state, "nothing was read back from disk");
+			helper.assertValueEqual(loaded.nightsUntilVisit(), 5, "nights until visit");
+			helper.assertValueEqual(loaded.adaptations(), adaptations, "adaptations");
+			helper.assertValueEqual(loaded.visitActive(), true, "visit active");
+			helper.assertValueEqual(loaded.lastVisitDodged(), true, "last visit dodged");
+			helper.assertValueEqual(loaded.lastTickedNight(), 42L, "last ticked night");
+		} finally {
+			before.restore(state);
+		}
 		helper.succeed();
 	}
 

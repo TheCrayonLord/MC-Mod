@@ -42,6 +42,7 @@ import net.minecraft.world.phys.Vec3;
 /** Tests of the screecher itself. They run at night, as it leaves by day. */
 public class ScreecherEntityGameTest {
 	private static final String NIGHT = "eldritchhorror-gametest:screecher_night";
+	private static final long NIGHT_TIME = 15000;
 	private static final long DAWN = 24000;
 	private static final int SIZE = 8;
 	private static final int FLOOR = 1;
@@ -62,6 +63,8 @@ public class ScreecherEntityGameTest {
 
 	/** Joins a player whom the screecher can hurt, on a stone floor. */
 	private static ServerPlayer joinPrey(GameTestHelper helper) {
+		// The clock has run on since the environment set it, for as long as the tests' chunks took to load.
+		helper.setTime(NIGHT_TIME);
 		floor(helper);
 		ServerPlayer player = TestPlayers.join(helper);
 		TestPlayers.leaveBeforeTimeout(helper, player);

@@ -459,6 +459,8 @@ public class NightTrackerGameTest {
 	/** A real night in a real bed, driven by the server's own events. */
 	@GameTest(environment = "eldritchhorror-gametest:bed_night", maxTicks = 100)
 	public void sleepingInABedCountsTheNight(GameTestHelper helper) {
+		// The clock has run on since the environment set it, for as long as the test's chunks took to load.
+		helper.setTime(DUSK);
 		ServerLevel level = helper.getLevel();
 		BlockPos head = new BlockPos(3, 2, 3);
 		BlockPos foot = head.south();
@@ -503,6 +505,7 @@ public class NightTrackerGameTest {
 	/** An omen night, driven by the server's own ticks. */
 	@GameTest(environment = "eldritchhorror-gametest:omen_night", maxTicks = 200)
 	public void omenNightStillsTheAnimals(GameTestHelper helper) {
+		helper.setTime(DUSK);
 		for (int x = 0; x < 8; x++) {
 			for (int z = 0; z < 8; z++) {
 				helper.setBlock(x, 1, z, Blocks.STONE);

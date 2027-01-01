@@ -87,7 +87,7 @@ public class CommandGameTest {
 	}
 
 	/** Runs the command as an operator and returns the key of its one reply. */
-	private static String run(GameTestHelper helper, String command) {
+	static String run(GameTestHelper helper, String command) {
 		Replies replies = new Replies();
 		helper.assertTrue(accepts(source(helper, replies, LevelBasedPermissionSet.GAMEMASTER), command),
 				"an operator should be able to run " + command);
@@ -195,16 +195,6 @@ public class CommandGameTest {
 				helper.assertValueEqual(((TranslatableContents) ((Component) args[3]).getContents()).getKey(),
 						"gui.yes", "omen pending");
 				helper.assertValueEqual(args[4], "41.50", "sanity");
-			}
-		});
-	}
-
-	@GameTest
-	public void screecherNotAvailableYet(GameTestHelper helper) {
-		withPlayer(helper, (player, name) -> {
-			for (String command : List.of("summon " + name, "visit " + name, "dismiss")) {
-				helper.assertValueEqual(run(helper, "eldritch screecher " + command),
-						"commands.eldritchhorror.screecher.unavailable", "reply to " + command);
 			}
 		});
 	}

@@ -11,7 +11,8 @@
 			"io.github.thecrayonlord.eldritchhorror.gametest.SanityGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.CommandGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.WorldHorrorGameTest",
-			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherEntityGameTest"
+			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherEntityGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherDirectorGameTest"
 		]
 	},
 	"depends": {
