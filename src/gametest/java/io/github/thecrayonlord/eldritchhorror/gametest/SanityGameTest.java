@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -236,6 +237,38 @@ public class SanityGameTest {
 			TestPlayers.leave(player);
 		}
 		helper.succeed();
+	}
+
+	@GameTest
+	public void nothingHappensToTheDeadOrToSpectators(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		ServerPlayer player = TestPlayers.joinOnSurface(helper);
+		try {
+			atTime(helper, MIDNIGHT, () -> {
+				takeModSounds(player);
+				player.setGameMode(GameType.SPECTATOR);
+				assertUntouched(helper, player, c.falseScreechMaxSeconds(), "a spectator");
+				player.setGameMode(GameType.SURVIVAL);
+				player.setHealth(0);
+				assertUntouched(helper, player, c.falseScreechMaxSeconds(), "a dead player");
+				player.setHealth(player.getMaxHealth());
+				SanityTicker.tick(player);
+				helper.assertTrue(sanity(player) < 10, "the night should tell on them once they are back");
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
+		helper.succeed();
+	}
+
+	private static void assertUntouched(GameTestHelper helper, ServerPlayer player, int seconds, String who) {
+		setSanity(player, 10);
+		SanityTicker.markSeeingHorror(player);
+		for (int i = 0; i < seconds; i++) {
+			SanityTicker.tick(player);
+		}
+		helper.assertValueEqual(sanity(player), 10.0, "sanity of " + who);
+		helper.assertValueEqual(takeModSounds(player), List.of(), "sounds heard by " + who);
 	}
 
 	@GameTest

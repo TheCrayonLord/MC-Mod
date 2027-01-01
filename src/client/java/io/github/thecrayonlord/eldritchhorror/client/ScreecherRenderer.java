@@ -8,7 +8,7 @@ import net.minecraft.world.phys.AABB;
 
 public class ScreecherRenderer extends GeoEntityRenderer<ScreecherEntity, LivingEntityRenderState> {
 	/** How far its arms and jaws can be from its hitbox, in blocks. */
-	private static final double REACH_OUTSIDE_HITBOX = 3;
+	private static final double REACH_OUTSIDE_HITBOX = 4;
 
 	public ScreecherRenderer(EntityRendererProvider.Context context) {
 		super(context, new ScreecherModel());

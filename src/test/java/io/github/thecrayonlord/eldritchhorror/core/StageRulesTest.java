@@ -2,6 +2,9 @@ package io.github.thecrayonlord.eldritchhorror.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class StageRulesTest {
@@ -52,6 +55,29 @@ class StageRulesTest {
 	void stagesAreNeverSkipped() {
 		assertEquals(new StageRules.Advance(1, true), atDusk(1, false, 25, true));
 		assertEquals(new StageRules.Advance(2, false), atDusk(1, true, 25, true));
+	}
+
+	/** The whole way from where a night was spent to the stage it earns, with nothing at its default. */
+	@Test
+	void weightsAndThresholdsComeFromTheSettings() {
+		Gson gson = new Gson();
+		JsonObject json = gson.toJsonTree(CONFIG).getAsJsonObject();
+		json.addProperty("undergroundWeight", 0.5);
+		json.addProperty("otherDimensionWeight", 2);
+		json.add("stageThresholds", gson.toJsonTree(List.of(1, 2, 3, 4, 6, 8)));
+		HorrorConfig c = gson.fromJson(json, HorrorConfig.class).sanitized();
+
+		double count = NightTally.weight(0, 12000, 0, false, c);
+		assertEquals(0.5, count);
+		assertEquals(1, StageRules.stageFor(count, c));
+		count += NightTally.weight(0, 0, 12000, false, c);
+		assertEquals(2.5, count);
+		assertEquals(3, StageRules.stageFor(count, c));
+		count += NightTally.weight(3000, 6000, 3000, false, c);
+		assertEquals(3.5, count);
+		assertEquals(4, StageRules.stageFor(count, c));
+		assertEquals(new StageRules.Advance(3, true), StageRules.atDusk(3, false, count, true, c));
+		assertEquals(7, StageRules.stageFor(8, c));
 	}
 
 	@Test

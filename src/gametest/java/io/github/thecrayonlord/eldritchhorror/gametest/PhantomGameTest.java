@@ -202,6 +202,9 @@ public class PhantomGameTest {
 				helper.assertValueEqual(ScreecherDirector.summon(scene.server(), hunted), Start.STARTED, "summoning");
 				TestPlayers.moveTo(hunted, scene.player.position().add(2 * radius, 0, 0));
 				helper.assertValueEqual(scene.force(TIER_THREE), List.of(), "phantoms near the real one");
+
+				hunted.teleportTo(scene.server().getLevel(Level.NETHER), 0.5, 64, 0.5, Set.of(), 0, 0, true);
+				helper.assertValueEqual(scene.force(TIER_THREE), List.of(), "phantoms near one whose target has just left");
 			} finally {
 				TestPlayers.leave(hunted);
 			}

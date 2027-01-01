@@ -184,7 +184,7 @@ def main():
     still = moment("idle", 0)
     for name, path in VARIANTS.items():
         texture = load_texture(path)
-        sheet([("front", draw(texture, still, 0, player=(34, 0, 0), target=(8, 40, 0))),
+        sheet([("front", draw(texture, still, 0, player=(32, 0, 0), target=(12, 40, 0))),
                ("side", draw(texture, still, 90, target=(0, 40, -4))),
                ("three-quarter", draw(texture, still, 35))], f"views-{name}.png")
     sheet([(name, draw(load_texture(path), still, 35)) for name, path in VARIANTS.items()], "variants.png")

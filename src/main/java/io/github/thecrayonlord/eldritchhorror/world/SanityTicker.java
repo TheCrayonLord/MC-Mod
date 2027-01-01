@@ -63,8 +63,12 @@ public final class SanityTicker {
 		}
 	}
 
-	/** Applies one second of the player's surroundings to them. */
+	/** Applies one second of the player's surroundings to them. Does nothing to the dead or to spectators. */
 	public static void tick(ServerPlayer p) {
+		if (!p.isAlive() || p.isSpectator()) {
+			p.removeAttached(SEEING_HORROR);
+			return;
+		}
 		PlayerHorror state = PlayerHorror.get(p);
 		double sanity = SanityModel.step(state.sanity(), surroundings(p), MINUTES_PER_TICK, EldritchHorror.config());
 		PlayerHorror.set(p, state.withSanity(sanity));

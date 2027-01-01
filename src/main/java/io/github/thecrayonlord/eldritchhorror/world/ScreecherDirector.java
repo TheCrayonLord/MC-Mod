@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -279,12 +280,13 @@ public final class ScreecherDirector {
 
 	/** Whether the screecher, or the one it is coming for, is near enough to this player to concern them. */
 	static boolean isVisitNear(ServerPlayer p) {
-		if (visit == null || visit.target.level() != p.level()) {
-			return false;
-		}
-		int radius = EldritchHorror.config().groupRadius();
-		return p.closerThan(visit.target, radius)
-				|| visit.screecher != null && p.closerThan(visit.screecher, radius);
+		// They can be in different dimensions, if the target has just left the one it came to.
+		return visit != null && (isInGroupOf(p, visit.target) || isInGroupOf(p, visit.screecher));
+	}
+
+	private static boolean isInGroupOf(ServerPlayer p, @Nullable Entity other) {
+		return other != null && other.level() == p.level()
+				&& p.closerThan(other, EldritchHorror.config().groupRadius());
 	}
 
 	/* The end of a visit */
