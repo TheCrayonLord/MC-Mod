@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -49,10 +50,11 @@ public class ScreecherEntityGameTest {
 	private static final Vec3 PLAYER_SPOT = new Vec3(4.5, FLOOR + 1, 4.5);
 	private static final Vec3 SCREECHER_SPOT = new Vec3(1, FLOOR + 1, 1);
 
-	private static final List<ScreecherEntity> ENDED = new ArrayList<>();
+	/** How many times each screecher's visit has ended. Forgets those that are gone. */
+	private static final Map<ScreecherEntity, Integer> ENDED = new WeakHashMap<>();
 
 	static {
-		ScreecherEntity.VISIT_ENDED.register(ENDED::add);
+		ScreecherEntity.VISIT_ENDED.register(screecher -> ENDED.merge(screecher, 1, Integer::sum));
 	}
 
 	private static void floor(GameTestHelper helper) {
@@ -295,7 +297,7 @@ public class ScreecherEntityGameTest {
 		withScreecher(helper, (screecher, player) -> {
 			hit(screecher, player.damageSources().playerAttack(player), 150);
 			screecher.tick();
-			helper.assertFalse(screecher.isRemoved() || ENDED.contains(screecher), "it should still be in sight");
+			helper.assertFalse(screecher.isRemoved() || ENDED.containsKey(screecher), "it should still be in sight");
 
 			// Shut it in, out of everyone's sight.
 			for (BlockPos pos : BlockPos.betweenClosed(-1, FLOOR, -1, 2, FLOOR + 6, 2)) {
@@ -307,7 +309,7 @@ public class ScreecherEntityGameTest {
 			}
 			screecher.tick();
 			helper.assertTrue(screecher.isRemoved(), "it should vanish once out of sight");
-			helper.assertValueEqual(ENDED.stream().filter(ended -> ended == screecher).count(), 1L, "visits ended");
+			helper.assertValueEqual(ENDED.get(screecher), 1, "visits ended");
 			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(DamageKind.MELEE, 150.0), "damage after the end");
 		});
 	}
@@ -336,6 +338,69 @@ public class ScreecherEntityGameTest {
 		helper.startSequence()
 				.thenWaitUntil(() -> helper.assertTrue(screecher.distanceTo(player) > before + 3, "it should run away"))
 				.thenExecute(() -> finish(helper, screecher, player));
+	}
+
+	@GameTest(environment = NIGHT)
+	public void doesNotStrikeOnceDrivenOff(GameTestHelper helper) {
+		whileHunting(helper, (screecher, player) -> {
+			// It cannot strike a creative player, so by the end of this its next strike is due.
+			player.setGameMode(GameType.CREATIVE);
+			for (int i = 0; i < 30; i++) {
+				tickOnce(screecher);
+			}
+			player.setGameMode(GameType.SURVIVAL);
+			helper.assertTrue(screecher.canStrike(player), "the player should be in reach");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void doesNotApproachOnceDrivenOff(GameTestHelper helper) {
+		whileHunting(helper, (screecher, player) -> {
+			TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(0.5, FLOOR + 1, 0.5)));
+			helper.assertFalse(screecher.canStrike(player), "the player should be out of reach");
+		});
+	}
+
+	/**
+	 * Drives it off in the middle of its hunt, just after the given preparation, and checks that
+	 * it gives up at once. Its goals are only chosen afresh every second tick, so this is done on
+	 * both kinds of tick.
+	 */
+	private static void whileHunting(GameTestHelper helper, Body prepare) {
+		ServerPlayer player = joinPrey(helper);
+		TestPlayers.step(() -> {
+			for (int parity = 0; parity < 2; parity++) {
+				TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(3, FLOOR + 1, 3)));
+				player.setHealth(player.getMaxHealth());
+				player.damageCooldownTime = 0;
+				ScreecherEntity screecher = hunt(helper, player, new Vec3(5, FLOOR + 1, 5), Adaptations.none());
+				for (int i = 0; i < 4 || (screecher.tickCount + screecher.getId()) % 2 != parity; i++) {
+					tickOnce(screecher);
+				}
+				helper.assertTrue(player.getHealth() < player.getMaxHealth(), "it should have struck while hunting");
+
+				prepare.run(screecher, player);
+				player.setHealth(player.getMaxHealth());
+				player.damageCooldownTime = 0;
+				// Not by a blow, which would knock it into the air, where it cannot set off anywhere.
+				screecher.leave(true);
+				double distance = screecher.distanceTo(player);
+				for (int i = 0; i < 10; i++) {
+					tickOnce(screecher);
+					helper.assertValueEqual(player.getHealth(), player.getMaxHealth(), "health after the drive-off");
+					helper.assertTrue(screecher.distanceTo(player) > distance - 0.3, "it should not come closer");
+				}
+				screecher.discard();
+			}
+			TestPlayers.leave(player);
+			helper.succeed();
+		}, player).run();
+	}
+
+	/** Ticks it as the level does. */
+	private static void tickOnce(ScreecherEntity screecher) {
+		screecher.tickCount++;
+		screecher.tick();
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = 700)
@@ -539,7 +604,7 @@ public class ScreecherEntityGameTest {
 				.thenWaitUntil(() -> helper.assertTrue(spawned[1].isRemoved(), "the chunk should unload"))
 				.thenExecute(TestPlayers.step(() -> {
 					helper.assertTrue(spawned[0].isRemoved(), "it should go with its chunk");
-					helper.assertTrue(ENDED.contains(spawned[0]), "its visit should be over");
+					helper.assertTrue(ENDED.containsKey(spawned[0]), "its visit should be over");
 					helper.assertFalse(((ScreecherEntity) spawned[0]).isDrivenOff(), "it was not driven off");
 					level.setChunkForced(chunk.x(), chunk.z(), true);
 				}, player))

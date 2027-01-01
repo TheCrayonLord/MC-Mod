@@ -425,6 +425,10 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 		@Override
 		public void tick() {
+			// Goals are only chosen afresh every second tick, so the hunt may already be over.
+			if (!canUse()) {
+				return;
+			}
 			untilStrike--;
 			untilRepath--;
 			getLookControl().setLookAt(quarryLastNoticed.add(0, quarry.getEyeHeight(), 0));
@@ -492,6 +496,12 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		@Override
 		public boolean canUse() {
 			return isLeaving();
+		}
+
+		/** Drops any path that it was following to its quarry. */
+		@Override
+		public void start() {
+			getNavigation().stop();
 		}
 
 		@Override

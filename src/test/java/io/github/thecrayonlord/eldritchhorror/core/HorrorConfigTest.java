@@ -102,6 +102,8 @@ class HorrorConfigTest {
 		assertEquals(5, sanitizedWith("{\"screecherSpawnRetries\": -1}").screecherSpawnRetries());
 		assertEquals(2, sanitizedWith("{\"screecherSpawnRetrySeconds\": 0}").screecherSpawnRetrySeconds());
 		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 0}").screecherReach());
+		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 16.5}").screecherReach());
+		assertEquals(16, sanitizedWith("{\"screecherReach\": 16}").screecherReach());
 		assertEquals(9.0, sanitizedWith("{\"screecherAttackDamage\": -1}").screecherAttackDamage());
 		assertEquals(1.0, sanitizedWith("{\"screecherAttackSeconds\": 0}").screecherAttackSeconds());
 		assertEquals(0.36, sanitizedWith("{\"screecherBaseSpeed\": 1e999}").screecherBaseSpeed());

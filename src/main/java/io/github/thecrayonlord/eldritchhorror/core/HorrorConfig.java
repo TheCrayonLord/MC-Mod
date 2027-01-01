@@ -71,6 +71,8 @@ public record HorrorConfig(
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
 	private static final int MAX_STACK = 64;
+	/* The screecher searches every block in reach for an opening, so the work grows with the cube of this. */
+	private static final double MAX_REACH = 16;
 
 	public HorrorConfig {
 		if (stageThresholds != null) {
@@ -205,7 +207,7 @@ public record HorrorConfig(
 				notNegative(screecherSpeedPerReturn, d.screecherSpeedPerReturn),
 				notNegative(screecherMaxSpeedBonus, d.screecherMaxSpeedBonus),
 				positive(screecherSightRange, d.screecherSightRange),
-				positive(screecherReach, d.screecherReach),
+				screecherReach <= MAX_REACH ? positive(screecherReach, d.screecherReach) : d.screecherReach,
 				positive(screecherAttackDamage, d.screecherAttackDamage),
 				positive(screecherAttackSeconds, d.screecherAttackSeconds),
 				positive(screecherBaseSpeed, d.screecherBaseSpeed),
