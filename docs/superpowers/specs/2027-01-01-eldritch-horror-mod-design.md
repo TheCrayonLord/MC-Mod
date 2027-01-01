@@ -148,6 +148,7 @@ Rough shape and scale mockups are in `mockups/`. They are throwaway sketches awa
 **The shoggoth** (deepest caves, always present)
 
 - A huge black mass covered in eyes. It squeezes through gaps the player thought were safe. (Decided)
+- **Look** (Decided): it fills the tunnel it is in, as a wall of eyes. Where the space is too big to fill, it creeps as a mound with spreading limbs. Mockups B and A.
 - **Rare** (Decided), so players are not constantly running from the mines.
 - **Killable only with something specific** (Decided): a weapon made from the strange materials the other creatures drop. Ordinary weapons do nothing useful, so early players cannot swat it away, and late-game players who have faced the rest of the mod are not stuck running from it forever.
 - Proposed: slow and relentless; being watched by its eyes lowers sanity. Which materials the weapon needs is left to the builder, but it should require drops from several different creatures.
@@ -162,7 +163,8 @@ Rough shape and scale mockups are in `mockups/`. They are throwaway sketches awa
 
 - A figure who appears by day, watches, and is gone when approached. Never attacks and never speaks. (Decided)
 - **How it is seen** (Decided, Levi's idea): from a distance it is half hidden behind a tree or a building. As the player gets closer it slips fully behind the cover, and when the player looks behind, nothing is there.
-- Its look is not chosen yet. Three options are in `mockups/`: hat and coat, tall and pale, almost a villager.
+- **Look** (Decided): all three mockup forms are used: hat and coat, tall and pale, almost a villager. Which one appears depends on sanity and time of day (Levi's idea). Proposed mapping: hat and coat by day at normal sanity; almost a villager near villages and at dusk; tall and pale at night or at low sanity.
+- **At the window** (Decided, Levi's idea): if the player's house has glass, the stranger can come and look in at them through it, and is gone when the player goes to investigate. Mockup: `stranger-at-the-window`.
 - Sometimes leaves something where they stood. (Decided)
 - Inspired by Nyarlathotep, but not named in the game. (Proposed)
 
@@ -271,15 +273,27 @@ Later update, out of scope here: Cthulhu.
 - How saved data is stored per player and per world.
 - Lore text, for Levi's review.
 
+### 5.11 More content (Decided: Levi wants all of these)
+
+Levi asked for more content and said yes to all four of the following. Details beyond the one-line idea are Proposed.
+
+- **Ghouls** (stage 2, inland, night). Pale, dog-faced packs that come up from below. **They must not destroy players' builds** (Decided). Proposed rule: ghouls tunnel only through natural ground such as dirt, grass, sand, gravel and stone, and the earth closes behind them exactly as it was. They never break or pass through anything a player crafted, such as planks, bricks, cobblestone or glass. So a properly floored house is safe from below, a dirt-floored hovel is not, and ghouls surface in the garden and prowl round the walls.
+- **The blight** (stage 5, around night 35). Something falls near the player's home. Around it the land turns ashen, trees die, crops wither and animals change. It spreads slowly. Proposed: it never alters blocks the player placed, only natural land, and it can be stopped at a cost. Mockup: `blight`.
+- **The hounds** (stage 6, around night 50). They hunt players who have read too much of the lore, and arrive through the corners of rooms.
+- **The sleeper stirs** (stage 7, around night 75). Tremors, cracks of light in the ground, the stars rearranged, and a shape on the horizon. Leads into the later Cthulhu update. Mockup: `the-sleeper-stirring`.
+
+Not yet confirmed by Levi, offered as extra inland eeriness:
+
+- **Sleepwalkers.** At night villagers leave their beds and walk silently in one direction, towards the sleeper. Follow or wake one and it turns on you. Mockup: `sleepwalkers`.
+- **The tree that is not a tree.** One tree in a forest stands still by day and walks at night.
+
+These additions extend the build order in section 6: ghouls join step 2, and the later stages become steps after the dream place. The order is to be settled when the plan is written.
+
+The four first-round mockups (screecher, night-gaunt, Deep Ones, kraken) are confirmed as heading the right way (Decided). They need more detail later.
+
 ## 8. Open questions for Levi
 
-Answered on 2027-01-01 and folded in above: version and loader, name, sleep, the screecher with friends, death, shared dreams, the ArPhEx settings file.
-
-1. **More content** (Levi: "yes, we want more content"). What to add is not chosen yet. Proposals on the table:
-   - an inland night threat for stage 2. Levi asked for options. Proposed: ghouls that dig up from below; a tree in the forest that is not a tree; villagers who sleepwalk towards the sleeper at night;
-   - stage 5, around night 35: a blight that falls near the player's home and slowly turns land and animals wrong;
-   - stage 6, around night 50: hounds that hunt players who have read too much of the lore, arriving through the corners of rooms;
-   - stage 7, around night 75: the sleeper stirs, with tremors and a changed sky, leading into the Cthulhu update.
-2. **The shoggoth's look:** which of the three redone mockups, A, B or C?
-3. **The stranger's look:** which of the three options, or a mix?
-4. **The other four mockups:** screecher, night-gaunt, Deep Ones, kraken. Right direction, or redo?
+1. **Ghouls and builds:** is the proposed rule right (natural ground only, earth closes behind them, crafted blocks never touched)?
+2. **Sleepwalkers and the tree that is not a tree:** include either, both or neither?
+3. **The stranger's three forms:** is the proposed mapping to sanity and time of day right?
+4. **Approval of this design as a whole**, once the points above are settled.
