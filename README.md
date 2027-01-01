@@ -3,10 +3,17 @@
 A Fabric mod for Minecraft 26.4.1. Each player has a count of the nights they have lived through,
 sanity they are never shown, and something that occasionally comes looking for them.
 
-The mod is in early development. This first step has the night count and its stages, omen nights,
-hidden sanity and one creature, the screecher.
+The mod is in early development. Two steps of it are built:
 
-- [Playtest notes](docs/playtest-step-1.md): how to install it and try it
+1. The night count and its stages, omen nights, hidden sanity, and the screecher, which comes looking
+   for you.
+2. The stranger, who watches from behind cover and at windows; night-gaunts, which carry players off
+   from under the open night sky; and the warding lantern, which holds them back.
+
+- Playtest notes, on how to install it and try it: [step 1](docs/playtest-step-1.md) and
+  [step 2](docs/playtest-step-2.md)
+- Decisions made while building, and open questions: [step 1](docs/step-1-decisions.md) and
+  [step 2](docs/step-2-decisions.md)
 - [Design](docs/superpowers/specs/2027-01-01-eldritch-horror-mod-design.md): what the whole mod is meant to be
 
 ## Requirements

@@ -1,4 +1,4 @@
-# Notes on Minecraft 26.4.1, Fabric and GeckoLib 5.6, gathered while building step 1
+# Notes on Minecraft 26.4.1, Fabric and GeckoLib 5.6, gathered while building steps 1 and 2
 
 Real class and method names found in the jars, by area. Check them against the jars again before relying on them in a later game version.
 
@@ -266,3 +266,69 @@ Read the diff. The stages at which it is heard (2) and comes (3) are named const
 
 ## Self-review
 Read the diff. No gameplay number outside `HorrorConfig`. `core` has no Minecraft imports. Nothing tells the player their sanity.
+
+---
+
+# From step 2
+
+By subject, from all of its tasks. Names of the mod's own classes are as they stand at the end of step 2.
+
+## The stranger
+
+- `StrangerPayload` carries the whole sighting every time, and only the action differs. `form` is the `StrangerForm` ordinal. `form().height()` and `halfWidth()` are what the sight checks assume, so a model must not be larger.
+- A sighting at a window does not go through `StrangerSighting.next` but `nextAtWindow`, so `strangerVanishDistance` does not apply there.
+- In tests: `TestPlayers.takeStrangersSentTo(player)`. `StrangerScene` has `withPlayer`, `configWith(json)` (changed settings for one test), `setSanity` and `startVisit`, for any test that needs a player on open land by day.
+
+## Night-gaunts
+
+- `NightGauntEntity`: `beginHunt(player, config)` before it is added, `isLeaving()`, `isSwooping()` (synced), `course()` (null unless carrying). Animations `fly`, `swoop`, `carry`.
+- `GauntDirector`: `summon`, `tick`, `mayTake(player, config)`, `isCarried`, `onTaken(player)`, `onReleased(player, config)`, `ticksUntilNext`, `setTicksUntilNext`. A test that wants a player taken twice needs `gauntGraceSeconds` 0, or must let the grace run out through `tick`.
+- `GauntDropPoint.isSafeBelow(level, x, y, z)` and `groundHeight(level, x, y, z)` look down from `y`. Pass the carried player's feet. Neither loads land.
+- In tests: `GauntScene` runs a night on land of its own within one server tick.
+
+## Entities
+
+- **Riding:** on the server, `Entity.startRiding` refuses a vehicle whose type has `.noSave()`. To keep a rideable entity from being saved, override `saveAsPassenger(ValueOutput)` to return false. Do not override `shouldBeSaved()`: when land unloads, the game removes only entities that it means to save, and others stay behind.
+- **Sneaking off a mount** is handled just after the vehicle's tick. Clearing the rider's shift key at the start of that tick prevents it, without a mixin.
+- **Where a rider hangs:** `EntityType.Builder.passengerAttachments(y)`. A player rides 0.6 above their feet, so their feet are at the vehicle's y + attachment - 0.6. Nobody can aim at what they ride unless their eyes are in its pick box: `canBePickedFromInside()`, `getPickRadius()`.
+- **Falls:** `fallDistance` grows with each movement packet, and the landing packet adds its own stretch and deals the damage at once. So a clamp each tick misses the last stretch. `ServerLivingEntityEvents.ALLOW_DAMAGE` can catch it.
+- **Client-only entity:** `entity.setId(id)`, `ClientLevel.addEntity(entity)` (replaces one with the same id), `ClientLevel.removeEntity(id, Entity.RemovalReason.DISCARDED)`. Ids in use: `Integer.MIN_VALUE` (phantom), `Integer.MIN_VALUE + 1` (stranger). `noSummon()` on the type keeps `/summon` from making one.
+- An entity type with no renderer crashes a client that sees it (`EntityRenderDispatcher.shouldRender`; read from the source).
+
+## World, light and sight
+
+- **Line of sight:** `level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, CollisionContext.empty()))`. `VISUAL` passes through glass. It loads the land it crosses, so check `level.hasChunksAt(x0, z0, x1, z1)` first. `state.isSolidRender()` is a whole, opaque block.
+- **Blocks on a line:** `BlockGetter.traverseBlocks(from, to, context, (context, pos) -> resultOrNull, context -> missResult)`.
+- **Glass:** `ConventionalBlockTags.GLASS_BLOCKS`, `GLASS_PANES` (`net.fabricmc.fabric.api.tag.convention.v2`). The game has no glass tag of its own.
+- **Heights:** `level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z)` is the first free y, and `level.getMinY()` for an unloaded chunk. `level.isLoaded(pos)` is false outside the world's bounds. `level.hasChunk(x, z)` loads nothing. `level.isPositionEntityTicking(pos)` says whether entities move there.
+- **Block questions:** `state.canBeReplaced()`, `state.getCollisionShape(level, pos).max(Direction.Axis.Y)`, `fluidState.getHeight(level, pos)`. Hazards: `BlockTags.FIRE`, `BlockTags.CAMPFIRES`, `FluidTags.LAVA`, `Blocks.LAVA_CAULDRON`, `Blocks.MAGMA_BLOCK`. Coloured blocks: `Blocks.STAINED_GLASS.blue()`.
+- **Villages:** `level.getPoiManager().getInRange(type -> type.is(PoiTypeTags.VILLAGE), pos, radius, PoiManager.Occupancy.IS_OCCUPIED)`; `take(...)` claims one in a test. `level.isCloseToVillage` only goes by chunk sections, up to 6.
+- **Small helpers:** `Util.toShuffledList(stream, random)`, `Mth.degreesDifferenceAbs`, `player.getAttachedOrCreate(type, supplier)`. `RandomSource.create(seed)` with small seeds in a row gives nearly equal first draws: take the seeds from `nextLong()`. `player.getLookAngle()` uses the body's yaw, which tests set with `setYRot`.
+
+## Items and blocks
+
+- **Data component:** `Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id, DataComponentType.<T>builder().persistent(codec).networkSynchronized(streamCodec).build())`.
+- **Tooltip:** override `Item.appendHoverText(stack, context, TooltipDisplay, Consumer<Component>, flag)` (deprecated, but what the game calls). In tests: `stack.getTooltipLines(Item.TooltipContext.of(level), null, TooltipFlag.NORMAL)`.
+- **Block:** `BlockBehaviour.Properties.of()...setId(ResourceKey<Block>)` before construction. Sounds: `net.minecraft.world.level.block.sounds.BlockSoundSets.LANTERN`. Popped off by pistons: `PushReaction.POPPED`.
+- **Block item:** `new BlockItem(block, properties)` with `Item.Properties.useBlockDescriptionPrefix()`, so that its name is `block.<mod>.<name>`.
+- **Tags matter:** a new solid block needs a tag that leads to `minecraft:blocks_motion_no_leaves`, or height maps ignore it. `minecraft:lanterns` does.
+- **See-through pixels** in a block's texture need no registration.
+- **Point of interest:** Fabric API 0.170.1 has no helper class, but makes `PoiTypes.register(key, states, maxTickets, validRange)` accessible. Query with `level.getPoiManager().getInRange(predicate, center, radius, PoiManager.Occupancy.ANY)`. The game keeps the record up to date however the block comes or goes.
+- **Recipe JSON:** `"key": {"#": "minecraft:lantern"}`, `"result": {"id": ...}`. In code: `server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, items), level)`, then `recipe.value().assemble(input)`.
+- **Loot table JSON:** a pool takes one `"condition": {"type": ...}`, and entries use `"type"` and `"name"`.
+
+## Models and drawing
+
+- **New creature:** use `Builder`, `lay_out`, `Painter`, `keys` and `animate` from `tools/creature_assets.py`, add a scene to `tools/render_creature.py`, and test the files with `CreatureFiles`. Its `pose(animation, seconds)` and `corners(geometry, pose, bones)` give where a model's corners are at a moment.
+- **GeckoLib:** a positive Z rotation in an animation file leans the creature to its own left. Keyframes: `ActorBoneAnimation.rotationKeyframes()` and `positionKeyframes()` give an `ActorBoneAnimationEntry`, null if the file has none.
+- **Least light:** `EntityRenderer.getBlockLightLevel(T, BlockPos)` and `getSkyLightLevel(T, BlockPos)` are protected and can be overridden.
+- **How a player is drawn:** change the render state at the end of `AvatarRenderer.extractRenderState` in a client mixin (`AvatarRendererMixin`, listed in `eldritchhorror.client.mixins.json`). `bodyRot` is the body's heading, `yRot` the head against the body, and `isPassenger` only sets the sitting pose.
+
+## Tests
+
+- `@GameTest(skyAccess = true)` leaves out the barrier ceiling over a test area. Anything that looks at a column from above needs it.
+- **Light within one tick:** loop `level.getChunkSource().getLightEngine().tryScheduleUpdate()` until `waitForPendingTasks(chunkX, chunkZ)` is done (`Hut.settleLight` in `StrangerWindowGameTest`). Needed before anything that uses `hasOpenSky` after a roof changes.
+- **Test players:** `ServerPlayConnectionEvents.JOIN` fires for them. They cannot be hurt until `ServerboundPlayerLoadedPacket`. After a teleport, movement is ignored until it is accepted (`TestPlayers.acceptTeleport`). One position packet is allowed per client tick (`handleClientTickEnd` resets that), and a second disconnects them. `helper.makeMockServerPlayer(GameType)` gives a `ServerPlayer` that never joined.
+- **Blocks:** `helper.placeAt(player, stack, against, side)` places one; the player's `setXRot` decides floor or hanging for a lantern. `player.gameMode.destroyBlock(pos)` breaks one. Leaves placed in a test must be persistent, or they decay.
+- **Real client:** a class implementing `FabricClientGameTest`, listed under `fabric-client-gametest`, with `enableClientGameTests = true`, run by `xvfb-run ./gradlew runClientGameTest`. It needs `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`, and `-Drenderpearl.vulkan.allowcpudevice=true` in `JAVA_TOOL_OPTIONS`.
+- In that test: `context.worldBuilder().create()`, `getServer().runCommand(...)` (run from the server, so `@p` and not `@s`), `context.takeScreenshot(name)`, `getInput().resizeWindow(w, h)`, `m.options.fov().set(30)` to zoom (values under 30 are ignored), `m.gui.hud.toggle()`, `m.options.setCameraType(CameraType.THIRD_PERSON_FRONT)`. Turn the player with `setYRot`, `setXRot`, `yRotO` and `xRotO`.
