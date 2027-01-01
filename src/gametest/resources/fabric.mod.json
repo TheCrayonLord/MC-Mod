@@ -7,7 +7,8 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"io.github.thecrayonlord.eldritchhorror.gametest.LoadGameTest",
-			"io.github.thecrayonlord.eldritchhorror.gametest.NightTrackerGameTest"
+			"io.github.thecrayonlord.eldritchhorror.gametest.NightTrackerGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.SanityGameTest"
 		]
 	},
 	"depends": {

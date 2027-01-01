@@ -394,7 +394,9 @@ public class NightTrackerGameTest {
 				.thenExecute(() -> {
 					helper.assertFalse(NightTracker.isNight(level), "the night should be over");
 					assertCount(helper, 1, player);
-					helper.assertValueEqual(PlayerHorror.get(player).sanity(), 65.0, "sanity after sleeping");
+					// Lying in the open for a few seconds changes it a little too.
+					double sanity = PlayerHorror.get(player).sanity();
+					helper.assertTrue(Math.abs(sanity - 65) < 0.2, "sanity after sleeping should be about 65: " + sanity);
 					TestPlayers.leave(player);
 				})
 				.thenSucceed();

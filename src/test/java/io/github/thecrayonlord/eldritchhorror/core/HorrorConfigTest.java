@@ -39,6 +39,12 @@ class HorrorConfigTest {
 		assertEquals(35, c.restoreSleep());
 		assertEquals(4, c.darkLightLevel());
 		assertEquals(12, c.fireLightLevel());
+		assertEquals(60, c.falseSoundMinSeconds());
+		assertEquals(180, c.falseSoundMaxSeconds());
+		assertEquals(8, c.falseSoundDistance());
+		assertEquals(240, c.falseScreechMinSeconds());
+		assertEquals(600, c.falseScreechMaxSeconds());
+		assertEquals(48, c.falseScreechDistance());
 		assertEquals(8, c.screecherMinNights());
 		assertEquals(15, c.screecherMaxNights());
 		assertEquals(0.5, c.screecherDodgedFactor());
@@ -76,6 +82,10 @@ class HorrorConfigTest {
 		assertEquals(100, sanitizedWith("{\"sanityMax\": 0}").sanityMax());
 		assertEquals(0.6, sanitizedWith("{\"drainNightOutdoors\": -1}").drainNightOutdoors());
 		assertEquals(4, sanitizedWith("{\"darkLightLevel\": 16}").darkLightLevel());
+		assertEquals(60, sanitizedWith("{\"falseSoundMinSeconds\": 0}").falseSoundMinSeconds());
+		assertEquals(8, sanitizedWith("{\"falseSoundDistance\": 0}").falseSoundDistance());
+		assertEquals(600, sanitizedWith("{\"falseScreechMaxSeconds\": -1}").falseScreechMaxSeconds());
+		assertEquals(48, sanitizedWith("{\"falseScreechDistance\": -48}").falseScreechDistance());
 		assertEquals(0.5, sanitizedWith("{\"screecherAdaptResist\": 1.5}").screecherAdaptResist());
 		assertEquals(0.5, sanitizedWith("{\"screecherDodgedFactor\": 0}").screecherDodgedFactor());
 		assertEquals(150, sanitizedWith("{\"screecherDriveOffDamage\": 1e999}").screecherDriveOffDamage());
@@ -96,6 +106,17 @@ class HorrorConfigTest {
 		assertEquals(8, c.screecherMinNights());
 		assertEquals(15, c.screecherMaxNights());
 		assertEquals(64, c.groupRadius());
+	}
+
+	@Test
+	void sanitizedResetsFalseSoundTimesWhenCrossed() {
+		for (String bad : List.of("{\"falseSoundMinSeconds\": 181}", "{\"falseSoundMaxSeconds\": 59}",
+				"{\"falseScreechMinSeconds\": 601}", "{\"falseScreechMaxSeconds\": 239}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		HorrorConfig together = sanitizedWith("{\"falseSoundMinSeconds\": 90, \"falseSoundMaxSeconds\": 90}");
+		assertEquals(90, together.falseSoundMinSeconds());
+		assertEquals(90, together.falseSoundMaxSeconds());
 	}
 
 	@Test

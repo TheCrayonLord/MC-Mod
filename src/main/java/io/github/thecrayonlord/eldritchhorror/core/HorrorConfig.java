@@ -28,6 +28,14 @@ public record HorrorConfig(
 		double restoreSleep,
 		int darkLightLevel,
 		int fireLightLevel,
+		/* Time between small false sounds, and how far away, in blocks, they can seem to be. */
+		int falseSoundMinSeconds,
+		int falseSoundMaxSeconds,
+		int falseSoundDistance,
+		/* Time at night between false screeches, and how far away, in blocks, they seem to be. */
+		int falseScreechMinSeconds,
+		int falseScreechMaxSeconds,
+		int falseScreechDistance,
 		int screecherMinNights,
 		int screecherMaxNights,
 		double screecherDodgedFactor,
@@ -60,6 +68,8 @@ public record HorrorConfig(
 				100, 70, 40, 20,
 				0.6, 0.4, 6.0, 1.0, 0.5, 35,
 				4, 12,
+				60, 180, 8,
+				240, 600, 48,
 				8, 15, 0.5, 3,
 				0, 75, 150,
 				48, 64,
@@ -93,6 +103,19 @@ public record HorrorConfig(
 			arrival = d.screecherArrivalSeconds;
 		}
 
+		int soundMin = positive(falseSoundMinSeconds, d.falseSoundMinSeconds);
+		int soundMax = positive(falseSoundMaxSeconds, d.falseSoundMaxSeconds);
+		if (soundMin > soundMax) {
+			soundMin = d.falseSoundMinSeconds;
+			soundMax = d.falseSoundMaxSeconds;
+		}
+		int screechMin = positive(falseScreechMinSeconds, d.falseScreechMinSeconds);
+		int screechMax = positive(falseScreechMaxSeconds, d.falseScreechMaxSeconds);
+		if (screechMin > screechMax) {
+			screechMin = d.falseScreechMinSeconds;
+			screechMax = d.falseScreechMaxSeconds;
+		}
+
 		double max = positive(sanityMax, d.sanityMax);
 		double tier1 = positive(tier1Below, d.tier1Below);
 		double tier2 = positive(tier2Below, d.tier2Below);
@@ -117,6 +140,12 @@ public record HorrorConfig(
 				notNegative(restoreSleep, d.restoreSleep),
 				lightLevel(darkLightLevel, d.darkLightLevel),
 				lightLevel(fireLightLevel, d.fireLightLevel),
+				soundMin,
+				soundMax,
+				positive(falseSoundDistance, d.falseSoundDistance),
+				screechMin,
+				screechMax,
+				positive(falseScreechDistance, d.falseScreechDistance),
 				minNights,
 				maxNights,
 				screecherDodgedFactor > 0 && screecherDodgedFactor <= 1

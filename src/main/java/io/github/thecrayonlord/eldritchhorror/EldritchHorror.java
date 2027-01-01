@@ -2,9 +2,11 @@ package io.github.thecrayonlord.eldritchhorror;
 
 import io.github.thecrayonlord.eldritchhorror.core.ConfigIO;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
+import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
@@ -30,8 +32,10 @@ public class EldritchHorror implements ModInitializer {
 	public void onInitialize() {
 		config = ConfigIO.load(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"));
 		PlayerHorror.register();
+		ModSounds.register();
 		NightTracker.register();
 		Omens.register();
+		SanityTicker.register();
 		LOG.info("Eldritch Horror initialised");
 	}
 }

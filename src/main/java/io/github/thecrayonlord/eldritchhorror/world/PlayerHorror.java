@@ -69,6 +69,11 @@ public record PlayerHorror(
 				surfaceTicks + surface, undergroundTicks + underground, otherDimTicks + otherDim, sleptThisNight);
 	}
 
+	PlayerHorror withSanity(double newSanity) {
+		return new PlayerHorror(nightCount, stage, omenPending, newSanity, lastCountedNight,
+				surfaceTicks, undergroundTicks, otherDimTicks, sleptThisNight);
+	}
+
 	PlayerHorror withSleep(double newSanity) {
 		return new PlayerHorror(nightCount, stage, omenPending, newSanity, lastCountedNight,
 				surfaceTicks, undergroundTicks, otherDimTicks, true);

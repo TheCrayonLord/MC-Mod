@@ -1,0 +1,32 @@
+{
+	"whisper": {
+		"subtitle": "subtitles.eldritchhorror.whisper",
+		"sounds": [
+			"eldritchhorror:whisper"
+		]
+	},
+	"false_footsteps": {
+		"subtitle": "subtitles.eldritchhorror.false_footsteps",
+		"sounds": [
+			"eldritchhorror:false_footsteps"
+		]
+	},
+	"screech_far": {
+		"subtitle": "subtitles.eldritchhorror.screech_far",
+		"sounds": [
+			"eldritchhorror:screech_far"
+		]
+	},
+	"screech_near": {
+		"subtitle": "subtitles.eldritchhorror.screech_near",
+		"sounds": [
+			"eldritchhorror:screech_near"
+		]
+	},
+	"omen_drone": {
+		"subtitle": "subtitles.eldritchhorror.omen_drone",
+		"sounds": [
+			"eldritchhorror:omen_drone"
+		]
+	}
+}

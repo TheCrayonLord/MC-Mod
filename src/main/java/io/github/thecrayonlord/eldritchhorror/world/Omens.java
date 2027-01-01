@@ -2,12 +2,14 @@ package io.github.thecrayonlord.eldritchhorror.world;
 
 import com.mojang.serialization.Codec;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import java.util.EnumSet;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
@@ -52,7 +54,7 @@ public final class Omens {
 
 	/** Plays the low drone that opens an omen night, to this player only. */
 	private static void playDrone(ServerPlayer p) {
-		// Silent until the mod has its sounds.
+		ModSounds.playTo(p, ModSounds.OMEN_DRONE, SoundSource.AMBIENT, p.getEyePosition());
 	}
 
 	private static void tickAll(MinecraftServer server) {

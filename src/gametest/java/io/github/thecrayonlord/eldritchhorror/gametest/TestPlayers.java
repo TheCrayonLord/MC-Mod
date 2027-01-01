@@ -2,10 +2,15 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
@@ -18,6 +23,8 @@ import net.minecraft.world.phys.Vec3;
  * not move or fall. Each one must be removed with {@link #leave} before its test ends.
  */
 final class TestPlayers {
+	private static final Map<UUID, EmbeddedChannel> CHANNELS = new HashMap<>();
+
 	private TestPlayers() {
 	}
 
@@ -34,7 +41,7 @@ final class TestPlayers {
 		players.loadPlayerData(player.nameAndId()).ifPresent(saved -> player.load(
 				TagValueInput.create(ProblemReporter.DISCARDING, player.registryAccess(), saved)));
 		Connection connection = new Connection(PacketFlow.SERVERBOUND);
-		new EmbeddedChannel(connection);
+		CHANNELS.put(profile.id(), new EmbeddedChannel(connection));
 		players.placeNewPlayer(connection, player, cookie);
 		return player;
 	}
@@ -50,7 +57,22 @@ final class TestPlayers {
 		player.snapTo(pos.x, pos.y, pos.z, 0, 0);
 	}
 
+	/** The sound packets sent down this player's connection since this was last asked. */
+	static List<ClientboundSoundPacket> takeSoundsSentTo(ServerPlayer player) {
+		EmbeddedChannel channel = CHANNELS.get(player.getUUID());
+		// The server holds packets back until the end of its tick.
+		channel.flush();
+		List<ClientboundSoundPacket> sounds = new ArrayList<>();
+		for (Object packet = channel.readOutbound(); packet != null; packet = channel.readOutbound()) {
+			if (packet instanceof ClientboundSoundPacket sound) {
+				sounds.add(sound);
+			}
+		}
+		return sounds;
+	}
+
 	static void leave(ServerPlayer player) {
 		player.level().getServer().getPlayerList().remove(player);
+		CHANNELS.remove(player.getUUID());
 	}
 }

@@ -166,11 +166,16 @@ public final class NightTracker {
 		p.removeAttached(CURRENT_NIGHT);
 	}
 
-	/** Anywhere in the Overworld that is not underground, indoors included. Judged at the eyes. */
+	/** Anywhere in the Overworld that is not underground, indoors included. */
 	private static boolean isOnSurface(ServerPlayer p) {
+		return p.level().dimension() == Level.OVERWORLD && !isUnderground(p);
+	}
+
+	/** Whether the player is underground in the Overworld. Judged at the eyes. */
+	static boolean isUnderground(ServerPlayer p) {
 		ServerLevel level = p.level();
 		BlockPos eyes = BlockPos.containing(p.getEyePosition());
 		return level.dimension() == Level.OVERWORLD
-				&& !NightTally.isUnderground(level.canSeeSky(eyes), eyes.getY(), level.getSeaLevel());
+				&& NightTally.isUnderground(level.canSeeSky(eyes), eyes.getY(), level.getSeaLevel());
 	}
 }
