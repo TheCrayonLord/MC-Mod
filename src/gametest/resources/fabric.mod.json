@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "eldritchhorror-gametest",
+	"version": "0.1.0",
+	"name": "Eldritch Horror game tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"io.github.thecrayonlord.eldritchhorror.gametest.LoadGameTest"
+		]
+	},
+	"depends": {
+		"eldritchhorror": "*"
+	}
+}

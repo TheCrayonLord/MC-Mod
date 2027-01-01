@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "eldritchhorror",
+	"version": "${version}",
+	"name": "Eldritch Horror",
+	"description": "Something out there is counting your nights.",
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.thecrayonlord.eldritchhorror.EldritchHorror"
+		],
+		"client": [
+			"io.github.thecrayonlord.eldritchhorror.client.EldritchHorrorClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"fabric-api": "*",
+		"geckolib": "*",
+		"minecraft": "~26.4.1",
+		"java": ">=25"
+	}
+}
