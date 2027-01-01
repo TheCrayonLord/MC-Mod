@@ -72,6 +72,27 @@ class ConfigIOTest {
 	}
 
 	@Test
+	void loadReplacesNumbersTooLargeForADouble() throws IOException {
+		for (String huge : List.of("1e999", "-1e999")) {
+			warnings.clear();
+			HorrorConfig config = load("{\"screecherDriveOffDamage\": " + huge + ", \"groupRadius\": 64}");
+			assertEquals(150, config.screecherDriveOffDamage(), huge);
+			assertEquals(64, config.groupRadius(), huge);
+			assertEquals(1, warnings.size(), huge);
+			assertTrue(warnings.get(0).contains("screecherDriveOffDamage"), huge);
+		}
+	}
+
+	@Test
+	void loadReplacesCrossedNightLimits() throws IOException {
+		HorrorConfig config = load("{\"screecherMinNights\": 20, \"screecherMaxNights\": 12, \"groupRadius\": 64}");
+		assertEquals(8, config.screecherMinNights());
+		assertEquals(15, config.screecherMaxNights());
+		assertEquals(64, config.groupRadius());
+		assertEquals(1, warnings.size());
+	}
+
+	@Test
 	void loadReplacesOnlyBadFieldsAndWarnsOnce() throws IOException {
 		HorrorConfig config = load("""
 				{

@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import java.io.IOException;
@@ -41,7 +40,8 @@ public final class ConfigIO {
 				return defaults;
 			}
 			return read(file, parsed.getAsJsonObject(), warn);
-		} catch (IOException | JsonParseException e) {
+		} catch (IOException | RuntimeException e) {
+			// RuntimeException covers bad JSON, and is the last resort against anything unforeseen.
 			warn.accept("Could not use " + file + "; using the defaults (" + e + ")");
 			return defaults;
 		}
@@ -94,7 +94,8 @@ public final class ConfigIO {
 			return isWholeNumber(value);
 		}
 		if (type == double.class) {
-			return isNumber(value);
+			// 1e999 reads as infinity, which Gson cannot write back out.
+			return isNumber(value) && Double.isFinite(value.getAsDouble());
 		}
 		// The only other type is the list of stage thresholds.
 		return value.isJsonArray() && value.getAsJsonArray().asList().stream().allMatch(ConfigIO::isWholeNumber);

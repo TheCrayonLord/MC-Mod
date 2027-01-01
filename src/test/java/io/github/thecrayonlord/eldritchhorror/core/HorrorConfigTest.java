@@ -105,6 +105,27 @@ class HorrorConfigTest {
 	}
 
 	@Test
+	void sanitizedResetsScreechTimesWhenOutOfOrder() {
+		for (String bad : List.of("{\"screecherFirstScreechSeconds\": 80}", "{\"screecherSecondScreechSeconds\": 151}",
+				"{\"screecherArrivalSeconds\": 60}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		HorrorConfig together = sanitizedWith("{\"screecherFirstScreechSeconds\": 10, "
+				+ "\"screecherSecondScreechSeconds\": 10, \"screecherArrivalSeconds\": 10}");
+		assertEquals(10, together.screecherArrivalSeconds());
+	}
+
+	@Test
+	void sanitizedResetsNightLimitsWhenTheFloorIsAboveTheMinimum() {
+		for (String bad : List.of("{\"screecherMinNightsFloor\": 9}",
+				"{\"screecherMinNights\": 2, \"screecherMaxNights\": 12}",
+				"{\"screecherMinNightsFloor\": 10, \"screecherMinNights\": 20, \"screecherMaxNights\": 12}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		assertEquals(8, sanitizedWith("{\"screecherMinNightsFloor\": 8}").screecherMinNightsFloor());
+	}
+
+	@Test
 	void stageThresholdsCannotBeChanged() {
 		assertThrows(UnsupportedOperationException.class,
 				() -> HorrorConfig.defaults().stageThresholds().add(1));

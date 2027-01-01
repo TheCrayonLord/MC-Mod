@@ -69,8 +69,27 @@ public record HorrorConfig(
 	public HorrorConfig sanitized() {
 		HorrorConfig d = defaults();
 
-		boolean nightsCrossed = positive(screecherMinNights, d.screecherMinNights)
-				> positive(screecherMaxNights, d.screecherMaxNights);
+		int minNights = positive(screecherMinNights, d.screecherMinNights);
+		int maxNights = positive(screecherMaxNights, d.screecherMaxNights);
+		int floor = positive(screecherMinNightsFloor, d.screecherMinNightsFloor);
+		if (minNights > maxNights) {
+			minNights = d.screecherMinNights;
+			maxNights = d.screecherMaxNights;
+		}
+		if (floor > minNights) {
+			minNights = d.screecherMinNights;
+			maxNights = d.screecherMaxNights;
+			floor = d.screecherMinNightsFloor;
+		}
+
+		int firstScreech = notNegative(screecherFirstScreechSeconds, d.screecherFirstScreechSeconds);
+		int secondScreech = notNegative(screecherSecondScreechSeconds, d.screecherSecondScreechSeconds);
+		int arrival = notNegative(screecherArrivalSeconds, d.screecherArrivalSeconds);
+		if (firstScreech > secondScreech || secondScreech > arrival) {
+			firstScreech = d.screecherFirstScreechSeconds;
+			secondScreech = d.screecherSecondScreechSeconds;
+			arrival = d.screecherArrivalSeconds;
+		}
 
 		double max = positive(sanityMax, d.sanityMax);
 		double tier1 = positive(tier1Below, d.tier1Below);
@@ -95,14 +114,14 @@ public record HorrorConfig(
 				notNegative(restoreSleep, d.restoreSleep),
 				lightLevel(darkLightLevel, d.darkLightLevel),
 				lightLevel(fireLightLevel, d.fireLightLevel),
-				nightsCrossed ? d.screecherMinNights : positive(screecherMinNights, d.screecherMinNights),
-				nightsCrossed ? d.screecherMaxNights : positive(screecherMaxNights, d.screecherMaxNights),
+				minNights,
+				maxNights,
 				screecherDodgedFactor > 0 && screecherDodgedFactor <= 1
 						? screecherDodgedFactor : d.screecherDodgedFactor,
-				positive(screecherMinNightsFloor, d.screecherMinNightsFloor),
-				notNegative(screecherFirstScreechSeconds, d.screecherFirstScreechSeconds),
-				notNegative(screecherSecondScreechSeconds, d.screecherSecondScreechSeconds),
-				notNegative(screecherArrivalSeconds, d.screecherArrivalSeconds),
+				floor,
+				firstScreech,
+				secondScreech,
+				arrival,
 				positive(screecherSpawnDistance, d.screecherSpawnDistance),
 				positive(screecherSleepBlockRadius, d.screecherSleepBlockRadius),
 				positive(screecherDriveOffDamage, d.screecherDriveOffDamage),
