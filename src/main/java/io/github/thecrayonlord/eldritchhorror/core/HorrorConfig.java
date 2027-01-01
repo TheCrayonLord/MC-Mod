@@ -212,7 +212,37 @@ public record HorrorConfig(
 		/* How long one that has nobody to hunt waits under water before it is gone. */
 		int deepOnePatienceSeconds,
 		/* How soon a raid that found no way ashore is tried again. */
-		int deepOneRetrySeconds) {
+		int deepOneRetrySeconds,
+		/* Time afloat on deep water between one player's encounters with the kraken. */
+		int krakenMinSeconds,
+		int krakenMaxSeconds,
+		/* How many blocks of water there must be under the boat. */
+		int krakenMinDepth,
+		/* How long the boat is only slowed while something passes under it, and the share of its speed it keeps. */
+		int krakenStirSeconds,
+		double krakenSlowFactor,
+		/* How many tentacles rise, and how far from the boat, in blocks. */
+		int krakenTentacles,
+		double krakenRingRadius,
+		/* How long they take to rise, and how long a risen one takes to take hold. */
+		int krakenRiseSeconds,
+		int krakenGripSeconds,
+		/* How far from its place one can take hold, in blocks. */
+		double krakenReach,
+		double krakenTentacleHealth,
+		/* How long the boat bears being gripped, counted for each tentacle that grips, before it breaks. */
+		int krakenCrushSeconds,
+		/* How far off, in blocks, a boat that none grips has got away. */
+		int krakenEscapeDistance,
+		/* How long after an encounter the same player is left alone. */
+		int krakenGraceSeconds,
+		/* How far under the surface the shape passes, in blocks. */
+		int krakenShadowDepth,
+		/* How many tendons a cut tentacle drops. */
+		int krakenTendonMin,
+		int krakenTendonMax,
+		/* Within this many blocks and in view, it counts as seeing a horror. */
+		int krakenHorrorDistance) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -256,6 +286,13 @@ public record HorrorConfig(
 	/* With no more than this, the wait is not taken away altogether by the largest grudge there can be. */
 	private static final double MAX_DEEP_ONE_GRUDGE_HASTE = 0.2;
 
+	private static final int MAX_KRAKEN_SECONDS = 2 * 60 * 60;
+	/* A ring that is narrower than this would stand in the boat. */
+	private static final double MIN_KRAKEN_RING_RADIUS = 2;
+	private static final double MAX_KRAKEN_REACH = 16;
+	/* A boat has got away only once it is this much beyond the reach of a tentacle. */
+	private static final int KRAKEN_ESCAPE_BEYOND_REACH = 2;
+
 	public HorrorConfig {
 		if (stageThresholds != null) {
 			stageThresholds = Collections.unmodifiableList(new ArrayList<>(stageThresholds));
@@ -283,7 +320,8 @@ public record HorrorConfig(
 				3, 240, 600, 5, 2, 96, 48, 24, 30.0, 0.5, 0.9, 1.5, 8, 16, 12, 10, 18, 120, 220, 3, 9, 10.0, 30, 64, 10, 60,
 				0, 2, 12, 8,
 				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 20, 20, 40, 200, 5, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
-				1, 4, 0.15, 16, 30, 10);
+				1, 4, 0.15, 16, 30, 10,
+				240, 900, 20, 8, 0.4, 4, 4.0, 2, 3, 6.0, 16.0, 12, 24, 900, 8, 0, 1, 24);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -462,6 +500,28 @@ public record HorrorConfig(
 			scaleMax = d.deepOneScaleMax;
 		}
 
+		int krakenMin = between(krakenMinSeconds, 10, MAX_KRAKEN_SECONDS, d.krakenMinSeconds);
+		int krakenMax = between(krakenMaxSeconds, 10, MAX_KRAKEN_SECONDS, d.krakenMaxSeconds);
+		if (krakenMin > krakenMax) {
+			krakenMin = d.krakenMinSeconds;
+			krakenMax = d.krakenMaxSeconds;
+		}
+		double ringRadius = between(krakenRingRadius, MIN_KRAKEN_RING_RADIUS, 8, d.krakenRingRadius);
+		double reach = between(krakenReach, MIN_KRAKEN_RING_RADIUS, MAX_KRAKEN_REACH, d.krakenReach);
+		int escapeDistance = between(krakenEscapeDistance, 4, 96, d.krakenEscapeDistance);
+		if (ringRadius > reach || reach + KRAKEN_ESCAPE_BEYOND_REACH > escapeDistance) {
+			// None could grip from its place, or a boat would count as away while still within reach.
+			ringRadius = d.krakenRingRadius;
+			reach = d.krakenReach;
+			escapeDistance = d.krakenEscapeDistance;
+		}
+		int tendonMin = between(krakenTendonMin, 0, 4, d.krakenTendonMin);
+		int tendonMax = between(krakenTendonMax, 0, 4, d.krakenTendonMax);
+		if (tendonMin > tendonMax) {
+			tendonMin = d.krakenTendonMin;
+			tendonMax = d.krakenTendonMax;
+		}
+
 		double max = positive(sanityMax, d.sanityMax);
 		double tier1 = positive(tier1Below, d.tier1Below);
 		double tier2 = positive(tier2Below, d.tier2Below);
@@ -612,7 +672,25 @@ public record HorrorConfig(
 				between(deepOneGrudgeHaste, 0, MAX_DEEP_ONE_GRUDGE_HASTE, d.deepOneGrudgeHaste),
 				between(deepOneHorrorDistance, 0, 64, d.deepOneHorrorDistance),
 				between(deepOnePatienceSeconds, 1, 600, d.deepOnePatienceSeconds),
-				between(deepOneRetrySeconds, 1, 600, d.deepOneRetrySeconds));
+				between(deepOneRetrySeconds, 1, 600, d.deepOneRetrySeconds),
+				krakenMin,
+				krakenMax,
+				between(krakenMinDepth, 6, 64, d.krakenMinDepth),
+				between(krakenStirSeconds, 1, 60, d.krakenStirSeconds),
+				between(krakenSlowFactor, 0.05, 1, d.krakenSlowFactor),
+				between(krakenTentacles, 1, 8, d.krakenTentacles),
+				ringRadius,
+				between(krakenRiseSeconds, 1, 20, d.krakenRiseSeconds),
+				between(krakenGripSeconds, 1, 30, d.krakenGripSeconds),
+				reach,
+				between(krakenTentacleHealth, 1, 1024, d.krakenTentacleHealth),
+				between(krakenCrushSeconds, 1, 120, d.krakenCrushSeconds),
+				escapeDistance,
+				between(krakenGraceSeconds, 0, MAX_KRAKEN_SECONDS, d.krakenGraceSeconds),
+				between(krakenShadowDepth, 3, 32, d.krakenShadowDepth),
+				tendonMin,
+				tendonMax,
+				between(krakenHorrorDistance, 0, 64, d.krakenHorrorDistance));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {
