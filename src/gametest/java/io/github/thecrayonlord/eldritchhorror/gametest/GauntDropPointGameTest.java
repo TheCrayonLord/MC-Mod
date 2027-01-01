@@ -1,12 +1,15 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import io.github.thecrayonlord.eldritchhorror.world.GauntDropPoint;
+import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -197,6 +200,34 @@ public class GauntDropPointGameTest {
 		helper.assertFalse(GauntDropPoint.isSafeBelow(level, far.x, far.y, far.z), "unloaded land should not be safe");
 		helper.assertTrue(GauntDropPoint.groundHeight(level, far.x, far.y, far.z) == level.getMinY(), "no ground is known");
 		helper.assertFalse(level.isLoaded(spot), "asking should not load it");
+		helper.succeed();
+	}
+
+	/** One chunk of land with none loaded round it, and spots near each of its four sides. */
+	@GameTest
+	public void landNextToUnloadedLandIsNotSafeAndLoadsNothing(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ChunkPos chunk = ChunkPos.containing(BlockPos.containing(point(helper).add(200_000, 0, 200_000)));
+		level.getChunk(chunk.x(), chunk.z());
+		double x = chunk.getMinBlockX();
+		double y = level.getHeight(Heightmap.Types.WORLD_SURFACE, chunk.getMinBlockX() + 8, chunk.getMinBlockZ() + 8) + 9;
+		double z = chunk.getMinBlockZ();
+		helper.assertTrue(GauntDropPoint.isSafeBelow(level, x + 8.5, y, z + 8.5), "the middle of the chunk should be safe");
+		// The feet are over this chunk alone, but what could harm them reaches into the next.
+		for (Vec3 spot : List.of(new Vec3(x + 14.8, y, z + 8.5), new Vec3(x + 1.2, y, z + 8.5),
+				new Vec3(x + 8.5, y, z + 14.8), new Vec3(x + 8.5, y, z + 1.2))) {
+			helper.assertFalse(GauntDropPoint.isSafeBelow(level, spot.x, spot.y, spot.z), "it should not be safe at " + spot);
+			helper.assertTrue(GauntDropPoint.groundHeight(level, spot.x, spot.y, spot.z) == y - 9, "the ground at " + spot);
+		}
+		// Here the feet themselves reach into the next.
+		for (Vec3 spot : List.of(new Vec3(x + 15.8, y, z + 8.5), new Vec3(x + 0.2, y, z + 8.5),
+				new Vec3(x + 8.5, y, z + 15.8), new Vec3(x + 8.5, y, z + 0.2))) {
+			helper.assertFalse(GauntDropPoint.isSafeBelow(level, spot.x, spot.y, spot.z), "it should not be safe at " + spot);
+			helper.assertTrue(GauntDropPoint.groundHeight(level, spot.x, spot.y, spot.z) == level.getMinY(),
+					"no ground should be known at " + spot);
+		}
+		ChunkPos.rangeClosed(chunk, 1).filter(other -> !other.equals(chunk)).forEach(other ->
+				helper.assertFalse(level.hasChunk(other.x(), other.z()), "asking should not load " + other));
 		helper.succeed();
 	}
 

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -30,13 +31,9 @@ public final class GauntDropPoint {
 
 	/** As {@link #isSafeBelow(ServerLevel, double, double, double)}, looking no lower than this height. */
 	public static boolean isSafeBelow(ServerLevel level, double x, double y, double z, int lowest) {
-		// What touches the landing place may be in the chunk next to it.
-		for (int dx = -1; dx <= 1; dx++) {
-			for (int dz = -1; dz <= 1; dz++) {
-				if (!isLoaded(level, x + dx, z + dz)) {
-					return false;
-				}
-			}
+		// The feet can be over the next column, and what touches the landing there is one farther.
+		if (!isLoadedAround(level, x, z, 2)) {
+			return false;
 		}
 		List<Hit> hits = caughtBy(level, x, y, z, lowest);
 		return !hits.isEmpty() && hits.stream().allMatch(hit -> isGoodLanding(level, hit.pos(), x, z));
@@ -44,18 +41,30 @@ public final class GauntDropPoint {
 
 	/**
 	 * The height of the top of what a fall from here would meet: ground, a roof, or the surface of a liquid.
-	 * The bottom of the world if there is nothing, or if the land is not loaded.
+	 * The bottom of the world if there is nothing, or if any of the land under the feet is not loaded.
 	 */
 	public static double groundHeight(ServerLevel level, double x, double y, double z) {
-		if (!isLoaded(level, x, z)) {
+		if (!isLoadedAround(level, x, z, halfWidth())) {
 			return level.getMinY();
 		}
 		List<Hit> hits = caughtBy(level, x, y, z, level.getMinY());
 		return hits.isEmpty() ? level.getMinY() : hits.getFirst().top();
 	}
 
-	private static boolean isLoaded(ServerLevel level, double x, double z) {
-		return level.isLoaded(BlockPos.containing(x, level.getMinY(), z));
+	/** Whether all the land within this many blocks of a spot, to each side, is loaded. */
+	private static boolean isLoadedAround(ServerLevel level, double x, double z, double reach) {
+		for (int chunkX = chunkAt(x - reach); chunkX <= chunkAt(x + reach); chunkX++) {
+			for (int chunkZ = chunkAt(z - reach); chunkZ <= chunkAt(z + reach); chunkZ++) {
+				if (!level.hasChunk(chunkX, chunkZ)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private static int chunkAt(double coordinate) {
+		return SectionPos.blockToSectionCoord(Mth.floor(coordinate));
 	}
 
 	/** A block that a fall meets, and the height of its top. */
