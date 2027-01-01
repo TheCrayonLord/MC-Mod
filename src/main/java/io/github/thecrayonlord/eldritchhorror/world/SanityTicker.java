@@ -4,10 +4,12 @@ import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.SanityInputs;
 import io.github.thecrayonlord.eldritchhorror.core.SanityModel;
+import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.MinecraftServer;
@@ -21,11 +23,12 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Applies the rules of hidden sanity to each player once a second, and plays them the false
- * sounds that come with losing it. Only the player concerned is ever sent anything.
+ * Applies the rules of hidden sanity to each player once a second, and gives them the false
+ * sounds and sights that come with losing it. Only the player concerned is ever sent anything.
  */
 public final class SanityTicker {
-	private static final int TICK_INTERVAL = 20;
+	private static final int TICKS_PER_SECOND = 20;
+	private static final int TICK_INTERVAL = TICKS_PER_SECOND;
 	private static final double MINUTES_PER_TICK = 1 / 60.0;
 
 	/** Present while a horror has been in the player's sight since their last tick here. */
@@ -33,10 +36,10 @@ public final class SanityTicker {
 			EldritchHorror.id("seeing_horror"));
 
 	private static final AttachmentType<Countdowns> COUNTDOWNS = AttachmentRegistry.create(
-			EldritchHorror.id("false_sound_countdowns"), builder -> builder.copyOnDeath());
+			EldritchHorror.id("false_sense_countdowns"), builder -> builder.copyOnDeath());
 
-	/** Seconds until each kind of false sound. Each only runs down while that kind can be heard. */
-	private record Countdowns(int sound, int screech) {
+	/** Seconds until each kind of false sound or sight. Each only runs down while that kind can come. */
+	private record Countdowns(int sound, int screech, int phantom) {
 	}
 
 	private SanityTicker() {
@@ -69,9 +72,9 @@ public final class SanityTicker {
 		tickEffects(p);
 	}
 
-	/** Brings on at once every false sound that the player's sanity and the time of day allow. */
+	/** Brings on at once every false sound and sight that the player's state and the time of day allow. */
 	public static void forceEffects(ServerPlayer p) {
-		p.setAttached(COUNTDOWNS, new Countdowns(1, 1));
+		p.setAttached(COUNTDOWNS, new Countdowns(1, 1, 1));
 		tickEffects(p);
 	}
 
@@ -93,7 +96,8 @@ public final class SanityTicker {
 		}
 		RandomSource random = p.getRandom();
 		Countdowns left = p.getAttachedOrGet(COUNTDOWNS,
-				() -> new Countdowns(untilNextSound(random, config), untilNextScreech(random, config)));
+				() -> new Countdowns(untilNextSound(random, config), untilNextScreech(random, config),
+						untilNextPhantom(random, config)));
 
 		int sound = left.sound() - 1;
 		if (sound <= 0) {
@@ -109,7 +113,30 @@ public final class SanityTicker {
 				screech = untilNextScreech(random, config);
 			}
 		}
-		p.setAttached(COUNTDOWNS, new Countdowns(sound, screech));
+		int phantom = left.phantom();
+		if (tier >= 3 && canSeePhantoms(p)) {
+			phantom--;
+			if (phantom <= 0) {
+				sendPhantom(p, config);
+				phantom = untilNextPhantom(random, config);
+			}
+		}
+		p.setAttached(COUNTDOWNS, new Countdowns(sound, screech, phantom));
+	}
+
+	/** A phantom beside the real screecher would give itself away, so there is none while that is about. */
+	private static boolean canSeePhantoms(ServerPlayer p) {
+		return NightTracker.isNight(p.level()) && ScreecherDirector.isGoodTarget(p) && !ScreecherDirector.isVisitNear(p);
+	}
+
+	/** Has the player's own client show them a phantom that faces them, if there is a place for one. */
+	private static void sendPhantom(ServerPlayer p, HorrorConfig c) {
+		ScreecherSpawnPoint.besideOrBehind(p, c.phantomMinDistance(), c.phantomMaxDistance()).ifPresent(pos -> {
+			Vec3 toPlayer = p.position().subtract(pos);
+			float yaw = (float) Math.toDegrees(Math.atan2(-toPlayer.x, toPlayer.z));
+			ServerPlayNetworking.send(p, new PhantomPayload(pos, yaw, c.phantomLifetimeTicks(), c.phantomVanishDistance(),
+					c.phantomStareSeconds() * TICKS_PER_SECOND));
+		});
 	}
 
 	private static int untilNextSound(RandomSource random, HorrorConfig c) {
@@ -118,6 +145,10 @@ public final class SanityTicker {
 
 	private static int untilNextScreech(RandomSource random, HorrorConfig c) {
 		return random.nextIntBetweenInclusive(c.falseScreechMinSeconds(), c.falseScreechMaxSeconds());
+	}
+
+	private static int untilNextPhantom(RandomSource random, HorrorConfig c) {
+		return random.nextIntBetweenInclusive(c.phantomMinSeconds(), c.phantomMaxSeconds());
 	}
 
 	/** Plays a sound to this player alone, from a random direction. */

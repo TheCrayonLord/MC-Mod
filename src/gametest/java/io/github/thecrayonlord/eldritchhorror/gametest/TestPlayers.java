@@ -1,20 +1,26 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import com.mojang.authlib.GameProfile;
+import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.phys.Vec3;
 
@@ -24,6 +30,13 @@ import net.minecraft.world.phys.Vec3;
  */
 final class TestPlayers {
 	private static final Map<UUID, EmbeddedChannel> CHANNELS = new HashMap<>();
+	/** How far from the tests their players stand, to be clear of the barriers round each test. */
+	private static final int AWAY = 300;
+	/** How much land the tests need loaded around the player, in chunks. */
+	private static final int LAND_REACH = 5;
+	/** Not saved, unlike the game's own ticket for forced chunks: the test world is kept between runs. */
+	private static final TicketType LOADED = new TicketType(TicketType.NO_TIMEOUT,
+			TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION);
 
 	private TestPlayers() {
 	}
@@ -53,22 +66,60 @@ final class TestPlayers {
 		return player;
 	}
 
+	/** Joins a player on bare land well away from the test, and has them leave before it times out. */
+	static ServerPlayer joinFarOff(GameTestHelper helper) {
+		ServerPlayer player = join(helper,
+				new GameProfile(UUID.randomUUID(), "hunt" + UUID.randomUUID().toString().substring(0, 8)));
+		leaveBeforeTimeout(helper, player);
+		BlockPos spot = helper.absolutePos(BlockPos.ZERO).offset(-AWAY, 0, -AWAY);
+		moveTo(player, Vec3.atBottomCenterOf(spot.atY(0)));
+		return player;
+	}
+
+	/**
+	 * Loads the land within reach of a spawn, as the game test server loads next to nothing around its
+	 * players, and returns its chunks. It stays loaded: unloading this much would hold up the chunks
+	 * that the next tests wait for, while the clock that they have set runs on.
+	 */
+	static List<ChunkPos> loadLandAround(ServerLevel level, ServerPlayer player) {
+		// The outer two rings of a ticket's chunks are not close enough to it for entities to move.
+		int reach = LAND_REACH + 2;
+		level.getChunkSource().addTicketWithRadius(LOADED, player.chunkPosition(), reach);
+		// Wait for it here, as ticks are far shorter than usual in game tests.
+		ChunkPos.rangeClosed(player.chunkPosition(), reach).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
+		return ChunkPos.rangeClosed(player.chunkPosition(), LAND_REACH).toList();
+	}
+
 	static void moveTo(ServerPlayer player, Vec3 pos) {
 		player.snapTo(pos.x, pos.y, pos.z, 0, 0);
 	}
 
-	/** The sound packets sent down this player's connection since this was last asked. */
+	/** The sound packets sent down this player's connection since any packets were last asked for. */
 	static List<ClientboundSoundPacket> takeSoundsSentTo(ServerPlayer player) {
+		return takePacketsSentTo(player, ClientboundSoundPacket.class);
+	}
+
+	/** The phantoms sent down this player's connection since any packets were last asked for. */
+	static List<PhantomPayload> takePhantomsSentTo(ServerPlayer player) {
+		return takePacketsSentTo(player, ClientboundCustomPayloadPacket.class).stream()
+				.map(ClientboundCustomPayloadPacket::payload)
+				.filter(PhantomPayload.class::isInstance)
+				.map(PhantomPayload.class::cast)
+				.toList();
+	}
+
+	/** The packets of this type since last asked. Those of any other type are dropped. */
+	private static <T> List<T> takePacketsSentTo(ServerPlayer player, Class<T> type) {
 		EmbeddedChannel channel = CHANNELS.get(player.getUUID());
 		// The server holds packets back until the end of its tick.
 		channel.flush();
-		List<ClientboundSoundPacket> sounds = new ArrayList<>();
+		List<T> packets = new ArrayList<>();
 		for (Object packet = channel.readOutbound(); packet != null; packet = channel.readOutbound()) {
-			if (packet instanceof ClientboundSoundPacket sound) {
-				sounds.add(sound);
+			if (type.isInstance(packet)) {
+				packets.add(type.cast(packet));
 			}
 		}
-		return sounds;
+		return packets;
 	}
 
 	/** Removes the player if they are still on, even if they have respawned or rejoined as a new entity. */

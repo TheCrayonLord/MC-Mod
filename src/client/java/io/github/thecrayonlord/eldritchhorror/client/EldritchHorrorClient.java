@@ -10,6 +10,7 @@ public class EldritchHorrorClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.SCREECHER, ScreecherRenderer::new);
+		PhantomManager.register();
 		EldritchHorror.LOG.info("Eldritch Horror client initialised");
 	}
 }

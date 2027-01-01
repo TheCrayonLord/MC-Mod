@@ -45,6 +45,13 @@ class HorrorConfigTest {
 		assertEquals(240, c.falseScreechMinSeconds());
 		assertEquals(600, c.falseScreechMaxSeconds());
 		assertEquals(48, c.falseScreechDistance());
+		assertEquals(180, c.phantomMinSeconds());
+		assertEquals(480, c.phantomMaxSeconds());
+		assertEquals(16, c.phantomMinDistance());
+		assertEquals(32, c.phantomMaxDistance());
+		assertEquals(6, c.phantomVanishDistance());
+		assertEquals(2, c.phantomStareSeconds());
+		assertEquals(400, c.phantomLifetimeTicks());
 		assertEquals(8, c.screecherMinNights());
 		assertEquals(15, c.screecherMaxNights());
 		assertEquals(0.5, c.screecherDodgedFactor());
@@ -96,6 +103,8 @@ class HorrorConfigTest {
 		assertEquals(8, sanitizedWith("{\"falseSoundDistance\": 0}").falseSoundDistance());
 		assertEquals(600, sanitizedWith("{\"falseScreechMaxSeconds\": -1}").falseScreechMaxSeconds());
 		assertEquals(48, sanitizedWith("{\"falseScreechDistance\": -48}").falseScreechDistance());
+		assertEquals(2, sanitizedWith("{\"phantomStareSeconds\": 0}").phantomStareSeconds());
+		assertEquals(400, sanitizedWith("{\"phantomLifetimeTicks\": -1}").phantomLifetimeTicks());
 		assertEquals(0.5, sanitizedWith("{\"screecherAdaptResist\": 1.5}").screecherAdaptResist());
 		assertEquals(0.5, sanitizedWith("{\"screecherDodgedFactor\": 0}").screecherDodgedFactor());
 		assertEquals(150, sanitizedWith("{\"screecherDriveOffDamage\": 1e999}").screecherDriveOffDamage());
@@ -136,6 +145,31 @@ class HorrorConfigTest {
 		HorrorConfig together = sanitizedWith("{\"falseSoundMinSeconds\": 90, \"falseSoundMaxSeconds\": 90}");
 		assertEquals(90, together.falseSoundMinSeconds());
 		assertEquals(90, together.falseSoundMaxSeconds());
+	}
+
+	@Test
+	void sanitizedResetsPhantomTimesWhenCrossed() {
+		for (String bad : List.of("{\"phantomMinSeconds\": 481}", "{\"phantomMaxSeconds\": 179}",
+				"{\"phantomMinSeconds\": 0}", "{\"phantomMaxSeconds\": -1}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		HorrorConfig together = sanitizedWith("{\"phantomMinSeconds\": 200, \"phantomMaxSeconds\": 200}");
+		assertEquals(200, together.phantomMinSeconds());
+		assertEquals(200, together.phantomMaxSeconds());
+	}
+
+	@Test
+	void sanitizedResetsPhantomDistancesWhenOutOfOrder() {
+		for (String bad : List.of("{\"phantomVanishDistance\": 16}", "{\"phantomMinDistance\": 32}",
+				"{\"phantomMaxDistance\": 10}", "{\"phantomVanishDistance\": 0}", "{\"phantomMinDistance\": -1}",
+				"{\"phantomMaxDistance\": 0}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		HorrorConfig close = sanitizedWith(
+				"{\"phantomVanishDistance\": 1, \"phantomMinDistance\": 2, \"phantomMaxDistance\": 3}");
+		assertEquals(1, close.phantomVanishDistance());
+		assertEquals(2, close.phantomMinDistance());
+		assertEquals(3, close.phantomMaxDistance());
 	}
 
 	@Test

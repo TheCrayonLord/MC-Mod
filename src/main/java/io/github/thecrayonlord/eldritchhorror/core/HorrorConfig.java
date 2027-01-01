@@ -36,6 +36,16 @@ public record HorrorConfig(
 		int falseScreechMinSeconds,
 		int falseScreechMaxSeconds,
 		int falseScreechDistance,
+		/* Time at night between phantoms: screechers that only one player sees, and that are not there. */
+		int phantomMinSeconds,
+		int phantomMaxSeconds,
+		/* How far from the player, in blocks, a phantom appears, and how near they can come before it vanishes. */
+		int phantomMinDistance,
+		int phantomMaxDistance,
+		int phantomVanishDistance,
+		/* How long the player can look straight at a phantom, and how long one lasts if left alone. */
+		int phantomStareSeconds,
+		int phantomLifetimeTicks,
 		int screecherMinNights,
 		int screecherMaxNights,
 		double screecherDodgedFactor,
@@ -89,6 +99,7 @@ public record HorrorConfig(
 				4, 12,
 				60, 180, 8,
 				240, 600, 48,
+				180, 480, 16, 32, 6, 2, 400,
 				8, 15, 0.5, 3,
 				0, 75, 150,
 				48, 16, 5, 2, 64,
@@ -142,6 +153,22 @@ public record HorrorConfig(
 			screechMax = d.falseScreechMaxSeconds;
 		}
 
+		int phantomMin = positive(phantomMinSeconds, d.phantomMinSeconds);
+		int phantomMax = positive(phantomMaxSeconds, d.phantomMaxSeconds);
+		if (phantomMin > phantomMax) {
+			phantomMin = d.phantomMinSeconds;
+			phantomMax = d.phantomMaxSeconds;
+		}
+		int phantomNearest = positive(phantomMinDistance, d.phantomMinDistance);
+		int phantomFarthest = positive(phantomMaxDistance, d.phantomMaxDistance);
+		int phantomVanish = positive(phantomVanishDistance, d.phantomVanishDistance);
+		if (phantomVanish >= phantomNearest || phantomNearest >= phantomFarthest) {
+			// It would vanish as it appeared, or have nowhere to appear.
+			phantomNearest = d.phantomMinDistance;
+			phantomFarthest = d.phantomMaxDistance;
+			phantomVanish = d.phantomVanishDistance;
+		}
+
 		int spawnDistance = positive(screecherSpawnDistance, d.screecherSpawnDistance);
 		int searchRadius = notNegative(screecherSpawnSearchRadius, d.screecherSpawnSearchRadius);
 		if (searchRadius >= spawnDistance) {
@@ -187,6 +214,13 @@ public record HorrorConfig(
 				screechMin,
 				screechMax,
 				positive(falseScreechDistance, d.falseScreechDistance),
+				phantomMin,
+				phantomMax,
+				phantomNearest,
+				phantomFarthest,
+				phantomVanish,
+				positive(phantomStareSeconds, d.phantomStareSeconds),
+				positive(phantomLifetimeTicks, d.phantomLifetimeTicks),
 				minNights,
 				maxNights,
 				screecherDodgedFactor > 0 && screecherDodgedFactor <= 1

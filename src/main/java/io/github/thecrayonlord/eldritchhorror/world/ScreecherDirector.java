@@ -134,7 +134,8 @@ public final class ScreecherDirector {
 		return PlayerHorror.get(player).stage() >= HEARD_FROM_STAGE;
 	}
 
-	private static boolean isGoodTarget(ServerPlayer player) {
+	/** Whether the player is alive and about in the Overworld. */
+	static boolean isGoodTarget(ServerPlayer player) {
 		return player.isAlive() && !player.isRemoved() && !player.isSpectator()
 				&& player.level().dimension() == Level.OVERWORLD;
 	}
@@ -262,6 +263,16 @@ public final class ScreecherDirector {
 	public static boolean blocksSleep(ServerPlayer p) {
 		return visit != null && visit.screecher != null && visit.screecher.level() == p.level()
 				&& visit.screecher.closerThan(p, EldritchHorror.config().screecherSleepBlockRadius());
+	}
+
+	/** Whether the screecher, or the one it is coming for, is near enough to this player to concern them. */
+	static boolean isVisitNear(ServerPlayer p) {
+		if (visit == null || visit.target.level() != p.level()) {
+			return false;
+		}
+		int radius = EldritchHorror.config().groupRadius();
+		return p.closerThan(visit.target, radius)
+				|| visit.screecher != null && p.closerThan(visit.screecher, radius);
 	}
 
 	/* The end of a visit */

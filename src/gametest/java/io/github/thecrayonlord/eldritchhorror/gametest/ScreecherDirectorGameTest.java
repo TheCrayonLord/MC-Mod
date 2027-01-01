@@ -1,6 +1,5 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.datafixers.util.Either;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
@@ -19,7 +18,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -29,7 +27,6 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Unit;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -58,13 +55,6 @@ public class ScreecherDirectorGameTest {
 	private static final long NIGHT_TIME = 15000;
 	private static final int TICKS_PER_SECOND = 20;
 	private static final Adaptations ADAPTED = new Adaptations(Map.of(DamageKind.FIRE, 1), 1);
-	/** How far from the tests their players stand, to be clear of the barriers round each test. */
-	private static final int AWAY = 300;
-	/** How much land the tests need loaded around the player, in chunks. */
-	private static final int LAND_REACH = 5;
-	/** Not saved, unlike the game's own ticket for forced chunks: the test world is kept between runs. */
-	private static final TicketType LOADED = new TicketType(TicketType.NO_TIMEOUT,
-			TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION);
 
 	private record Scene(GameTestHelper helper, MinecraftServer server, ServerLevel level, ServerPlayer player,
 			WorldHorror world) {
@@ -120,38 +110,15 @@ public class ScreecherDirectorGameTest {
 		}
 	}
 
-	private static ServerPlayer joinFarOff(GameTestHelper helper) {
-		ServerPlayer player = TestPlayers.join(helper,
-				new GameProfile(UUID.randomUUID(), "hunt" + UUID.randomUUID().toString().substring(0, 8)));
-		TestPlayers.leaveBeforeTimeout(helper, player);
-		BlockPos spot = helper.absolutePos(BlockPos.ZERO).offset(-AWAY, 0, -AWAY);
-		TestPlayers.moveTo(player, Vec3.atBottomCenterOf(spot.atY(0)));
-		return player;
-	}
-
 	private static void setStage(ServerPlayer player, int stage) {
 		PlayerHorror.set(player, PlayerHorror.get(player).withAdvance(new StageRules.Advance(stage, false)));
-	}
-
-	/**
-	 * Loads the land within reach of a spawn, as the game test server loads next to nothing around its
-	 * players, and returns its chunks. It stays loaded: unloading this much would hold up the chunks
-	 * that the next tests wait for, while the clock that they have set runs on.
-	 */
-	private static List<ChunkPos> loadLandAround(ServerLevel level, ServerPlayer player) {
-		// The outer two rings of a ticket's chunks are not close enough to it for entities to move.
-		int reach = LAND_REACH + 2;
-		level.getChunkSource().addTicketWithRadius(LOADED, player.chunkPosition(), reach);
-		// Wait for it here, as ticks are far shorter than usual in game tests.
-		ChunkPos.rangeClosed(player.chunkPosition(), reach).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
-		return ChunkPos.rangeClosed(player.chunkPosition(), LAND_REACH).toList();
 	}
 
 	/** Runs the body for a player at this stage in open land, with no visit on and FIRE resisted once. */
 	private static void withTarget(GameTestHelper helper, int stage, Consumer<Scene> body) {
 		ServerLevel level = helper.getLevel();
-		ServerPlayer player = joinFarOff(helper);
-		List<ChunkPos> land = loadLandAround(level, player);
+		ServerPlayer player = TestPlayers.joinFarOff(helper);
+		List<ChunkPos> land = TestPlayers.loadLandAround(level, player);
 		helper.startSequence()
 				.thenWaitUntil(() -> helper.assertTrue(land.stream().allMatch(level::areEntitiesActuallyLoadedAndTicking),
 						"the land should load"))

@@ -2,19 +2,24 @@ package io.github.thecrayonlord.eldritchhorror.world;
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Finds the screecher a place to appear. */
+/** Finds places for a screecher to appear: solid ground with room for it. */
 public final class ScreecherSpawnPoint {
 	private ScreecherSpawnPoint() {
 	}
@@ -26,39 +31,50 @@ public final class ScreecherSpawnPoint {
 	 */
 	public static boolean moveTo(ScreecherEntity screecher, ServerPlayer target, Vec3 direction) {
 		HorrorConfig c = EldritchHorror.config();
-		ServerLevel level = target.level();
-		BlockPos ideal = BlockPos.containing(target.position().add(direction.scale(c.screecherSpawnDistance())));
-		double farthest = c.screecherSpawnDistance() + c.screecherSpawnSearchRadius();
-
-		Vec3 inView = null;
-		for (BlockPos column : columnsAround(ideal, c.screecherSpawnSearchRadius())) {
-			if (!level.isPositionEntityTicking(column)) {
-				continue;
-			}
-			for (int y : floorsToTry(target, column, farthest)) {
-				Vec3 feet = Vec3.atBottomCenterOf(column.atY(y));
-				if (feet.distanceTo(target.position()) > farthest || !fits(screecher, feet)) {
-					continue;
-				}
-				if (!isInView(screecher, target)) {
-					place(screecher, feet, target);
-					return true;
-				}
-				if (inView == null) {
-					inView = feet;
-				}
-			}
-		}
-		if (inView == null) {
-			return false;
-		}
-		place(screecher, inView, target);
-		return true;
+		int distance = c.screecherSpawnDistance();
+		int radius = c.screecherSpawnSearchRadius();
+		Optional<Vec3> feet = places(target, direction, distance, radius)
+				.filter(place -> !isInView(screecher, place, target))
+				.findFirst()
+				.or(() -> places(target, direction, distance, radius).findFirst());
+		feet.ifPresent(place -> {
+			screecher.snapTo(place);
+			screecher.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
+		});
+		return feet.isPresent();
 	}
 
-	private static void place(ScreecherEntity screecher, Vec3 feet, ServerPlayer target) {
-		screecher.snapTo(feet);
-		screecher.lookAt(EntityAnchorArgument.Anchor.EYES, target.getEyePosition());
+	/**
+	 * A place in a random direction and at a random distance within these limits, to the side of the
+	 * player or behind them, whether or not they look up or down. Empty if the search finds none.
+	 */
+	public static Optional<Vec3> besideOrBehind(ServerPlayer player, int minDistance, int maxDistance) {
+		RandomSource random = player.getRandom();
+		Vec3 ahead = Vec3.directionFromRotation(0, player.getYRot());
+		Vec3 direction = Vec3.directionFromRotation(0, player.getYRot() + 90 + 180 * random.nextFloat());
+		int distance = random.nextIntBetweenInclusive(minDistance, maxDistance);
+		return places(player, direction, distance, maxDistance - minDistance)
+				.filter(feet -> {
+					Vec3 toPlace = feet.subtract(player.position());
+					double away = toPlace.length();
+					return away >= minDistance && away <= maxDistance && ahead.dot(toPlace) <= 0;
+				})
+				.findFirst();
+	}
+
+	/**
+	 * Every place for its feet within the search radius of the one at this distance and in this level
+	 * direction from the player, the nearest to that one first. Found one at a time, as needed.
+	 */
+	private static Stream<Vec3> places(ServerPlayer player, Vec3 direction, int distance, int searchRadius) {
+		ServerLevel level = player.level();
+		BlockPos ideal = BlockPos.containing(player.position().add(direction.scale(distance)));
+		double farthest = distance + searchRadius;
+		return columnsAround(ideal, searchRadius).stream()
+				.filter(column -> level.isPositionEntityTicking(column))
+				.flatMap(column -> IntStream.of(floorsToTry(player, column, farthest))
+						.mapToObj(y -> Vec3.atBottomCenterOf(column.atY(y))))
+				.filter(feet -> feet.distanceTo(player.position()) <= farthest && fits(level, feet));
 	}
 
 	/** One position for each column of blocks this near, the nearest first. */
@@ -86,9 +102,8 @@ public final class ScreecherSpawnPoint {
 				.toArray();
 	}
 
-	/** Moves the screecher there, and says whether it can stand in that place. */
-	private static boolean fits(ScreecherEntity screecher, Vec3 feet) {
-		ServerLevel level = (ServerLevel) screecher.level();
+	/** Whether a screecher can stand in that place. */
+	private static boolean fits(ServerLevel level, Vec3 feet) {
 		BlockPos spot = BlockPos.containing(feet);
 		BlockPos floor = spot.below();
 		// The quick checks first, as in solid rock there are a great many places to rule out.
@@ -96,12 +111,16 @@ public final class ScreecherSpawnPoint {
 				|| !level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) {
 			return false;
 		}
-		screecher.snapTo(feet);
-		return level.noCollision(screecher) && !level.containsAnyLiquid(screecher.getBoundingBox());
+		AABB body = ModEntities.SCREECHER.getDimensions().makeBoundingBox(feet);
+		return level.noCollision(feet.x, feet.z, body) && !level.containsAnyLiquid(body);
 	}
 
-	/** Whether the target is turned towards it, by however little, with nothing in between. */
-	private static boolean isInView(ScreecherEntity screecher, ServerPlayer target) {
+	/**
+	 * Moves the screecher to this place, and says whether the target is turned towards it, by however
+	 * little, with nothing in between.
+	 */
+	private static boolean isInView(ScreecherEntity screecher, Vec3 feet, ServerPlayer target) {
+		screecher.snapTo(feet);
 		Vec3 toScreecher = screecher.getEyePosition().subtract(target.getEyePosition());
 		return target.getViewVector(1).dot(toScreecher) > 0 && screecher.isInSightOf(target);
 	}
