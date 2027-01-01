@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.Vec3;
@@ -148,9 +149,8 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void deathKeepsState(GameTestHelper helper) {
-		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		PlayerHorror before = state(7, 1, false, 30);
-		keepingTime(helper, () -> {
+		withPlayer(helper, player -> {
+			PlayerHorror before = state(7, 1, false, 30);
 			helper.setTime(6000);
 			PlayerHorror.set(player, before);
 			player.kill(player.level());
@@ -162,15 +162,12 @@ public class NightTrackerGameTest {
 			ServerPlayer returned = player.level().getServer().getPlayerList()
 					.respawn(respawned, true, Entity.RemovalReason.CHANGED_DIMENSION);
 			helper.assertValueEqual(PlayerHorror.get(returned), before, "state after the End");
-			TestPlayers.leave(returned);
 		});
-		helper.succeed();
 	}
 
 	@GameTest
 	public void deathMidNightKeepsTheNight(GameTestHelper helper) {
-		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		keepingTime(helper, () -> {
+		withPlayer(helper, player -> {
 			PlayerHorror.set(player, state(5, 1, false, 100));
 			at(helper, player, DUSK);
 			assertStage(helper, 1, true, player);
@@ -181,9 +178,7 @@ public class NightTrackerGameTest {
 			helper.assertTrue(Omens.isActive(respawned), "the omen night should go on after death");
 			at(helper, respawned, DAWN);
 			assertCount(helper, 6, respawned);
-			TestPlayers.leave(respawned);
 		});
-		helper.succeed();
 	}
 
 	@GameTest
@@ -202,9 +197,8 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void rejoiningMidNightDoesNotRepeatDusk(GameTestHelper helper) {
-		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		GameProfile profile = player.getGameProfile();
-		keepingTime(helper, () -> {
+		withPlayer(helper, player -> {
+			GameProfile profile = player.getGameProfile();
 			PlayerHorror.set(player, state(5, 1, false, 42));
 			at(helper, player, DUSK);
 			TestPlayers.leave(player);
@@ -217,9 +211,7 @@ public class NightTrackerGameTest {
 			ServerPlayer late = TestPlayers.join(helper, profile);
 			at(helper, late, 3 * DAY + 6000);
 			assertCount(helper, 6, late);
-			TestPlayers.leave(late);
 		});
-		helper.succeed();
 	}
 
 	@GameTest
@@ -279,7 +271,7 @@ public class NightTrackerGameTest {
 	public void roofedHouseCountsAsSurface(GameTestHelper helper) {
 		// The ground itself is the roof: here it stands far above sea level.
 		ServerLevel level = helper.getLevel();
-		BlockPos eyes = helper.absolutePos(new BlockPos(1, -3, 1));
+		BlockPos eyes = helper.absolutePos(new BlockPos(1, -4, 1));
 		helper.assertTrue(eyes.getY() >= level.getSeaLevel(), "the spot should not be below sea level");
 		underRoof(helper, eyes, player -> {
 			at(helper, player, DUSK);
@@ -290,6 +282,50 @@ public class NightTrackerGameTest {
 			at(helper, player, DAWN);
 			assertCount(helper, 6, player);
 		});
+	}
+
+	@GameTest
+	public void openWaterCountsAsSurface(GameTestHelper helper) {
+		// A water shaft from the top of the ground to the bottom of the world, the only part below sea level here.
+		ServerLevel level = helper.getLevel();
+		BlockPos top = helper.absolutePos(new BlockPos(1, -3, 1));
+		BlockPos eyes = top.atY(level.getMinY());
+		helper.assertTrue(level.getBlockState(top).isSolidRender(), "the shaft should start in the ground");
+		fill(level, eyes, top, Blocks.WATER);
+		helper.assertTrue(eyes.getY() < level.getSeaLevel(), "the spot should be below sea level");
+		spendNightAt(helper, eyes, true, 6);
+
+		// Kelp is rooted in the water, not a roof over it.
+		fill(level, eyes, top, Blocks.KELP_PLANT);
+		spendNightAt(helper, eyes, true, 6);
+
+		fill(level, eyes, top.below(), Blocks.WATER);
+		fill(level, top, top, Blocks.STONE);
+		spendNightAt(helper, eyes, false, 5.25);
+		helper.succeed();
+	}
+
+	private static void fill(ServerLevel level, BlockPos from, BlockPos to, Block block) {
+		for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+			level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+		}
+	}
+
+	/** A night for a new player of count 5 whose eyes are here. */
+	private static void spendNightAt(GameTestHelper helper, BlockPos eyes, boolean omen, double countAfter) {
+		ServerPlayer player = TestPlayers.join(helper);
+		try {
+			keepingTime(helper, () -> {
+				TestPlayers.moveTo(player, Vec3.atCenterOf(eyes).subtract(0, player.getEyeHeight(), 0));
+				PlayerHorror.set(player, state(5, 1, false, 100));
+				at(helper, player, DUSK);
+				assertStage(helper, 1, omen, player);
+				at(helper, player, DAWN);
+				assertCount(helper, countAfter, player);
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
 	}
 
 	/** Runs the body for a player of count 5 whose eyes are at a spot with no open sky. */
@@ -306,22 +342,27 @@ public class NightTrackerGameTest {
 	public void groupUsesLowestStage(GameTestHelper helper) {
 		ServerPlayer high = TestPlayers.joinOnSurface(helper);
 		ServerPlayer low = TestPlayers.joinOnSurface(helper);
-		// Far from the other tests' players, who would otherwise be in the group too.
-		Vec3 spot = high.position().add(0, 10000, 0);
-		TestPlayers.moveTo(high, spot);
-		TestPlayers.moveTo(low, spot.add(8, 0, 0));
-		PlayerHorror.set(high, state(20, 4, false, 100));
-		PlayerHorror.set(low, state(0, 1, false, 100));
-		helper.assertValueEqual(stageAt(helper, spot), 1, "stage with both");
+		try {
+			// Far from the other tests' players, who would otherwise be in the group too.
+			Vec3 spot = high.position().add(0, 10000, 0);
+			TestPlayers.moveTo(high, spot);
+			TestPlayers.moveTo(low, spot.add(8, 0, 0));
+			PlayerHorror.set(high, state(20, 4, false, 100));
+			PlayerHorror.set(low, state(0, 1, false, 100));
+			helper.assertValueEqual(stageAt(helper, spot), 1, "stage with both");
 
-		TestPlayers.moveTo(low, spot.add(EldritchHorror.config().groupRadius() + 1, 0, 0));
-		helper.assertValueEqual(stageAt(helper, spot), 4, "stage with the other out of range");
+			TestPlayers.moveTo(low, spot.add(EldritchHorror.config().groupRadius() + 1, 0, 0));
+			helper.assertValueEqual(stageAt(helper, spot), 4, "stage with the other out of range");
 
-		TestPlayers.moveTo(low, spot);
-		TestPlayers.leave(low);
-		helper.assertValueEqual(stageAt(helper, spot), 4, "stage after the other left");
-		TestPlayers.leave(high);
-		helper.assertValueEqual(stageAt(helper, spot), Integer.MAX_VALUE, "stage with nobody");
+			TestPlayers.moveTo(low, spot);
+			TestPlayers.leave(low);
+			helper.assertValueEqual(stageAt(helper, spot), 4, "stage after the other left");
+			TestPlayers.leave(high);
+			helper.assertValueEqual(stageAt(helper, spot), Integer.MAX_VALUE, "stage with nobody");
+		} finally {
+			TestPlayers.leave(low);
+			TestPlayers.leave(high);
+		}
 		helper.succeed();
 	}
 
@@ -356,6 +397,33 @@ public class NightTrackerGameTest {
 			helper.setTime(5 * DAY + 6000);
 			NightTracker.sleptThrough(player);
 			helper.assertValueEqual(PlayerHorror.get(player).sanity(), 30.0, "sanity after a daytime nap");
+		});
+	}
+
+	@GameTest
+	public void stormSleepDoesNotUseUpTheOmen(GameTestHelper helper) {
+		withPlayer(helper, player -> {
+			// Asleep since the afternoon, the player wakes without having seen dusk.
+			PlayerHorror.set(player, state(5, 1, false, 30));
+			helper.setTime(DAWN);
+			NightTracker.sleptThrough(player);
+			at(helper, player, DAWN);
+			assertCount(helper, 6, player);
+			helper.assertValueEqual(PlayerHorror.get(player).sanity(), 65.0, "sanity after sleeping");
+			assertStage(helper, 1, false, player);
+
+			at(helper, player, DAY + DUSK);
+			assertStage(helper, 1, true, player);
+			helper.assertTrue(Omens.isActive(player), "the next dusk should bring the omen");
+
+			// Sleeping the same way with an omen pending does not start the new stage in the morning.
+			at(helper, player, DAY + DAWN);
+			helper.setTime(2 * DAY + DAWN);
+			NightTracker.sleptThrough(player);
+			at(helper, player, 2 * DAY + DAWN);
+			assertStage(helper, 1, true, player);
+			at(helper, player, 3 * DAY + DUSK);
+			assertStage(helper, 2, false, player);
 		});
 	}
 

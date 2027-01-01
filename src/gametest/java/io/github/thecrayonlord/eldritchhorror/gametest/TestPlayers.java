@@ -71,8 +71,13 @@ final class TestPlayers {
 		return sounds;
 	}
 
+	/** Removes the player if they are still on, even if they have respawned or rejoined as a new entity. */
 	static void leave(ServerPlayer player) {
-		player.level().getServer().getPlayerList().remove(player);
+		PlayerList players = player.level().getServer().getPlayerList();
+		ServerPlayer current = players.getPlayer(player.getUUID());
+		if (current != null) {
+			players.remove(current);
+		}
 		CHANNELS.remove(player.getUUID());
 	}
 }

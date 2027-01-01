@@ -12,6 +12,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -185,6 +187,15 @@ public class SanityGameTest {
 			setSanity(player, 50);
 			SanityTicker.tick(player);
 			assertClose(helper, 50 - 0.4 / 60, sanity(player), "sanity in the dark underground");
+
+			// The same spot at the bottom of open water is outdoors.
+			for (BlockPos pos : BlockPos.betweenClosed(eyes, helper.absolutePos(new BlockPos(0, -3, 0)))) {
+				helper.getLevel().setBlock(pos, Blocks.WATER.defaultBlockState(),
+						Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+			}
+			setSanity(player, 50);
+			SanityTicker.tick(player);
+			assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity under open water by night");
 		});
 		TestPlayers.leave(player);
 		helper.succeed();

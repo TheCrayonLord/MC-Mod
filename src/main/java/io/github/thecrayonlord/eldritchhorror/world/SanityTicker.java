@@ -79,7 +79,7 @@ public final class SanityTicker {
 		ServerLevel level = p.level();
 		BlockPos eyes = BlockPos.containing(p.getEyePosition());
 		boolean night = NightTracker.isNight(level);
-		boolean outdoors = level.dimension() == Level.OVERWORLD && level.canSeeSky(eyes);
+		boolean outdoors = level.dimension() == Level.OVERWORLD && NightTracker.hasOpenSky(level, eyes);
 		// By night only the light of fires and the like, so that the End's sky does not pass for one.
 		int light = night ? level.getBrightness(LightLayer.BLOCK, eyes) : level.getMaxLocalRawBrightness(eyes);
 		return new SanityInputs(night, outdoors, NightTracker.isUnderground(p), light, p.hasAttached(SEEING_HORROR));

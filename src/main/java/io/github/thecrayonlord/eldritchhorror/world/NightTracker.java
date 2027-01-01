@@ -10,12 +10,15 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.clock.ClockTimeMarkers;
 import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Counts each player's nights and moves them through the stages. Night is read from the
@@ -120,7 +123,8 @@ public final class NightTracker {
 			if (!sleepJustEnded(level) || skipped == PlayerHorror.get(p).lastCountedNight()) {
 				return;
 			}
-			startNight(p, skipped);
+			// Dusk passed them by, so the omen or the new stage it would have brought waits for the next.
+			p.setAttached(CURRENT_NIGHT, skipped);
 		}
 		HorrorConfig config = EldritchHorror.config();
 		PlayerHorror state = PlayerHorror.get(p);
@@ -176,6 +180,26 @@ public final class NightTracker {
 		ServerLevel level = p.level();
 		BlockPos eyes = BlockPos.containing(p.getEyePosition());
 		return level.dimension() == Level.OVERWORLD
-				&& NightTally.isUnderground(level.canSeeSky(eyes), eyes.getY(), level.getSeaLevel());
+				&& NightTally.isUnderground(hasOpenSky(level, eyes), eyes.getY(), level.getSeaLevel());
+	}
+
+	/** Whether there is nothing but air, water and things like glass between this spot and the sky. */
+	static boolean hasOpenSky(ServerLevel level, BlockPos pos) {
+		// Water dims the light of the sky, so look for it from the surface.
+		BlockPos.MutableBlockPos up = pos.mutable();
+		while (!level.canSeeSky(up)) {
+			up.move(Direction.UP);
+			if (level.isOutsideBuildHeight(up) || blocksSky(level, up)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean blocksSky(ServerLevel level, BlockPos pos) {
+		BlockState state = level.getBlockState(pos);
+		// Kelp and other water plants dim light like the water they stand in, but are no roof.
+		boolean water = state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(level, pos).isEmpty();
+		return !water && state.getLightDampening() > 0;
 	}
 }
