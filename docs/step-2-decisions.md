@@ -90,6 +90,10 @@ Levi was away while step 2 was built. These are the calls made on Levi's behalf,
 - With `gauntApproachHeight` set above `gauntSwoopDistance` (not so by default), a night-gaunt can break off its swoop if you keep walking.
 - The cape of a carried player leans after the way their own body is turned, not the way the night-gaunt flies.
 - If there is no safe ground anywhere, a carry goes on until you hit the night-gaunt hard enough, or leave the game.
+- If you stand outside the world border, a night-gaunt that is after you waits at the edge until dawn.
+- In one rare spot (the world border on one side, a wall beside it and a roof right overhead, all at the height it carries you), a night-gaunt carrying you can hover in place until you hit it hard enough.
+- When a carry turns back and something blocks its way, it counts its distance afresh from there, so with many overhangs it can drift farther than three times the planned distance.
+- Over the void a night-gaunt carrying you can dip a little for a moment before it finds its height again.
 
 **In the code and the tests**
 - The place behind cover cannot be worked out if the player stands exactly in the middle of the cover. It is never asked for that near.
