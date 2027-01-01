@@ -17,9 +17,16 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -29,7 +36,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ThreadedLevelLightEngine;
 import net.minecraft.tags.PoiTypeTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -40,6 +49,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -721,6 +731,363 @@ public class StrangerGameTest {
 				scene.level.setBlockAndUpdate(lectern, Blocks.AIR.defaultBlockState());
 			}
 		});
+	}
+
+	/* At the window */
+
+	/**
+	 * A roofed hut round the player, with no door and one window, which they face. Positions in it count
+	 * from the block that the player's feet are in, and whatever was there before is put back.
+	 */
+	private record Hut(Scene scene, Map<BlockPos, BlockState> before) {
+		static final BlockPos WINDOW = new BlockPos(0, 1, 7);
+		/** Where the stranger's feet are when it looks in. */
+		static final BlockPos OUTSIDE = new BlockPos(0, 0, 8);
+		private static final int ROOF = 3;
+
+		BlockPos at(BlockPos pos) {
+			return BlockPos.containing(scene.start).offset(pos);
+		}
+
+		void set(BlockPos pos, Block block) {
+			before.putIfAbsent(at(pos), scene.level.getBlockState(at(pos)));
+			scene.level.setBlockAndUpdate(at(pos), block.defaultBlockState());
+		}
+
+		void fill(BlockPos from, BlockPos to, Block block) {
+			BlockPos.betweenClosedStream(from, to).map(BlockPos::immutable).forEach(pos -> set(pos, block));
+		}
+
+		void build() {
+			fill(new BlockPos(-2, 0, -2), new BlockPos(2, ROOF, 7), Blocks.STONE);
+			fill(new BlockPos(-1, 0, -1), new BlockPos(1, ROOF - 1, 6), Blocks.AIR);
+			set(WINDOW, Blocks.GLASS);
+			settleLight();
+		}
+
+		void roof(Block block) {
+			fill(new BlockPos(-1, ROOF, -1), new BlockPos(1, ROOF, 6), block);
+			settleLight();
+		}
+
+		/** Puts up or takes down a wall inside, between the player and the window. */
+		void partition(Block block) {
+			fill(new BlockPos(-1, 0, 5), new BlockPos(1, ROOF - 1, 5), block);
+		}
+
+		/** Waits for the light, which is worked out on another thread, as the sky can seem to reach indoors until then. */
+		void settleLight() {
+			ThreadedLevelLightEngine light = scene.level.getChunkSource().getLightEngine();
+			Stream.of(at(BlockPos.ZERO), at(OUTSIDE)).map(ChunkPos::containing).distinct().forEach(chunk -> {
+				CompletableFuture<?> lit = light.waitForPendingTasks(chunk.x(), chunk.z());
+				long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+				while (!lit.isDone()) {
+					scene.helper.assertTrue(System.nanoTime() < deadline, "the light should settle");
+					light.tryScheduleUpdate();
+					LockSupport.parkNanos(100_000);
+				}
+			});
+		}
+
+		void remove() {
+			before.forEach(scene.level::setBlockAndUpdate);
+			before.clear();
+			settleLight();
+		}
+
+		StrangerPayload appear() {
+			TestPlayers.takeStrangersSentTo(scene.player);
+			scene.helper.assertTrue(StrangerDirector.appearAtWindow(scene.player), "the stranger should come to the window");
+			scene.helper.assertTrue(StrangerDirector.hasSighting(scene.player), "the sighting should be on");
+			List<StrangerPayload> sent = TestPlayers.takeStrangersSentTo(scene.player);
+			scene.helper.assertValueEqual(actions(sent), List.of(StrangerPayload.APPEAR), "what is sent as it appears");
+			return sent.getFirst();
+		}
+
+		void assertNone(String where) {
+			TestPlayers.takeStrangersSentTo(scene.player);
+			scene.helper.assertFalse(StrangerDirector.appearAtWindow(scene.player), "it should not come " + where);
+			scene.helper.assertFalse(StrangerDirector.hasSighting(scene.player), "there should be no sighting " + where);
+			scene.helper.assertValueEqual(TestPlayers.takeStrangersSentTo(scene.player), List.of(), "sent " + where);
+		}
+	}
+
+	private static void withHut(GameTestHelper helper, Consumer<Hut> body) {
+		withPlayer(helper, scene -> {
+			Hut hut = new Hut(scene, new LinkedHashMap<>());
+			try {
+				hut.build();
+				body.accept(hut);
+			} finally {
+				hut.remove();
+			}
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void standsOutsideTheGlass(GameTestHelper helper) {
+		withHut(helper, hut -> {
+			ServerPlayer player = hut.scene.player;
+			StrangerPayload seen = hut.appear();
+			helper.assertValueEqual(seen.peek(), Vec3.atBottomCenterOf(hut.at(Hut.OUTSIDE)), "where it stands");
+			helper.assertValueEqual(seen.hide(), seen.peek(), "where it would hide");
+			Vec3 toStranger = seen.peek().subtract(player.position()).normalize();
+			helper.assertTrue(Vec3.directionFromRotation(0, seen.yaw()).dot(toStranger) < -0.999, "it should face them");
+			helper.assertTrue(StrangerCover.canSee(player, seen.peek(), HEAD), "its head should be in sight");
+			helper.assertValueEqual(hut.scene.pass(100), List.of(), "sent while it looks in");
+
+			StrangerDirector.end(player);
+			List<StrangerPayload> sent = TestPlayers.takeStrangersSentTo(player);
+			helper.assertValueEqual(sent, List.of(new StrangerPayload(StrangerPayload.GONE, seen.peek(), seen.hide(),
+					seen.yaw(), seen.form(), seen.slipTicks())), "what is sent as it is ended");
+		});
+	}
+
+	/** From nearer than it leaves at, it would be gone as soon as it came. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void goneWhenThePlayerComesClose(GameTestHelper helper) {
+		int vanish = EldritchHorror.config().strangerWindowVanishDistance();
+		withHut(helper, hut -> {
+			StrangerPayload seen = hut.appear();
+			hut.scene.moveTo(seen.peek().subtract(0, 0, vanish + 0.1));
+			helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while they are not yet close");
+			hut.scene.moveTo(seen.peek().subtract(0, 0, vanish));
+			helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent as they come close");
+			helper.assertValueEqual(hut.scene.pass(100), List.of(), "sent afterwards");
+			hut.assertNone("to a window that they are close to");
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void goneWhenLookedAwayFromAfterBeingSeen(GameTestHelper helper) {
+		int angle = EldritchHorror.config().strangerSeenAngle();
+		withHut(helper, hut -> {
+			hut.appear();
+			for (float yaw : new float[] {180, angle + 2, -angle - 2}) {
+				hut.scene.player.setYRot(yaw);
+				helper.assertValueEqual(hut.scene.pass(5), List.of(), "sent while they look " + yaw + " degrees off");
+				hut.partition(Blocks.STONE);
+				helper.assertValueEqual(hut.scene.pass(5), List.of(), "sent once it is out of sight, never seen at " + yaw);
+				hut.partition(Blocks.AIR);
+			}
+			hut.partition(Blocks.STONE);
+			hut.scene.player.setYRot(0);
+			helper.assertValueEqual(hut.scene.pass(5), List.of(), "sent while they look its way through a wall");
+			hut.partition(Blocks.AIR);
+
+			hut.scene.player.setYRot(angle - 1);
+			hut.scene.pass(1);
+			hut.scene.player.setYRot(180);
+			helper.assertValueEqual(hut.scene.pass(5), List.of(), "sent while it is in view, though their back is turned");
+			hut.partition(Blocks.STONE);
+			helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent once it is out of sight");
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void goneWhenTheGlassIsBroken(GameTestHelper helper) {
+		withHut(helper, hut -> {
+			hut.scene.player.setYRot(180);
+			for (Block block : List.of(Blocks.AIR, Blocks.STONE)) {
+				hut.appear();
+				hut.set(Hut.WINDOW, block);
+				helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent with " + block + " for glass");
+				hut.set(Hut.WINDOW, Blocks.GLASS);
+			}
+			hut.appear();
+			hut.set(Hut.OUTSIDE, Blocks.STONE);
+			helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent with a block where it stands");
+		});
+	}
+
+	/** A player who goes out, or sees round the glass, would find it standing in the open. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void neverSeenButThroughGlass(GameTestHelper helper) {
+		BlockPos belowWindow = Hut.WINDOW.below();
+		withHut(helper, hut -> {
+			StrangerPayload seen = hut.appear();
+			hut.scene.moveTo(hut.scene.start.add(10, 0, 12));
+			helper.assertTrue(StrangerCover.canSee(hut.scene.player, seen.peek(), HEAD), "it should be in view from outside");
+			helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent once they are outside");
+
+			hut.scene.moveTo(hut.scene.start);
+			seen = hut.appear();
+			hut.scene.moveTo(hut.scene.start.add(0, 0, -6));
+			helper.assertFalse(StrangerCover.canSee(hut.scene.player, seen.peek(), HEAD), "the hut should hide it");
+			helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent once they are out behind the hut");
+
+			hut.scene.moveTo(hut.scene.start);
+			hut.appear();
+			hut.set(belowWindow, Blocks.AIR);
+			helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent once its feet show under the glass");
+			hut.assertNone("where its feet would show under the glass");
+			hut.set(belowWindow, Blocks.GLASS);
+			hut.appear();
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void noWindowNoSighting(GameTestHelper helper) {
+		BlockPos ground = Hut.OUTSIDE.below();
+		BlockPos porch = Hut.OUTSIDE.above(4);
+		withHut(helper, hut -> {
+			ServerPlayer player = hut.scene.player;
+			hut.set(Hut.WINDOW, Blocks.STONE);
+			hut.assertNone("to a hut with no glass");
+			hut.set(Hut.WINDOW, Blocks.BARRIER);
+			hut.assertNone("to a barrier");
+			hut.set(Hut.WINDOW, Blocks.GLASS);
+
+			hut.set(ground, Blocks.AIR);
+			hut.assertNone("where there is no floor outside");
+			hut.set(ground, Blocks.STONE);
+
+			hut.set(porch, Blocks.STONE);
+			hut.settleLight();
+			hut.assertNone("where there is a roof outside");
+			hut.set(porch, Blocks.AIR);
+			hut.settleLight();
+
+			hut.partition(Blocks.STONE);
+			hut.assertNone("to a window that they cannot see");
+			hut.partition(Blocks.AIR);
+
+			hut.roof(Blocks.AIR);
+			hut.assertNone("to a player under open sky");
+			hut.roof(Blocks.STONE);
+
+			helper.assertTrue(StrangerCover.findWindow(player, StrangerForm.HAT_AND_COAT,
+					configWith("{\"strangerWindowReach\": 6}")).isEmpty(), "a window out of reach should not be found");
+			hut.appear();
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void aPaneCountsAsAWindow(GameTestHelper helper) {
+		withHut(helper, hut -> {
+			for (Block block : List.of(Blocks.GLASS_PANE, Blocks.STAINED_GLASS_PANE.red(), Blocks.STAINED_GLASS.blue())) {
+				hut.set(Hut.WINDOW, block);
+				hut.appear();
+				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while it looks in through " + block);
+				StrangerDirector.end(hut.scene.player);
+			}
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void lastsNoLongerThanItsLifetime(GameTestHelper helper) {
+		HorrorConfig always = configWith("{\"strangerLeaveChance\": 1}");
+		int lifetime = always.strangerWindowLifetimeSeconds() * TICKS_PER_SECOND;
+		withHut(helper, hut -> {
+			hut.appear();
+			helper.assertValueEqual(hut.scene.pass(lifetime - 1, always), List.of(), "sent while it waits");
+			helper.assertValueEqual(hut.scene.pass(1, always), List.of(StrangerPayload.GONE), "sent when its time is up");
+			helper.assertValueEqual(hut.scene.pages().size(), 0, "pages");
+		});
+	}
+
+	/** Its head is above the window, which frames its chest. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void theTallFormFillsTheWindow(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		BlockPos aboveItsShoulders = Hut.OUTSIDE.above(2);
+		withHut(helper, hut -> {
+			setSanity(hut.scene, c.tier2Below() - 1);
+			StrangerPayload seen = hut.appear();
+			helper.assertValueEqual(StrangerForm.values()[seen.form()], StrangerForm.TALL_PALE, "form");
+			helper.assertFalse(StrangerCover.canSee(hut.scene.player, seen.peek(), StrangerForm.TALL_PALE.height() - 0.2),
+					"its head should be out of sight");
+			helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while they look at it");
+			StrangerDirector.end(hut.scene.player);
+
+			// Glass, as anything else would keep the sky from the spot.
+			hut.set(aboveItsShoulders, Blocks.GLASS);
+			hut.settleLight();
+			hut.assertNone("in its tall form where there is room for two blocks only");
+			setSanity(hut.scene, c.sanityMax());
+			hut.appear();
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void leavesTheWindowWhenItWouldNotCome(GameTestHelper helper) {
+		withHut(helper, hut -> {
+			ServerPlayer player = hut.scene.player;
+			hut.appear();
+			player.setGameMode(GameType.SPECTATOR);
+			helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent to a spectator");
+			hut.assertNone("to a spectator");
+			player.setGameMode(GameType.SURVIVAL);
+
+			helper.setTime(MIDNIGHT);
+			hut.appear();
+			startVisit(hut.scene);
+			helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent as a visit begins");
+			hut.assertNone("during a visit");
+			helper.assertValueEqual(windowCommand(hut), "commands.eldritchhorror.stranger.not_now", "reply during a visit");
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void commandBringsTheStrangerToTheWindow(GameTestHelper helper) {
+		withHut(helper, hut -> {
+			helper.assertValueEqual(windowCommand(hut), "commands.eldritchhorror.stranger.at_window", "reply");
+			helper.assertTrue(StrangerDirector.hasSighting(hut.scene.player), "the sighting should be on");
+			helper.assertValueEqual(windowCommand(hut), "commands.eldritchhorror.stranger.already_watching", "second reply");
+			StrangerDirector.end(hut.scene.player);
+			hut.set(Hut.WINDOW, Blocks.STONE);
+			helper.assertValueEqual(windowCommand(hut), "commands.eldritchhorror.stranger.no_window", "reply with no window");
+		});
+	}
+
+	private static String windowCommand(Hut hut) {
+		return CommandGameTest.run(hut.scene.helper,
+				"eldritch stranger window " + hut.scene.player.getGameProfile().name());
+	}
+
+	/** The wall that serves as cover is in view through the window. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void chanceDecidesBetweenWindowAndCover(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		HorrorConfig never = configWith("{\"strangerWindowChance\": 0}");
+		HorrorConfig always = configWith("{\"strangerWindowChance\": 1}");
+		withHut(helper, hut -> {
+			hut.scene.build(Blocks.STONE);
+			Set<Boolean> outcomes = new HashSet<>();
+			RandomSource seeds = RandomSource.create(1);
+			for (int i = 0; i < 20; i++) {
+				long seed = seeds.nextLong();
+				boolean window = RandomSource.create(seed).nextDouble() < c.strangerWindowChance();
+				assertFallsDue(hut.scene, c, RandomSource.create(seed), window);
+				outcomes.add(window);
+			}
+			helper.assertValueEqual(outcomes.size(), 2, "kinds of sighting tried");
+			assertFallsDue(hut.scene, never, RandomSource.create(), false);
+			assertFallsDue(hut.scene, always, RandomSource.create(), true);
+
+			StrangerDirector.setTicksUntilNext(hut.scene.player, 1);
+			helper.assertValueEqual(hut.scene.pass(1, always), List.of(StrangerPayload.APPEAR), "sent when it is time");
+			assertFreshCountdown(helper, hut.scene.player);
+			StrangerDirector.end(hut.scene.player);
+
+			hut.scene.build(Blocks.AIR);
+			assertFallsDue(hut.scene, never, RandomSource.create(), true);
+
+			hut.set(Hut.WINDOW, Blocks.STONE);
+			helper.assertFalse(StrangerDirector.fallDue(hut.scene.player, always, RandomSource.create()),
+					"it should not come with neither window nor cover");
+			hut.remove();
+			hut.scene.build(Blocks.STONE);
+			assertFallsDue(hut.scene, always, RandomSource.create(), false);
+		});
+	}
+
+	private static void assertFallsDue(Scene scene, HorrorConfig config, RandomSource random, boolean atWindow) {
+		TestPlayers.takeStrangersSentTo(scene.player);
+		scene.helper.assertTrue(StrangerDirector.fallDue(scene.player, config, random), "the stranger should come");
+		StrangerPayload seen = TestPlayers.takeStrangersSentTo(scene.player).getFirst();
+		scene.helper.assertValueEqual(seen.peek().equals(seen.hide()), atWindow, "whether it is at the window");
+		StrangerDirector.end(scene.player);
 	}
 
 	@GameTest

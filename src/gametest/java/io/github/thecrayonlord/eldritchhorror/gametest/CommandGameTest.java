@@ -238,18 +238,34 @@ public class CommandGameTest {
 	}
 
 	@GameTest
+	public void strangerNeedsAWindow(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			// In the open air, high above the test.
+			helper.assertValueEqual(run(helper, "eldritch stranger window " + name),
+					"commands.eldritchhorror.stranger.no_window", "reply with no window about");
+			helper.assertFalse(StrangerDirector.hasSighting(player), "nothing should appear");
+		});
+	}
+
+	@GameTest
 	public void strangerComesOnlyToSomeoneWhoIsThere(GameTestHelper helper) {
 		withPlayer(helper, (player, name) -> {
-			String command = "eldritch stranger appear " + name;
 			player.setGameMode(GameType.SPECTATOR);
-			helper.assertValueEqual(run(helper, command), "commands.eldritchhorror.stranger.not_now", "reply for a spectator");
+			assertStrangerWillNotCome(helper, name, "a spectator");
 			player.setGameMode(GameType.SURVIVAL);
 			player.setHealth(0);
-			helper.assertValueEqual(run(helper, command), "commands.eldritchhorror.stranger.not_now", "reply for the dead");
+			assertStrangerWillNotCome(helper, name, "the dead");
 			player.setHealth(20);
 			player.teleportTo(helper.getLevel().getServer().getLevel(Level.NETHER), 0.5, 64, 0.5, Set.of(), 0, 0, true);
-			helper.assertValueEqual(run(helper, command), "commands.eldritchhorror.stranger.not_now", "reply in the Nether");
+			assertStrangerWillNotCome(helper, name, "someone in the Nether");
 		});
+	}
+
+	private static void assertStrangerWillNotCome(GameTestHelper helper, String name, String whom) {
+		for (String place : List.of("appear", "window")) {
+			helper.assertValueEqual(run(helper, "eldritch stranger " + place + " " + name),
+					"commands.eldritchhorror.stranger.not_now", "reply to " + place + " for " + whom);
+		}
 	}
 
 	@GameTest
@@ -262,7 +278,8 @@ public class CommandGameTest {
 					"eldritch count set " + name + " 12", "eldritch stage set " + name + " 3",
 					"eldritch sanity set " + name + " 50", "eldritch omen " + name,
 					"eldritch screecher summon " + name, "eldritch screecher visit " + name,
-					"eldritch screecher dismiss", "eldritch stranger appear " + name);
+					"eldritch screecher dismiss", "eldritch stranger appear " + name,
+					"eldritch stranger window " + name);
 			Replies replies = new Replies();
 			// The player as they are, and one permission level short.
 			List<CommandSourceStack> sources = List.of(

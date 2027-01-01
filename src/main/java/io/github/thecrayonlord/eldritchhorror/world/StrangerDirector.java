@@ -40,16 +40,36 @@ public final class StrangerDirector {
 	private static final AttachmentType<Sighting> SIGHTING = AttachmentRegistry.create(
 			EldritchHorror.id("stranger_sighting"));
 
-	private static final class Sighting {
+	private abstract static sealed class Sighting {
+		/** What was sent as it began. All that is sent later differs from it in the action alone. */
+		final StrangerPayload appearance;
+		int age;
+
+		private Sighting(StrangerPayload appearance) {
+			this.appearance = appearance;
+		}
+	}
+
+	private static final class BehindCover extends Sighting {
 		private final StrangerCover.Place place;
-		private final int slipTicks;
 		private Phase phase = Phase.PEEKING;
 		private int ticksInPhase;
-		private int age;
 
-		private Sighting(StrangerCover.Place place, int slipTicks) {
+		private BehindCover(StrangerCover.Place place, HorrorConfig c) {
+			super(new StrangerPayload(StrangerPayload.APPEAR, place.peek(), place.hide(), place.spots().yawToViewer(),
+					place.form().ordinal(), c.strangerSlipTicks()));
 			this.place = place;
-			this.slipTicks = slipTicks;
+		}
+	}
+
+	private static final class AtWindow extends Sighting {
+		private final StrangerCover.Window window;
+		private boolean wasSeen;
+
+		private AtWindow(StrangerCover.Window window, HorrorConfig c) {
+			super(new StrangerPayload(StrangerPayload.APPEAR, window.feet(), window.feet(), window.yawToPlayer(),
+					window.form().ordinal(), c.strangerSlipTicks()));
+			this.window = window;
 		}
 	}
 
@@ -79,7 +99,8 @@ public final class StrangerDirector {
 		} else if (ScreecherDirector.isGoodTarget(p) && !NightTracker.isUnderground(p)) {
 			int left = ticksUntilNext(p) - 1;
 			if (left <= 0) {
-				left = appear(p, c) ? untilNext(p.getRandom(), c) : c.strangerRetrySeconds() * TICKS_PER_SECOND;
+				left = fallDue(p, c, p.getRandom()) ? untilNext(p.getRandom(), c)
+						: c.strangerRetrySeconds() * TICKS_PER_SECOND;
 			}
 			setTicksUntilNext(p, left);
 		}
@@ -112,17 +133,47 @@ public final class StrangerDirector {
 		return appear(p, EldritchHorror.config());
 	}
 
+	/** Has the stranger look in at this player's window at once. False as for {@link #appear}, but for want of a window. */
+	public static boolean appearAtWindow(ServerPlayer p) {
+		HorrorConfig c = EldritchHorror.config();
+		return mayBegin(p) && begin(p, StrangerCover.findWindow(p, form(p, c), c).map(window -> new AtWindow(window, c)));
+	}
+
 	private static boolean appear(ServerPlayer p, HorrorConfig c) {
-		if (hasSighting(p) || !canCome(p)) {
+		return mayBegin(p) && begin(p, behindCover(p, form(p, c), c));
+	}
+
+	/**
+	 * What happens when the countdown ends: if the player has a window, the stranger comes to it by chance
+	 * or for want of cover, and otherwise behind cover. False if there is no place for it, or if it would
+	 * not come. {@code random} decides the chance alone.
+	 */
+	public static boolean fallDue(ServerPlayer p, HorrorConfig c, RandomSource random) {
+		if (!mayBegin(p)) {
 			return false;
 		}
-		Optional<StrangerCover.Place> place = StrangerCover.findCover(p, form(p, c), c);
-		place.ifPresent(found -> {
-			Sighting sighting = new Sighting(found, c.strangerSlipTicks());
+		StrangerForm form = form(p, c);
+		Optional<Sighting> atWindow = StrangerCover.findWindow(p, form, c).map(window -> new AtWindow(window, c));
+		if (atWindow.isPresent() && random.nextDouble() < c.strangerWindowChance()) {
+			return begin(p, atWindow);
+		}
+		return begin(p, behindCover(p, form, c).or(() -> atWindow));
+	}
+
+	private static Optional<Sighting> behindCover(ServerPlayer p, StrangerForm form, HorrorConfig c) {
+		return StrangerCover.findCover(p, form, c).map(place -> new BehindCover(place, c));
+	}
+
+	private static boolean mayBegin(ServerPlayer p) {
+		return !hasSighting(p) && canCome(p);
+	}
+
+	private static boolean begin(ServerPlayer p, Optional<? extends Sighting> found) {
+		found.ifPresent(sighting -> {
 			p.setAttached(SIGHTING, sighting);
 			send(p, sighting, StrangerPayload.APPEAR);
 		});
-		return place.isPresent();
+		return found.isPresent();
 	}
 
 	/** Whether the player is alive and about in the Overworld, with no visit of the screecher near them. */
@@ -152,8 +203,34 @@ public final class StrangerDirector {
 				SanityModel.tier(PlayerHorror.get(p).sanity(), c), c);
 	}
 
-	private static void tickSighting(ServerPlayer p, Sighting s, HorrorConfig c) {
-		s.age++;
+	private static void tickSighting(ServerPlayer p, Sighting sighting, HorrorConfig c) {
+		sighting.age++;
+		switch (sighting) {
+			case BehindCover s -> tickBehindCover(p, s, c);
+			case AtWindow s -> tickAtWindow(p, s, c);
+		}
+	}
+
+	private static void tickAtWindow(ServerPlayer p, AtWindow s, HorrorConfig c) {
+		boolean viewerGone = !canCome(p);
+		// A window that the player has come out from behind, or can see round, is none: it would be seen in the open.
+		boolean windowStands = !viewerGone && StrangerCover.windowStands(p.level(), s.window)
+				&& StrangerCover.isIndoors(p) && !StrangerCover.isInTheOpen(p, s.window);
+		boolean inView = windowStands && StrangerCover.isInView(p, s.window);
+		s.wasSeen |= inView && isLookingAt(p, s.window.framedPart(), c.strangerSeenAngle());
+		if (StrangerSighting.nextAtWindow(s.age, p.position().distanceTo(s.window.feet()), windowStands, inView,
+				s.wasSeen, viewerGone, c) == Phase.GONE) {
+			end(p);
+		}
+	}
+
+	/** Whether the player looks within this many degrees of the point. */
+	private static boolean isLookingAt(ServerPlayer p, Vec3 point, int degrees) {
+		Vec3 toPoint = point.subtract(p.getEyePosition()).normalize();
+		return p.getLookAngle().dot(toPoint) >= Math.cos(Math.toRadians(degrees));
+	}
+
+	private static void tickBehindCover(ServerPlayer p, BehindCover s, HorrorConfig c) {
 		s.ticksInPhase++;
 		// A viewer whom the screecher is near is as good as gone.
 		boolean viewerGone = !canCome(p);
@@ -192,7 +269,7 @@ public final class StrangerDirector {
 	}
 
 	private static void send(ServerPlayer p, Sighting s, int action) {
-		ServerPlayNetworking.send(p, new StrangerPayload(action, s.place.peek(), s.place.hide(),
-				s.place.spots().yawToViewer(), s.place.form().ordinal(), s.slipTicks));
+		StrangerPayload a = s.appearance;
+		ServerPlayNetworking.send(p, new StrangerPayload(action, a.peek(), a.hide(), a.yaw(), a.form(), a.slipTicks()));
 	}
 }

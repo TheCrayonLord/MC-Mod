@@ -86,15 +86,27 @@ public final class EldritchCommand {
 		return Commands.literal("stranger")
 				.then(Commands.literal("appear")
 						.then(Commands.argument(PLAYER, EntityArgument.player())
-								.executes(c -> showStranger(c.getSource(), player(c)))));
+								.executes(c -> showStranger(c.getSource(), player(c)))))
+				.then(Commands.literal("window")
+						.then(Commands.argument(PLAYER, EntityArgument.player())
+								.executes(c -> showStrangerAtWindow(c.getSource(), player(c)))));
 	}
 
 	private static int showStranger(CommandSourceStack source, ServerPlayer p) {
-		if (StrangerDirector.appear(p)) {
-			return reply(source, Component.translatable(KEY + "stranger.watching", p.getDisplayName()));
+		return strangerReply(source, p, StrangerDirector.appear(p), "watching", "no_cover");
+	}
+
+	private static int showStrangerAtWindow(CommandSourceStack source, ServerPlayer p) {
+		return strangerReply(source, p, StrangerDirector.appearAtWindow(p), "at_window", "no_window");
+	}
+
+	private static int strangerReply(CommandSourceStack source, ServerPlayer p, boolean appeared, String success,
+			String noPlace) {
+		if (appeared) {
+			return reply(source, Component.translatable(KEY + "stranger." + success, p.getDisplayName()));
 		}
 		String reason = StrangerDirector.hasSighting(p) ? "already_watching"
-				: StrangerDirector.canCome(p) ? "no_cover" : "not_now";
+				: StrangerDirector.canCome(p) ? noPlace : "not_now";
 		return fail(source, Component.translatable(KEY + "stranger." + reason, p.getDisplayName()));
 	}
 

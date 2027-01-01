@@ -114,6 +114,8 @@ public record HorrorConfig(
 		/* How near the player can come before it leaves the window, and how long it waits there. */
 		int strangerWindowVanishDistance,
 		int strangerWindowLifetimeSeconds,
+		/* How near to it, in degrees, the player must look to have seen it at the window. */
+		int strangerSeenAngle,
 		/* The chance, from 0 to 1, that it leaves something behind. */
 		double strangerLeaveChance) {
 
@@ -163,7 +165,7 @@ public record HorrorConfig(
 				48,
 				4.5, 9.0, 0.5, 5, 1.0, 0.36,
 				10, 1, 2,
-				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 5, 40, 0.25);
+				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 5, 40, 15, 0.25);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -357,6 +359,7 @@ public record HorrorConfig(
 				windowReach,
 				windowVanish,
 				between(strangerWindowLifetimeSeconds, 5, MAX_STRANGER_SECONDS, d.strangerWindowLifetimeSeconds),
+				between(strangerSeenAngle, 1, 90, d.strangerSeenAngle),
 				notNegative(strangerLeaveChance, 1, d.strangerLeaveChance));
 	}
 

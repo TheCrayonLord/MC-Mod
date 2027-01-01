@@ -32,6 +32,8 @@
 	"commands.eldritchhorror.screecher.no_room": "There is no room for the screecher near %s",
 	"commands.eldritchhorror.stranger.watching": "The stranger is watching %s",
 	"commands.eldritchhorror.stranger.no_cover": "No cover near %s",
+	"commands.eldritchhorror.stranger.at_window": "The stranger is at %s's window",
+	"commands.eldritchhorror.stranger.no_window": "No window near %s",
 	"commands.eldritchhorror.stranger.already_watching": "The stranger is already watching %s",
 	"commands.eldritchhorror.stranger.not_now": "The stranger will not come to %s now"
 }

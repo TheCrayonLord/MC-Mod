@@ -5,7 +5,10 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.StrangerForm;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -15,7 +18,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -26,6 +31,8 @@ public final class StrangerCover {
 	/** How far above the ground its feet are looked for, and how far below its full height its head is, in blocks. */
 	private static final double FEET = 0.1;
 	private static final double HEAD_BELOW_TOP = 0.2;
+	/** How far above its feet its chest is, which a window frames when its head is above it. */
+	private static final double CHEST = 1.5;
 	/** Half of its width, in blocks. */
 	private static final double HALF_WIDTH = 0.3;
 
@@ -51,7 +58,27 @@ public final class StrangerCover {
 		}
 
 		private double headHeight() {
-			return form.height() - HEAD_BELOW_TOP;
+			return StrangerCover.headHeight(form);
+		}
+	}
+
+	/**
+	 * A place outside a window.
+	 *
+	 * @param form the form that it is a place for
+	 * @param glass the block that it looks in through
+	 * @param spot the block that its feet are in
+	 * @param yawToPlayer which way it faces to look at the player, in degrees
+	 * @param framedHeight how far above its feet the part of it is that the window frames
+	 */
+	public record Window(StrangerForm form, BlockPos glass, BlockPos spot, float yawToPlayer, double framedHeight) {
+		public Vec3 feet() {
+			return Vec3.atBottomCenterOf(spot);
+		}
+
+		/** The part of it that the player sees through the window. */
+		Vec3 framedPart() {
+			return feet().add(0, framedHeight, 0);
 		}
 	}
 
@@ -124,6 +151,10 @@ public final class StrangerCover {
 		return (int) Math.ceil(form.height());
 	}
 
+	private static double headHeight(StrangerForm form) {
+		return form.height() - HEAD_BELOW_TOP;
+	}
+
 	private static boolean canStand(ServerLevel level, StrangerForm form, Vec3 feet) {
 		BlockPos spot = BlockPos.containing(feet);
 		BlockPos floor = spot.below();
@@ -173,6 +204,89 @@ public final class StrangerCover {
 	private static boolean isLandLoaded(ServerLevel level, Vec3 from, Vec3 to) {
 		return level.hasChunksAt(Mth.floor(Math.min(from.x, to.x)), Mth.floor(Math.min(from.z, to.z)),
 				Mth.floor(Math.max(from.x, to.x)), Mth.floor(Math.max(from.z, to.z)));
+	}
+
+	/* Windows */
+
+	/** A random window near the player, who is indoors, with room for this form to stand outside and look in at them. */
+	public static Optional<Window> findWindow(ServerPlayer player, StrangerForm form, HorrorConfig c) {
+		ServerLevel level = player.level();
+		if (!isIndoors(player)) {
+			return Optional.empty();
+		}
+		BlockPos eyes = BlockPos.containing(player.getEyePosition());
+		int reach = c.strangerWindowReach();
+		List<BlockPos> panes = Util.toShuffledList(
+				BlockPos.betweenClosedStream(eyes.offset(-reach, -1, -reach), eyes.offset(reach, 1, reach))
+						.filter(pos -> Vec3.atCenterOf(pos).closerThan(player.getEyePosition(), reach))
+						.filter(pos -> isGlass(level, pos))
+						.map(BlockPos::immutable), player.getRandom());
+		return panes.stream()
+				.filter(glass -> canSee(player, Vec3.atCenterOf(glass), 0))
+				.flatMap(glass -> outside(player, form, glass, c))
+				.findFirst();
+	}
+
+	/** Whether there is a roof of any kind over the player. */
+	static boolean isIndoors(ServerPlayer player) {
+		return !NightTracker.hasOpenSky(player.level(), BlockPos.containing(player.getEyePosition()));
+	}
+
+	/** The places just beyond this glass, away from the player, where this form can stand and be seen. */
+	private static Stream<Window> outside(ServerPlayer player, StrangerForm form, BlockPos glass, HorrorConfig c) {
+		ServerLevel level = player.level();
+		Vec3 toGlass = Vec3.atCenterOf(glass).subtract(player.position());
+		return Direction.Plane.HORIZONTAL.stream()
+				.filter(away -> away.getStepX() * toGlass.x + away.getStepZ() * toGlass.z > 0)
+				.map(away -> glass.relative(away).below())
+				.filter(spot -> canStand(level, form, Vec3.atBottomCenterOf(spot)) && NightTracker.hasOpenSky(level, spot))
+				// Any nearer and it would be gone as soon as it came.
+				.filter(spot -> Vec3.atBottomCenterOf(spot).distanceTo(player.position()) > c.strangerWindowVanishDistance())
+				.flatMap(spot -> framed(player, form, glass, spot).stream())
+				.filter(window -> !isInTheOpen(player, window));
+	}
+
+	/** The window with whichever of its head and its chest the player can see there, if either. */
+	private static Optional<Window> framed(ServerPlayer player, StrangerForm form, BlockPos glass, BlockPos spot) {
+		Vec3 feet = Vec3.atBottomCenterOf(spot);
+		// A yaw of 0 faces +Z, and of 90 faces -X.
+		float yaw = (float) Math.toDegrees(Math.atan2(feet.x - player.getX(), player.getZ() - feet.z));
+		return DoubleStream.of(headHeight(form), CHEST)
+				.filter(height -> canSee(player, feet, height))
+				.mapToObj(height -> new Window(form, glass, spot, yaw, height))
+				.findFirst();
+	}
+
+	private static boolean isGlass(ServerLevel level, BlockPos pos) {
+		if (!level.isLoaded(pos)) {
+			return false;
+		}
+		BlockState state = level.getBlockState(pos);
+		return state.is(ConventionalBlockTags.GLASS_BLOCKS) || state.is(ConventionalBlockTags.GLASS_PANES);
+	}
+
+	/** Whether the glass is there, and the place outside it where the stranger stands. */
+	static boolean windowStands(ServerLevel level, Window window) {
+		return isGlass(level, window.glass) && canStand(level, window.form, window.feet());
+	}
+
+	/** Whether the player could see the part of it that the window framed as it came. */
+	static boolean isInView(ServerPlayer player, Window window) {
+		return canSee(player, window.feet(), window.framedHeight);
+	}
+
+	/** Whether the player could see any of it with no glass between, as from a doorway or from outside. */
+	static boolean isInTheOpen(ServerPlayer player, Window window) {
+		return DoubleStream.of(FEET, window.form.height() / 2, CHEST, headHeight(window.form))
+				.anyMatch(height -> canSee(player, window.feet(), height)
+						&& !isGlassBetween(player, window.feet().add(0, height, 0)));
+	}
+
+	/** Only for a point that {@link #canSee} has found in sight, as the land between is then loaded. */
+	private static boolean isGlassBetween(ServerPlayer player, Vec3 point) {
+		ServerLevel level = player.level();
+		return BlockGetter.<Boolean, ServerLevel>traverseBlocks(player.getEyePosition(), point, level,
+				(land, pos) -> isGlass(land, pos) ? true : null, land -> false);
 	}
 
 	/** Whether there is a bed, a bell or a place of work that a villager has claimed within this many blocks. */
