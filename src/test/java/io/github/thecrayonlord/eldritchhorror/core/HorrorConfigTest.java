@@ -183,6 +183,8 @@ class HorrorConfigTest {
 		assertEquals(0, c.krakenTendonMin());
 		assertEquals(1, c.krakenTendonMax());
 		assertEquals(24, c.krakenHorrorDistance());
+		assertEquals(64, c.krakenSeparation());
+		assertEquals(10, c.krakenLoseSeconds());
 	}
 
 	@Test
@@ -264,7 +266,8 @@ class HorrorConfigTest {
 				"krakenMaxSeconds, 7200", "krakenMinDepth, 64", "krakenStirSeconds, 60", "krakenSlowFactor, 1",
 				"krakenTentacles, 8", "krakenRiseSeconds, 20", "krakenGripSeconds, 30", "krakenTentacleHealth, 1024",
 				"krakenCrushSeconds, 120", "krakenEscapeDistance, 96", "krakenGraceSeconds, 7200",
-				"krakenShadowDepth, 32", "krakenTendonMax, 4", "krakenHorrorDistance, 64"})
+				"krakenShadowDepth, 32", "krakenTendonMax, 4", "krakenHorrorDistance, 64",
+			"krakenSeparation, 256", "krakenLoseSeconds, 120"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -597,7 +600,7 @@ class HorrorConfigTest {
 			"krakenRiseSeconds, 1, 0", "krakenGripSeconds, 1, 0", "krakenReach, 4, 1.9", "krakenTentacleHealth, 1, 0.9",
 			"krakenCrushSeconds, 1, 0", "krakenEscapeDistance, 8, 3", "krakenGraceSeconds, 0, -1",
 			"krakenShadowDepth, 3, 2", "krakenTendonMin, 0, -1", "krakenTendonMax, 0, -1",
-			"krakenHorrorDistance, 0, -1"})
+			"krakenHorrorDistance, 0, -1", "krakenSeparation, 16, 15", "krakenLoseSeconds, 1, 0"})
 	void sanitizedReplacesKrakenValuesBelowTheirLimit(String field, double limit, double below) {
 		// The other half of the pair is moved out of the way, so that only this field's limit is at work.
 		JsonObject json = GSON.fromJson("{\"krakenMinSeconds\": 10}", JsonObject.class);
@@ -638,5 +641,4 @@ class HorrorConfigTest {
 		assertEquals(7, close.krakenEscapeDistance());
 		assertEquals(1, close.krakenTendonMin());
 	}
-
 }

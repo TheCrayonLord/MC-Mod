@@ -89,7 +89,7 @@ public class DeepWaterGameTest {
 		helper.succeed();
 	}
 
-	/** Far from everything that is loaded, both with and without the one chunk beside the one asked about. */
+	/** Far from everything that is loaded. */
 	@GameTest
 	public void unloadedLandIsNeitherDeepNorOcean(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
