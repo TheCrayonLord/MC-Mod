@@ -3,6 +3,7 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
@@ -18,6 +19,7 @@ import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
@@ -93,14 +95,23 @@ public class CommandGameTest {
 
 	/** Runs the command as an operator and returns the key of its one reply. */
 	static String run(GameTestHelper helper, String command) {
+		return replyTo(helper, command).getKey();
+	}
+
+	/** As {@link #run}, but returns the reply in words. */
+	static String runForText(GameTestHelper helper, String command) {
+		return MutableComponent.create(replyTo(helper, command)).getString();
+	}
+
+	private static TranslatableContents replyTo(GameTestHelper helper, String command) {
 		Replies replies = new Replies();
 		helper.assertTrue(accepts(source(helper, replies, LevelBasedPermissionSet.GAMEMASTER), command),
 				"an operator should be able to run " + command);
 		helper.assertValueEqual(replies.received.size(), 1, "replies to " + command);
-		return replies.received.getFirst().getKey();
+		return replies.received.getFirst();
 	}
 
-	private static void refused(GameTestHelper helper, String command) {
+	static void refused(GameTestHelper helper, String command) {
 		helper.assertFalse(accepts(source(helper, new Replies(), LevelBasedPermissionSet.GAMEMASTER), command),
 				command + " should be refused");
 	}
@@ -204,14 +215,16 @@ public class CommandGameTest {
 			PlayerHorror.set(player, state(12.25, 3, true, 41.5));
 			StrangerDirector.setTicksUntilNext(player, 61 * 20 + 1);
 			GauntDirector.setTicksUntilNext(player, 90 * 20 + 1);
+			DeepOneDirector.setTicksUntilNext(player, 100 * 20);
+			DeepOneDirector.setGrudge(player, 2);
 			Replies replies = new Replies();
 			CommandSourceStack self = player.createCommandSourceStack()
 					.withSource(replies)
 					.withPermission(LevelBasedPermissionSet.GAMEMASTER);
 			helper.assertTrue(accepts(self, "eldritch status"), "status of oneself");
 			helper.assertTrue(accepts(self, "eldritch status " + name), "status by name");
-			helper.assertValueEqual(replies.received.size(), 6, "lines of reply");
-			for (int i = 0; i < 6; i += 3) {
+			helper.assertValueEqual(replies.received.size(), 8, "lines of reply");
+			for (int i = 0; i < 8; i += 4) {
 				TranslatableContents reply = replies.received.get(i);
 				helper.assertValueEqual(reply.getKey(), "commands.eldritchhorror.status", "reply");
 				Object[] args = reply.getArgs();
@@ -228,6 +241,12 @@ public class CommandGameTest {
 				TranslatableContents gaunt = replies.received.get(i + 2);
 				helper.assertValueEqual(gaunt.getKey(), "commands.eldritchhorror.status.gaunt", "third line");
 				helper.assertValueEqual(gaunt.getArgs()[1], 91, "seconds until the next night-gaunt");
+
+				TranslatableContents deepOnes = replies.received.get(i + 3);
+				helper.assertValueEqual(deepOnes.getKey(), "commands.eldritchhorror.status.deepone", "fourth line");
+				helper.assertValueEqual(deepOnes.getArgs()[1], 2, "grudge");
+				helper.assertValueEqual(deepOnes.getArgs()[2], (int) Math.round(
+						100 * (1 - 2 * EldritchHorror.config().deepOneGrudgeHaste())), "seconds until the next raid");
 			}
 		});
 	}
@@ -285,7 +304,8 @@ public class CommandGameTest {
 					"eldritch sanity set " + name + " 50", "eldritch omen " + name,
 					"eldritch screecher summon " + name, "eldritch screecher visit " + name,
 					"eldritch screecher dismiss", "eldritch stranger appear " + name,
-					"eldritch stranger window " + name, "eldritch gaunt summon " + name);
+					"eldritch stranger window " + name, "eldritch gaunt summon " + name,
+					"eldritch deepone raid " + name, "eldritch deepone grudge " + name + " 1");
 			Replies replies = new Replies();
 			// The player as they are, and one permission level short.
 			List<CommandSourceStack> sources = List.of(
@@ -297,6 +317,7 @@ public class CommandGameTest {
 				}
 			}
 			helper.assertValueEqual(PlayerHorror.get(player), before, "state");
+			helper.assertValueEqual(DeepOneDirector.grudge(player), 0, "grudge");
 			helper.assertTrue(replies.received.stream().noneMatch(reply -> reply.getKey().contains(EldritchHorror.MOD_ID)),
 					"nothing from the mod should be said to them");
 		});

@@ -96,6 +96,31 @@ def deep_scale():
     return pixels
 
 
+def sea_idol():
+    """A squat, hunched figure of green-black stone on a worn base, with two pale eyes and the stain of salt."""
+    colors = {".": CLEAR, "e": (12, 24, 26, 255), "s": (36, 62, 58, 255), "l": (66, 100, 88, 255),
+              "d": (24, 42, 42, 255), "o": (190, 208, 150, 255), "w": (132, 148, 138, 255)}
+    rows = [
+        "................",
+        ".....eeeee......",
+        "....elllsse.....",
+        "...ellssssde....",
+        "...eossssode....",
+        "...esseesdde....",
+        "....ededede.....",
+        "...eldedesde....",
+        "..elsededesde...",
+        "..esseesesdde...",
+        "..esdessseded...",
+        "..eedssssddee...",
+        "...essdesdde....",
+        "..eeeeeeeeeee...",
+        "..ewlwsslwsde...",
+        "..eeeeeeeeeee...",
+    ]
+    return [[colors[letter] for letter in row] for row in rows]
+
+
 # The warding lantern: frame and its worn edges, hide and the sheen on it, and the light from its rim to its heart.
 LANTERN_COLORS = {
     ".": CLEAR,
@@ -158,5 +183,6 @@ write_png(OUT / "item/strange_sinew.png", strange_sinew())
 write_png(OUT / "item/torn_page.png", torn_page())
 write_png(OUT / "item/gaunt_hide.png", gaunt_hide())
 write_png(OUT / "item/deep_scale.png", deep_scale())
+write_png(OUT / "item/sea_idol.png", sea_idol())
 write_png(OUT / "item/warding_lantern.png", warding_lantern_item())
 write_png(OUT / "block/warding_lantern.png", warding_lantern_block())

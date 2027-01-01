@@ -26,6 +26,17 @@ public final class ModItems {
 					.networkSynchronized(ByteBufCodecs.VAR_INT)
 					.build());
 
+	/** How many sea idols there are words for. */
+	public static final int SEA_IDOLS = 4;
+
+	/** Which of the sea idols one is, from 1. */
+	public static final DataComponentType<Integer> IDOL_NUMBER = Registry.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE, EldritchHorror.id("idol_number"),
+			DataComponentType.<Integer>builder()
+					.persistent(ExtraCodecs.intRange(1, SEA_IDOLS))
+					.networkSynchronized(ByteBufCodecs.VAR_INT)
+					.build());
+
 	/** What the screecher leaves behind when it is driven off. It has no use yet. */
 	public static final Item STRANGE_SINEW = create("strange_sinew", Item::new, new Item.Properties());
 
@@ -37,6 +48,9 @@ public final class ModItems {
 
 	/** What a Deep One leaves when it dies. It has no use yet. */
 	public static final Item DEEP_SCALE = create("deep_scale", Item::new, new Item.Properties());
+
+	/** What a Deep One seldom leaves when it dies. */
+	public static final Item SEA_IDOL = create("sea_idol", SeaIdolItem::new, new Item.Properties().stacksTo(1));
 
 	/** Placed, it holds night-gaunts back. In the hand it does nothing. */
 	public static final Item WARDING_LANTERN = create("warding_lantern",
@@ -55,6 +69,13 @@ public final class ModItems {
 		ItemStack page = new ItemStack(TORN_PAGE);
 		page.set(PAGE_NUMBER, number);
 		return page;
+	}
+
+	/** The sea idol with this number, from 1 to {@link #SEA_IDOLS}. */
+	public static ItemStack seaIdol(int number) {
+		ItemStack idol = new ItemStack(SEA_IDOL);
+		idol.set(IDOL_NUMBER, number);
+		return idol;
 	}
 
 	private static Item create(String name, Function<Item.Properties, Item> constructor, Item.Properties properties) {

@@ -588,8 +588,9 @@ public class DeepOneGameTest {
 				int scales = 0;
 				for (ItemEntity item : scene.level.getEntitiesOfClass(ItemEntity.class,
 						new AABB(scene.at(3, 0, 3)).inflate(4))) {
-					helper.assertTrue(item.getItem().is(ModItems.DEEP_SCALE), "only scales should drop: " + item.getItem());
-					scales += item.getItem().getCount();
+					boolean scale = item.getItem().is(ModItems.DEEP_SCALE);
+					helper.assertTrue(scale || item.getItem().is(ModItems.SEA_IDOL), "nothing else should drop: " + item.getItem());
+					scales += scale ? item.getItem().getCount() : 0;
 					item.discard();
 				}
 				counts.add(scales);

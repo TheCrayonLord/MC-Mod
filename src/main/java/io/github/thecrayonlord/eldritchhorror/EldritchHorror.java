@@ -9,6 +9,7 @@ import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
 import io.github.thecrayonlord.eldritchhorror.net.StrangerPayload;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
+import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
@@ -56,6 +57,7 @@ public class EldritchHorror implements ModInitializer {
 		ScreecherDirector.register();
 		StrangerDirector.register();
 		GauntDirector.register();
+		DeepOneDirector.register();
 		EldritchCommand.register();
 		LOG.info("Eldritch Horror initialised");
 	}

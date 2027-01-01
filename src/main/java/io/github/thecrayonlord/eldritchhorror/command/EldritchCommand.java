@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.StageRules;
+import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
@@ -69,7 +70,8 @@ public final class EldritchCommand {
 								.executes(c -> omen(c.getSource(), player(c)))))
 				.then(screecher())
 				.then(stranger())
-				.then(gaunt());
+				.then(gaunt())
+				.then(deepOne(config));
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> screecher() {
@@ -105,6 +107,33 @@ public final class EldritchCommand {
 		return GauntDirector.summon(p) != null
 				? reply(source, Component.translatable(KEY + "gaunt.summoned", p.getDisplayName()))
 				: fail(source, Component.translatable(KEY + "gaunt.not_now", p.getDisplayName()));
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> deepOne(HorrorConfig config) {
+		return Commands.literal("deepone")
+				.then(Commands.literal("raid")
+						.then(Commands.argument(PLAYER, EntityArgument.player())
+								.executes(c -> raid(c.getSource(), player(c)))))
+				.then(Commands.literal("grudge")
+						.then(Commands.argument(PLAYER, EntityArgument.player())
+								.then(Commands.argument(VALUE, IntegerArgument.integer(0, config.deepOneGrudgeMax()))
+										.executes(c -> setGrudge(c.getSource(), player(c),
+												IntegerArgument.getInteger(c, VALUE))))));
+	}
+
+	private static int raid(CommandSourceStack source, ServerPlayer p) {
+		if (!DeepOneDirector.canCome(p)) {
+			return fail(source, Component.translatable(KEY + "deepone.not_now", p.getDisplayName()));
+		}
+		int came = DeepOneDirector.raid(p);
+		return came > 0
+				? reply(source, Component.translatable(KEY + "deepone.raid", came, p.getDisplayName()))
+				: fail(source, Component.translatable(KEY + "deepone.no_shore", p.getDisplayName()));
+	}
+
+	private static int setGrudge(CommandSourceStack source, ServerPlayer p, int grudge) {
+		DeepOneDirector.setGrudge(p, grudge);
+		return reply(source, Component.translatable(KEY + "deepone.grudge", p.getDisplayName(), grudge));
 	}
 
 	private static int showStranger(CommandSourceStack source, ServerPlayer p) {
@@ -159,8 +188,10 @@ public final class EldritchCommand {
 				number(state.sanity())));
 		reply(source, Component.translatable(KEY + "status.stranger", p.getDisplayName(),
 				Math.ceilDiv(StrangerDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
-		return reply(source, Component.translatable(KEY + "status.gaunt", p.getDisplayName(),
+		reply(source, Component.translatable(KEY + "status.gaunt", p.getDisplayName(),
 				Math.ceilDiv(GauntDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
+		return reply(source, Component.translatable(KEY + "status.deepone", p.getDisplayName(),
+				DeepOneDirector.grudge(p), Math.ceilDiv(DeepOneDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
 	}
 
 	/** Also drops any pending omen, which would otherwise move them up a stage at the next dusk. */

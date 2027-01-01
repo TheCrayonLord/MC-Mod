@@ -256,6 +256,9 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 		if (scales > 0) {
 			spawnAtLocation(level, new ItemStack(ModItems.DEEP_SCALE, scales));
 		}
+		if (getRandom().nextDouble() < c.deepOneIdolChance()) {
+			spawnAtLocation(level, ModItems.seaIdol(getRandom().nextIntBetweenInclusive(1, ModItems.SEA_IDOLS)));
+		}
 	}
 
 	/**

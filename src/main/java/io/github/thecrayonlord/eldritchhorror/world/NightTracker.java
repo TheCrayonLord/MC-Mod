@@ -197,6 +197,7 @@ public final class NightTracker {
 		PlayerHorror.set(p, state.withNightCounted(index, weight));
 		p.removeAttached(CURRENT_NIGHT);
 		p.removeAttached(DUSK_TO_COME);
+		DeepOneDirector.onNightEnded(p, index);
 	}
 
 	/** Anywhere in the Overworld that is not underground, indoors included. */
