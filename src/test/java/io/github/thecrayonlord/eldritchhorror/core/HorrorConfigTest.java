@@ -89,6 +89,7 @@ class HorrorConfigTest {
 		assertEquals(24, c.strangerMinDistance());
 		assertEquals(48, c.strangerMaxDistance());
 		assertEquals(18, c.strangerSlipDistance());
+		assertEquals(8, c.strangerVanishDistance());
 		assertEquals(30, c.strangerSlipTicks());
 		assertEquals(90, c.strangerLifetimeSeconds());
 		assertEquals(70, c.strangerViewAngle());
@@ -293,11 +294,11 @@ class HorrorConfigTest {
 			"strangerLifetimeSeconds, 5", "strangerViewAngle, 10", "strangerSearchTries, 1",
 			"strangerLowSanityTier, 1", "strangerVillageDistance, 8", "strangerWindowChance, 0",
 			"strangerWindowReach, 3", "strangerWindowVanishDistance, 1", "strangerWindowLifetimeSeconds, 5",
-			"strangerLeaveChance, 0", "strangerDuskTicks, 0"})
+			"strangerLeaveChance, 0", "strangerDuskTicks, 0", "strangerVanishDistance, 1"})
 	void sanitizedReplacesStrangerValuesBelowTheirLimit(String field, int limit) {
 		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
 		String others = "{\"strangerMinMinutes\": 1, \"strangerMinDistance\": 8, \"strangerMaxDistance\": 48, "
-				+ "\"strangerSlipDistance\": 4, \"strangerWindowVanishDistance\": 1}";
+				+ "\"strangerSlipDistance\": 4, \"strangerVanishDistance\": 1, \"strangerWindowVanishDistance\": 1}";
 		JsonObject json = GSON.fromJson(others, JsonObject.class);
 		json.addProperty(field, limit);
 		assertEquals(limit, GSON.toJsonTree(sanitizedWith(json.toString())).getAsJsonObject().get(field).getAsInt());
@@ -318,6 +319,7 @@ class HorrorConfigTest {
 		assertEquals(24, sanitizedWith("{\"strangerMinDistance\": 97, \"strangerMaxDistance\": 128}")
 				.strangerMinDistance());
 		assertEquals(24, sanitizedWith("{\"strangerSlipDistance\": 24}").strangerSlipDistance());
+		assertEquals(18, sanitizedWith("{\"strangerVanishDistance\": 18}").strangerVanishDistance());
 		assertEquals(10, sanitizedWith("{\"strangerWindowVanishDistance\": 10}").strangerWindowVanishDistance());
 	}
 
@@ -326,6 +328,7 @@ class HorrorConfigTest {
 		for (String bad : List.of("{\"strangerMaxMinutes\": 19}", "{\"strangerMinMinutes\": 46}",
 				"{\"strangerMaxDistance\": 23}", "{\"strangerMinDistance\": 49}", "{\"strangerSlipDistance\": 25}",
 				"{\"strangerWindowVanishDistance\": 11}", "{\"strangerWindowReach\": 4}",
+				"{\"strangerVanishDistance\": 19}", "{\"strangerSlipDistance\": 7}",
 				// Resetting only the crossed two would leave the nearest distance above the farthest.
 				"{\"strangerMinDistance\": 8, \"strangerMaxDistance\": 10, \"strangerSlipDistance\": 9}")) {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);

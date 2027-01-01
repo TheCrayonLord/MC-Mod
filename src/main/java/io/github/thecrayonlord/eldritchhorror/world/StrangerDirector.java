@@ -42,12 +42,14 @@ public final class StrangerDirector {
 
 	private static final class Sighting {
 		private final StrangerCover.Place place;
+		private final int slipTicks;
 		private Phase phase = Phase.PEEKING;
 		private int ticksInPhase;
 		private int age;
 
-		private Sighting(StrangerCover.Place place) {
+		private Sighting(StrangerCover.Place place, int slipTicks) {
 			this.place = place;
+			this.slipTicks = slipTicks;
 		}
 	}
 
@@ -102,24 +104,30 @@ public final class StrangerDirector {
 	/* A sighting */
 
 	/**
-	 * Has the stranger appear to this player behind cover at once. False if there is no cover for it, or
-	 * if they have a sighting already, a visit of the screecher is near them or they are not there to see it.
+	 * Has the stranger appear to this player behind cover at once. False if there is no cover for it, if
+	 * they have a sighting already, or if {@link #canCome} is false. Unlike the countdown, this does not
+	 * require the player to be on the surface, and nor does the command that uses it.
 	 */
 	public static boolean appear(ServerPlayer p) {
 		return appear(p, EldritchHorror.config());
 	}
 
 	private static boolean appear(ServerPlayer p, HorrorConfig c) {
-		if (hasSighting(p) || !ScreecherDirector.isGoodTarget(p) || ScreecherDirector.isVisitNear(p)) {
+		if (hasSighting(p) || !canCome(p)) {
 			return false;
 		}
 		Optional<StrangerCover.Place> place = StrangerCover.findCover(p, form(p, c), c);
 		place.ifPresent(found -> {
-			Sighting sighting = new Sighting(found);
+			Sighting sighting = new Sighting(found, c.strangerSlipTicks());
 			p.setAttached(SIGHTING, sighting);
-			send(p, sighting, StrangerPayload.APPEAR, c);
+			send(p, sighting, StrangerPayload.APPEAR);
 		});
 		return place.isPresent();
+	}
+
+	/** Whether the player is alive and about in the Overworld, with no visit of the screecher near them. */
+	public static boolean canCome(ServerPlayer p) {
+		return ScreecherDirector.isGoodTarget(p) && !ScreecherDirector.isVisitNear(p);
 	}
 
 	public static boolean hasSighting(ServerPlayer p) {
@@ -130,7 +138,7 @@ public final class StrangerDirector {
 	public static void end(ServerPlayer p) {
 		Sighting sighting = p.removeAttached(SIGHTING);
 		if (sighting != null) {
-			send(p, sighting, StrangerPayload.GONE, EldritchHorror.config());
+			send(p, sighting, StrangerPayload.GONE);
 		}
 	}
 
@@ -147,14 +155,17 @@ public final class StrangerDirector {
 	private static void tickSighting(ServerPlayer p, Sighting s, HorrorConfig c) {
 		s.age++;
 		s.ticksInPhase++;
-		boolean viewerGone = !ScreecherDirector.isGoodTarget(p);
+		// A viewer whom the screecher is near is as good as gone.
+		boolean viewerGone = !canCome(p);
 		boolean coverStands = !viewerGone && StrangerCover.coverStands(p.level(), s.place);
 		boolean hideSpotInView = coverStands && StrangerCover.canSeeHidingSpot(p, s.place);
-		// Cover that the player can see behind is none, even if they are not near enough for it to slip away.
+		boolean bodyExposed = coverStands && StrangerCover.isBodyExposed(p, s.place);
+		// Cover that the player can see right behind is none, and there is nowhere for it to slip to.
 		boolean covered = coverStands && (s.phase == Phase.SLIPPING || !hideSpotInView);
 
-		Phase next = StrangerSighting.next(s.phase, s.ticksInPhase, p.position().distanceTo(s.place.peek()),
-				covered, hideSpotInView, viewerGone, s.age, c);
+		double distance = p.position().distanceTo(s.place.peek());
+		Phase next = StrangerSighting.next(s.phase, s.ticksInPhase, distance, covered, bodyExposed, hideSpotInView,
+				viewerGone, s.age, c);
 		if (next == s.phase) {
 			return;
 		}
@@ -162,12 +173,13 @@ public final class StrangerDirector {
 		s.phase = next;
 		s.ticksInPhase = 0;
 		if (next == Phase.SLIPPING) {
-			send(p, s, StrangerPayload.SLIP, c);
+			send(p, s, StrangerPayload.SLIP);
 			return;
 		}
 		end(p);
-		boolean timeUp = s.age >= c.strangerLifetimeSeconds() * TICKS_PER_SECOND;
-		if (slipped && coverStands && !timeUp && p.getRandom().nextDouble() < c.strangerLeaveChance()) {
+		boolean cutShort = !coverStands || distance <= c.strangerVanishDistance()
+				|| s.age >= c.strangerLifetimeSeconds() * TICKS_PER_SECOND;
+		if (slipped && !cutShort && p.getRandom().nextDouble() < c.strangerLeaveChance()) {
 			leavePage(p.level(), s.place.peek());
 		}
 	}
@@ -179,8 +191,8 @@ public final class StrangerDirector {
 		level.addFreshEntity(page);
 	}
 
-	private static void send(ServerPlayer p, Sighting s, int action, HorrorConfig c) {
+	private static void send(ServerPlayer p, Sighting s, int action) {
 		ServerPlayNetworking.send(p, new StrangerPayload(action, s.place.peek(), s.place.hide(),
-				s.place.spots().yawToViewer(), s.place.form().ordinal(), c.strangerSlipTicks()));
+				s.place.spots().yawToViewer(), s.place.form().ordinal(), s.slipTicks));
 	}
 }

@@ -227,9 +227,9 @@ public class StrangerGameTest {
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void commandBringsTheStranger(GameTestHelper helper) {
 		withWall(helper, scene -> {
-			helper.assertValueEqual(CommandGameTest.run(helper, "eldritch stranger appear "
-					+ scene.player.getGameProfile().name()), "commands.eldritchhorror.stranger.watching", "reply");
+			helper.assertValueEqual(command(scene), "commands.eldritchhorror.stranger.watching", "reply");
 			helper.assertTrue(StrangerDirector.hasSighting(scene.player), "the sighting should be on");
+			helper.assertValueEqual(command(scene), "commands.eldritchhorror.stranger.already_watching", "second reply");
 		});
 	}
 
@@ -376,6 +376,114 @@ public class StrangerGameTest {
 		});
 	}
 
+	/** Walking sideways would otherwise bring the whole of it into view beside its cover. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void slipsBehindWhenItsCoveredSideComesIntoView(GameTestHelper helper) {
+		withPlayer(helper, scene -> {
+			BlockPos foot = BlockPos.containing(scene.start).offset(21, 0, 21);
+			List<BlockPos> trunk = BlockPos.betweenClosedStream(foot, foot.above(3)).map(BlockPos::immutable).toList();
+			try {
+				trunk.forEach(pos -> scene.level.setBlockAndUpdate(pos, Blocks.OAK_LOG.defaultBlockState()));
+				// Often enough for it to peek out on both sides.
+				for (int i = 0; i < 10; i++) {
+					scene.moveTo(scene.start);
+					scene.player.setYRot(-45);
+					walkRound(scene, Vec3.atBottomCenterOf(foot), scene.appear());
+				}
+			} finally {
+				trunk.forEach(pos -> scene.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+			}
+		});
+	}
+
+	/** Takes the player round the trunk towards the side on which the stranger peeks out, until it slips away. */
+	private static void walkRound(Scene scene, Vec3 trunk, StrangerPayload seen) {
+		Vec3 toTrunk = trunk.subtract(scene.start);
+		Vec3 peekingSide = seen.peek().subtract(seen.hide()).normalize().scale(toTrunk.length());
+		for (double angle = 0.25; angle <= 25; angle += 0.25) {
+			double radians = Math.toRadians(angle);
+			scene.moveTo(trunk.subtract(toTrunk.scale(Math.cos(radians))).add(peekingSide.scale(Math.sin(radians))));
+			boolean exposed = isCoveredSideInView(scene, seen);
+			List<Integer> sent = scene.pass(1);
+			scene.helper.assertValueEqual(sent, exposed ? List.of(StrangerPayload.SLIP) : List.of(),
+					"sent after " + angle + " degrees");
+			if (exposed) {
+				scene.helper.assertValueEqual(scene.pass(EldritchHorror.config().strangerSlipTicks()),
+						List.of(StrangerPayload.GONE), "sent at the end of the slip");
+				return;
+			}
+		}
+		scene.helper.fail("its covered side should come into view within 25 degrees");
+	}
+
+	private static boolean isCoveredSideInView(Scene scene, StrangerPayload seen) {
+		Vec3 side = seen.peek().add(seen.hide().subtract(seen.peek()).normalize().scale(0.3));
+		double height = StrangerForm.values()[seen.form()].height();
+		return StrangerCover.canSee(scene.player, side, height / 2) || StrangerCover.canSee(scene.player, side, height - 0.2);
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void goneAtOnceWhenThePlayerLandsBesideIt(GameTestHelper helper) {
+		HorrorConfig always = configWith("{\"strangerLeaveChance\": 1}");
+		withWall(helper, scene -> {
+			// On the near side of the wall, from where the hiding spot is out of sight.
+			StrangerPayload seen = scene.appear();
+			scene.moveTo(seen.peek().subtract(0, 0, 5));
+			helper.assertValueEqual(scene.pass(1, always), List.of(StrangerPayload.GONE), "sent as they land beside it");
+
+			scene.moveTo(scene.start);
+			seen = scene.appear();
+			scene.approach();
+			helper.assertValueEqual(scene.pass(2, always), List.of(StrangerPayload.SLIP), "sent as they come near");
+			scene.moveTo(seen.peek().subtract(0, 0, 5));
+			helper.assertValueEqual(scene.pass(1, always), List.of(StrangerPayload.GONE), "sent if that is during the slip");
+			helper.assertValueEqual(scene.pages().size(), 0, "pages");
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void aVisitEndsASighting(GameTestHelper helper) {
+		HorrorConfig always = configWith("{\"strangerLeaveChance\": 1}");
+		withWall(helper, scene -> {
+			helper.setTime(MIDNIGHT);
+			scene.appear();
+			startVisit(scene);
+			helper.assertValueEqual(scene.pass(1, always), List.of(StrangerPayload.GONE), "sent as a visit begins");
+			ScreecherDirector.dismiss(scene.level.getServer());
+
+			scene.appear();
+			scene.approach();
+			helper.assertValueEqual(scene.pass(2, always), List.of(StrangerPayload.SLIP), "sent as they come near");
+			startVisit(scene);
+			helper.assertValueEqual(scene.pass(1, always), List.of(StrangerPayload.GONE), "sent if that is during the slip");
+			helper.assertValueEqual(scene.pages().size(), 0, "pages");
+		});
+	}
+
+	private static void startVisit(Scene scene) {
+		scene.helper.assertValueEqual(ScreecherDirector.startVisit(scene.level.getServer(), scene.player), Start.STARTED,
+				"the visit");
+	}
+
+	private static String command(Scene scene) {
+		return CommandGameTest.run(scene.helper, "eldritch stranger appear " + scene.player.getGameProfile().name());
+	}
+
+	/** What is sent at the end is what was sent at the start, whatever the settings are by then. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void everyPayloadCarriesTheSameSighting(GameTestHelper helper) {
+		HorrorConfig slow = configWith("{\"strangerSlipTicks\": 31}");
+		withWall(helper, scene -> {
+			StrangerDirector.setTicksUntilNext(scene.player, 1);
+			TestPlayers.takeStrangersSentTo(scene.player);
+			StrangerDirector.tick(scene.player, slow);
+			StrangerDirector.end(scene.player);
+			List<StrangerPayload> sent = TestPlayers.takeStrangersSentTo(scene.player);
+			helper.assertValueEqual(actions(sent), List.of(StrangerPayload.APPEAR, StrangerPayload.GONE), "actions");
+			helper.assertValueEqual(sent.stream().map(StrangerPayload::slipTicks).toList(), List.of(31, 31), "slip ticks");
+		});
+	}
+
 	/** From farther off than it slips away at, it would otherwise be seen standing in the open. */
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void vanishesIfCircledFromAfar(GameTestHelper helper) {
@@ -483,9 +591,9 @@ public class StrangerGameTest {
 	public void notDuringAVisit(GameTestHelper helper) {
 		withWall(helper, scene -> {
 			helper.setTime(MIDNIGHT);
-			helper.assertValueEqual(ScreecherDirector.startVisit(scene.level.getServer(), scene.player), Start.STARTED,
-					"the visit");
+			startVisit(scene);
 			assertNone(scene, "during a visit");
+			helper.assertValueEqual(command(scene), "commands.eldritchhorror.stranger.not_now", "reply during a visit");
 			ScreecherDirector.dismiss(scene.level.getServer());
 			scene.appear();
 		});

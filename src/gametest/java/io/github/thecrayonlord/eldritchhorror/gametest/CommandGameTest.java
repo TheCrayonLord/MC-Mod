@@ -9,6 +9,7 @@ import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -20,6 +21,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /** Tests of {@code /eldritch}. Any that moves the clock puts it back within the same tick. */
@@ -231,6 +234,21 @@ public class CommandGameTest {
 			helper.assertValueEqual(run(helper, "eldritch stranger appear " + name),
 					"commands.eldritchhorror.stranger.no_cover", "reply with no cover about");
 			helper.assertFalse(StrangerDirector.hasSighting(player), "nothing should appear");
+		});
+	}
+
+	@GameTest
+	public void strangerComesOnlyToSomeoneWhoIsThere(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			String command = "eldritch stranger appear " + name;
+			player.setGameMode(GameType.SPECTATOR);
+			helper.assertValueEqual(run(helper, command), "commands.eldritchhorror.stranger.not_now", "reply for a spectator");
+			player.setGameMode(GameType.SURVIVAL);
+			player.setHealth(0);
+			helper.assertValueEqual(run(helper, command), "commands.eldritchhorror.stranger.not_now", "reply for the dead");
+			player.setHealth(20);
+			player.teleportTo(helper.getLevel().getServer().getLevel(Level.NETHER), 0.5, 64, 0.5, Set.of(), 0, 0, true);
+			helper.assertValueEqual(run(helper, command), "commands.eldritchhorror.stranger.not_now", "reply in the Nether");
 		});
 	}
 

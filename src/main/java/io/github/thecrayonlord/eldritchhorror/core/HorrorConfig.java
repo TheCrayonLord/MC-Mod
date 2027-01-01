@@ -91,8 +91,11 @@ public record HorrorConfig(
 		/* How far from the player, in blocks, it appears behind cover. */
 		int strangerMinDistance,
 		int strangerMaxDistance,
-		/* How near the player can come before it slips out of sight, and how long the slip takes. */
+		/* How near the player can come before it slips out of sight. */
 		int strangerSlipDistance,
+		/* How near the player can come before it is gone at once. */
+		int strangerVanishDistance,
+		/* How long the slip takes, and how long it stays if left alone. */
 		int strangerSlipTicks,
 		int strangerLifetimeSeconds,
 		/* How many degrees to either side of where the player looks it can appear. */
@@ -160,7 +163,7 @@ public record HorrorConfig(
 				48,
 				4.5, 9.0, 0.5, 5, 1.0, 0.36,
 				10, 1, 2,
-				20, 45, 30, 24, 48, 18, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 5, 40, 0.25);
+				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 5, 40, 0.25);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -253,10 +256,12 @@ public record HorrorConfig(
 		int strangerNearest = between(strangerMinDistance, 8, MAX_STRANGER_MIN_DISTANCE, d.strangerMinDistance);
 		int strangerFarthest = between(strangerMaxDistance, 8, MAX_RANGE, d.strangerMaxDistance);
 		int strangerSlip = between(strangerSlipDistance, 4, MAX_STRANGER_MIN_DISTANCE, d.strangerSlipDistance);
-		if (strangerSlip > strangerNearest || strangerNearest > strangerFarthest) {
+		int strangerVanish = between(strangerVanishDistance, 1, MAX_STRANGER_MIN_DISTANCE, d.strangerVanishDistance);
+		if (strangerVanish > strangerSlip || strangerSlip > strangerNearest || strangerNearest > strangerFarthest) {
 			strangerNearest = d.strangerMinDistance;
 			strangerFarthest = d.strangerMaxDistance;
 			strangerSlip = d.strangerSlipDistance;
+			strangerVanish = d.strangerVanishDistance;
 		}
 		int windowReach = between(strangerWindowReach, 3, MAX_SEARCH_RADIUS, d.strangerWindowReach);
 		int windowVanish = between(strangerWindowVanishDistance, 1, MAX_SEARCH_RADIUS, d.strangerWindowVanishDistance);
@@ -340,6 +345,7 @@ public record HorrorConfig(
 				strangerNearest,
 				strangerFarthest,
 				strangerSlip,
+				strangerVanish,
 				between(strangerSlipTicks, 5, 200, d.strangerSlipTicks),
 				between(strangerLifetimeSeconds, 5, MAX_STRANGER_SECONDS, d.strangerLifetimeSeconds),
 				between(strangerViewAngle, 10, 180, d.strangerViewAngle),

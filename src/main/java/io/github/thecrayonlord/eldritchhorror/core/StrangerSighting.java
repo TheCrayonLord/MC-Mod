@@ -15,15 +15,17 @@ public final class StrangerSighting {
 
 	/**
 	 * The phase of a sighting behind cover. {@code distance} is from the viewer to the stranger, and
-	 * {@code age} is the ticks since it appeared.
+	 * {@code age} is the ticks since it appeared. {@code bodyExposed} is whether the viewer sees the side
+	 * of it that the cover should hide.
 	 */
 	public static Phase next(Phase now, int ticksInPhase, double distance, boolean coverStands,
-			boolean hideSpotInView, boolean viewerGone, int age, HorrorConfig c) {
-		if (viewerGone || !coverStands || age >= c.strangerLifetimeSeconds() * TICKS_PER_SECOND) {
+			boolean bodyExposed, boolean hideSpotInView, boolean viewerGone, int age, HorrorConfig c) {
+		if (viewerGone || !coverStands || distance <= c.strangerVanishDistance()
+				|| age >= c.strangerLifetimeSeconds() * TICKS_PER_SECOND) {
 			return Phase.GONE;
 		}
 		return switch (now) {
-			case PEEKING -> distance <= c.strangerSlipDistance() ? Phase.SLIPPING : Phase.PEEKING;
+			case PEEKING -> bodyExposed || distance <= c.strangerSlipDistance() ? Phase.SLIPPING : Phase.PEEKING;
 			// A player who can see where it is going would see it standing in the open.
 			case SLIPPING -> hideSpotInView || ticksInPhase >= c.strangerSlipTicks() ? Phase.GONE : Phase.SLIPPING;
 			case GONE -> Phase.GONE;

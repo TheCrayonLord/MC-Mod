@@ -26,6 +26,8 @@ public final class StrangerCover {
 	/** How far above the ground its feet are looked for, and how far below its full height its head is, in blocks. */
 	private static final double FEET = 0.1;
 	private static final double HEAD_BELOW_TOP = 0.2;
+	/** Half of its width, in blocks. */
+	private static final double HALF_WIDTH = 0.3;
 
 	/**
 	 * A place behind cover.
@@ -41,6 +43,11 @@ public final class StrangerCover {
 
 		public Vec3 hide() {
 			return new Vec3(spots.hideX(), y, spots.hideZ());
+		}
+
+		/** Its side nearest the cover as it peeks out, which the cover should hide. */
+		private Vec3 coveredSide() {
+			return peek().add(hide().subtract(peek()).normalize().scale(HALF_WIDTH));
 		}
 
 		private double headHeight() {
@@ -108,6 +115,7 @@ public final class StrangerCover {
 				&& canStand(level, place.form, place.hide())
 				&& canStand(level, place.form, place.peek())
 				&& canSee(player, place.peek(), place.headHeight())
+				&& !isBodyExposed(player, place)
 				&& !canSeeHidingSpot(player, place);
 	}
 
@@ -131,6 +139,12 @@ public final class StrangerCover {
 
 	private static boolean blocksSight(ServerLevel level, BlockPos pos) {
 		return level.isLoaded(pos) && level.getBlockState(pos).isSolidRender();
+	}
+
+	/** Whether the player could see, as it peeks out, the side of it that the cover should hide. */
+	static boolean isBodyExposed(ServerPlayer player, Place place) {
+		Vec3 side = place.coveredSide();
+		return canSee(player, side, place.headHeight()) || canSee(player, side, place.form.height() / 2);
 	}
 
 	/** Whether the player could see any of it in its hiding spot. */

@@ -15,7 +15,7 @@ class StrangerSightingTest {
 
 	/** A sighting behind cover with nothing wrong with it. */
 	private StrangerSighting.Phase next(StrangerSighting.Phase now, int ticksInPhase, double distance) {
-		return StrangerSighting.next(now, ticksInPhase, distance, true, false, false, 0, config);
+		return StrangerSighting.next(now, ticksInPhase, distance, true, false, false, false, 0, config);
 	}
 
 	@Test
@@ -26,22 +26,22 @@ class StrangerSightingTest {
 	@Test
 	void goesWithItsViewer() {
 		for (StrangerSighting.Phase phase : StrangerSighting.Phase.values()) {
-			assertEquals(GONE, StrangerSighting.next(phase, 0, far, true, false, true, 0, config), phase.name());
+			assertEquals(GONE, StrangerSighting.next(phase, 0, far, true, false, false, true, 0, config), phase.name());
 		}
 	}
 
 	@Test
 	void goesWhenItsCoverIsBroken() {
 		for (StrangerSighting.Phase phase : StrangerSighting.Phase.values()) {
-			assertEquals(GONE, StrangerSighting.next(phase, 0, far, false, false, false, 0, config), phase.name());
+			assertEquals(GONE, StrangerSighting.next(phase, 0, far, false, false, false, false, 0, config), phase.name());
 		}
 	}
 
 	@Test
 	void goesAtTheEndOfItsLifetime() {
-		assertEquals(PEEKING, StrangerSighting.next(PEEKING, 0, far, true, false, false, lifetime - 1, config));
+		assertEquals(PEEKING, StrangerSighting.next(PEEKING, 0, far, true, false, false, false, lifetime - 1, config));
 		for (StrangerSighting.Phase phase : StrangerSighting.Phase.values()) {
-			assertEquals(GONE, StrangerSighting.next(phase, 0, far, true, false, false, lifetime, config),
+			assertEquals(GONE, StrangerSighting.next(phase, 0, far, true, false, false, false, lifetime, config),
 					phase.name());
 		}
 	}
@@ -49,7 +49,22 @@ class StrangerSightingTest {
 	@Test
 	void slipsWhenThePlayerComesNear() {
 		assertEquals(SLIPPING, next(PEEKING, 0, config.strangerSlipDistance()));
-		assertEquals(SLIPPING, next(PEEKING, 0, 0));
+		assertEquals(SLIPPING, next(PEEKING, 0, config.strangerVanishDistance() + 0.1));
+	}
+
+	@Test
+	void slipsWhenItsCoveredSideComesIntoView() {
+		assertEquals(SLIPPING, StrangerSighting.next(PEEKING, 0, far, true, true, false, false, 0, config));
+		assertEquals(SLIPPING, StrangerSighting.next(SLIPPING, 1, far, true, true, false, false, 0, config));
+		assertEquals(GONE, StrangerSighting.next(GONE, 0, far, true, true, false, false, 0, config));
+	}
+
+	@Test
+	void goesAtOnceWhenThePlayerIsBesideIt() {
+		for (StrangerSighting.Phase phase : StrangerSighting.Phase.values()) {
+			assertEquals(GONE, next(phase, 0, config.strangerVanishDistance()), phase.name());
+			assertEquals(GONE, next(phase, 0, 0), phase.name());
+		}
 	}
 
 	@Test
@@ -60,8 +75,8 @@ class StrangerSightingTest {
 
 	@Test
 	void slippingEndsAtOnceIfTheHidingSpotIsInView() {
-		assertEquals(GONE, StrangerSighting.next(SLIPPING, 0, far, true, true, false, 0, config));
-		assertEquals(PEEKING, StrangerSighting.next(PEEKING, 0, far, true, true, false, 0, config));
+		assertEquals(GONE, StrangerSighting.next(SLIPPING, 0, far, true, false, true, false, 0, config));
+		assertEquals(PEEKING, StrangerSighting.next(PEEKING, 0, far, true, false, true, false, 0, config));
 	}
 
 	@Test

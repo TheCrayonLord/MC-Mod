@@ -90,9 +90,12 @@ public final class EldritchCommand {
 	}
 
 	private static int showStranger(CommandSourceStack source, ServerPlayer p) {
-		return StrangerDirector.appear(p)
-				? reply(source, Component.translatable(KEY + "stranger.watching", p.getDisplayName()))
-				: fail(source, Component.translatable(KEY + "stranger.no_cover", p.getDisplayName()));
+		if (StrangerDirector.appear(p)) {
+			return reply(source, Component.translatable(KEY + "stranger.watching", p.getDisplayName()));
+		}
+		String reason = StrangerDirector.hasSighting(p) ? "already_watching"
+				: StrangerDirector.canCome(p) ? "no_cover" : "not_now";
+		return fail(source, Component.translatable(KEY + "stranger." + reason, p.getDisplayName()));
 	}
 
 	private static int summonScreecher(CommandSourceStack source, ServerPlayer p) {

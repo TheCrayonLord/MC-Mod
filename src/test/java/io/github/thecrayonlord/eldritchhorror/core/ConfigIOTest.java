@@ -84,7 +84,7 @@ class ConfigIOTest {
 	@Test
 	void loadWarnsOnceForEachCrossedStrangerPair() throws IOException {
 		for (String bad : List.of("{\"strangerMinMinutes\": 30, \"strangerMaxMinutes\": 25}",
-				"{\"strangerSlipDistance\": 25}", "{\"strangerWindowVanishDistance\": 11}")) {
+				"{\"strangerSlipDistance\": 25}", "{\"strangerVanishDistance\": 19}", "{\"strangerWindowVanishDistance\": 11}")) {
 			warnings.clear();
 			assertEquals(HorrorConfig.defaults(), load(bad), bad);
 			assertEquals(1, warnings.size(), bad);

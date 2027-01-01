@@ -31,5 +31,7 @@
 	"commands.eldritchhorror.screecher.peaceful": "The screecher does not come in Peaceful difficulty",
 	"commands.eldritchhorror.screecher.no_room": "There is no room for the screecher near %s",
 	"commands.eldritchhorror.stranger.watching": "The stranger is watching %s",
-	"commands.eldritchhorror.stranger.no_cover": "No cover near %s"
+	"commands.eldritchhorror.stranger.no_cover": "No cover near %s",
+	"commands.eldritchhorror.stranger.already_watching": "The stranger is already watching %s",
+	"commands.eldritchhorror.stranger.not_now": "The stranger will not come to %s now"
 }
