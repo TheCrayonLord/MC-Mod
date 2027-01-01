@@ -160,60 +160,33 @@ def almost_villager():
 
 
 def tall_pale():
-    """Nearly three blocks of skin and bone, with arms to its knees and nothing at all where a face should be."""
+    """A person drawn too tall and then rubbed blank: one smooth pale skin, with arms to its knees and no face."""
     b = StrangerBuilder("tall_pale")
-    b.skeleton(legs=20.6, body=20.6, neck=34.6, head=38.6, arms=(4, 34))
+    b.skeleton(legs=20.6, body=20.6, neck=34.4, head=38.9, arms=(3.4, 33.4))
 
+    # Long single cubes, so that no joint shows.
     for s in SIDES.values():
-        b.limb("legs", "skin", (s * 1.5, 20.8, 0.2), (s * 1.8, 11, -0.5), (1.7, 2))
-        b.add("legs", "joint", (s * 1.8, 10.8, -0.6), (1.9, 2.1, 2.2))
-        b.limb("legs", "skin", (s * 1.8, 10.6, -0.4), (s * 1.7, 1, 0.7), (1.3, 1.5))
-        b.add("legs", "joint", (s * 1.7, 1.3, 0.6), (1.7, 1.4, 1.9))
-        for toe in (-1, 0, 1):
-            b.add("legs", "skin", (s * 1.7 + toe * 0.62, 0.45, -1.6), (0.56, 0.9, 4.2 - abs(toe) * 0.5), (0, toe * -6, 0))
-        b.smudge("legs", (s * 1.8, 10.8, -0.6), 3, 0.25)
+        b.limb("legs", "pale", (s * 1.25, 21.5, 0.1), (s * 1.45, 0.5, 0.1), (1.9, 2.1))
+        b.add("legs", "pale", (s * 1.45, 0.55, -1), (1.85, 1.1, 4.2))
 
-    b.add("body", "skin", (0, 21.3, 0.2), (4.6, 2.4, 2.5))
+    # Two halves that lean apart make the torso widen evenly from the hips to the shoulders. The
+    # middle covers where they meet.
     for s in SIDES.values():
-        b.add("body", "skin", (s * 1.7, 22.5, -0.3), (1.3, 1.6, 1.9), (0, 0, s * -14))
-    b.add("body", "skin", (0, 24.8, 0.3), (3, 5.2, 2.1))
-    b.add("body", "hollow", (0, 30.3, 0), (5, 7.2, 3.1))
-    for level in range(5):
-        half = (2.5, 2.85, 3, 2.95, 2.7)[level]
-        y = 27.3 + level * 1.5
-        for s in SIDES.values():
-            b.add("body", "skin", (s * half / 2, y, -1.5), (half, 0.75, 0.6), (0, s * -8, s * 7))
-            b.add("body", "skin", (s * half, y + 0.35, 0.1), (0.6, 0.75, 3.2))
-        b.add("body", "skin", (0, y + 0.4, 1.5), (half * 2, 0.75, 0.6))
-    b.add("body", "skin", (0, 30.8, -1.7), (1, 6, 0.9))
-    for level in range(8):
-        b.add("body", "joint", (0, 23 + level * 1.5, 1.9), (0.8, 0.9, 0.9))
-    b.add("body", "skin", (0, 34.3, 0.1), (7.2, 1.1, 2.3))
-    for s in SIDES.values():
-        b.add("body", "skin", (s * 2, 34.6, -1.1), (3.6, 0.6, 0.7), (0, s * 10, s * 7))
+        b.limb("body", "pale", (s * 1.75, 34, 0), (s * 1.15, 20.2, 0), (2.5, 2.5))
+        b.limb("body", "pale", (s * 0.3, 33.7, 0), (s * 3.3, 32.3, 0), (3.2, 2.56), 0.3)
+    b.add("body", "pale", (0, 27.3, 0), (2.6, 15, 2.58))
 
-    b.add("neck", "skin", (0, 36.8, 0.1), (1.7, 5, 1.8))
-    for s in SIDES.values():
-        b.add("neck", "joint", (s * 0.75, 36.6, -0.7), (0.5, 4.4, 0.5), (0, 0, s * 6))
-    b.smudge("neck", (0, 39, 0), 2.6, 0.45)
+    b.add("neck", "pale", (0, 36.6, 0.1), (1.9, 6, 1.9))
 
-    b.add("head", "skin", (0, 42.6, 0), (4.3, 6, 4.6))
-    b.add("head", "skin", (0, 45.6, 0.2), (3.5, 0.6, 3.8))
-    b.add("head", "skin", (0, 39.3, -0.3), (3.4, 1.4, 3.6))
+    # Only the crown is rounded off. A step at the chin would look like a mouth from below.
+    b.add("head", "pale", (0, 42.05, 0), (4.6, 6.5, 4.8))
+    b.add("head", "pale", (0, 45.5, 0), (3.9, 0.6, 4.1))
 
     for side, s in SIDES.items():
         arm = f"arm_{side}"
-        shoulder, elbow, wrist = (s * 4.1, 34.2, 0.1), (s * 5.1, 24.2, 0.8), (s * 4.7, 14.8, -0.7)
-        b.add(arm, "joint", shoulder, (2, 2, 2.1))
-        b.limb(arm, "skin", shoulder, elbow, (1.4, 1.6))
-        b.add(arm, "joint", elbow, (1.7, 1.8, 1.9))
-        b.limb(arm, "skin", elbow, wrist, (1.2, 1.4))
-        b.add(arm, "joint", wrist, (1.3, 1.1, 1.5))
-        b.limb(arm, "skin", wrist, (s * 4.6, 12.2, -0.9), (0.8, 2))
-        for at in range(4):
-            z = -0.1 - at * 0.58
-            b.limb(arm, "skin", (s * 4.6, 12.4, z), (s * 4.3, 8.2 + abs(at - 1.5) * 0.5, z + (1.5 - at) * 0.25), (0.45, 0.45))
-        b.smudge(arm, elbow, 2.6, 0.25)
+        b.limb(arm, "pale", (s * 3.65, 33.4, 0.1), (s * 4.35, 24.4, 0.2), (1.35, 1.6), 0.1)
+        b.limb(arm, "pale", (s * 4.35, 24.5, 0.2), (s * 4.75, 15, -0.2), (1.3, 1.5), 0.1)
+        b.limb(arm, "pale", (s * 4.75, 15.5, -0.2), (s * 4.75, 9.6, -0.5), (1.1, 1.8))
     return b
 
 
@@ -229,15 +202,13 @@ FORMS = {
         "shoe": ((20, 15, 12), (70, 54, 42)), "skin": ((118, 84, 68), (212, 168, 142)), "brow": ((20, 14, 11), (60, 42, 32)),
     }),
     "tall_pale": (tall_pale, {
-        "skin": ((116, 116, 118), (232, 230, 222)), "joint": ((92, 90, 94), (196, 192, 186)),
-        "hollow": ((92, 88, 92), (192, 186, 182)),
+        "pale": ((172, 178, 186), (244, 247, 250)),
     }),
 }
 # How tall the server takes each form to be, in blocks: see StrangerForm.
 HEIGHTS = {"hat_and_coat": 1.9, "almost_villager": 1.9, "tall_pale": 2.9}
 
 CLOTH = ("coat", "robe", "trim", "trousers", "lining")
-FLESH = ("skin", "joint", "hollow")
 
 
 class StrangerPainter(Painter):
@@ -246,19 +217,24 @@ class StrangerPainter(Painter):
         folds = noise(spot, (1.3, 13, 1.3), 11)
         blotches = noise(spot, (3.5, 4.5, 3.5), 23)
         speck = lattice(np.stack((*self.pixel.T, self.owner), axis=1), 5)
-        cloth, flesh = np.isin(self.material, CLOTH), np.isin(self.material, FLESH)
+        cloth, skin, pale = np.isin(self.material, CLOTH), self.material == "skin", self.material == "pale"
         light = 0.5 + 0.1 * up + 0.3 * (blotches - 0.5) + 0.14 * (speck - 0.5) + np.where(self.edge, 0.1, 0)
         light += np.where(cloth, 0.5 * (folds - 0.5) + 0.1 * (speck - 0.5), 0)
         # Skin is paler and smoother, with thin dark veins.
-        light += np.where(flesh, 0.16 - 0.08 * (speck - 0.5), 0)
+        light += np.where(skin, 0.16 - 0.08 * (speck - 0.5), 0)
         veins = np.abs(noise(spot, (2.4, 5, 2.4), 37) - 0.5) < 0.018
-        light -= np.where((self.material == "skin") & veins, 0.16, 0)
+        light -= np.where(skin & veins, 0.16, 0)
+        # The pale one's has no edges and hardly a mark, least of all where a face would be.
+        mottling = np.where(self.bone == "head", 0.15, 0.6)
+        light = np.where(pale, 0.7 + 0.08 * up + mottling * (blotches - 0.5) + 0.03 * (speck - 0.5), light)
         light = np.clip(light, 0, 1)[:, None]
 
         dark = np.array([colors[material][0] for material in self.material], float)
         bright = np.array([colors[material][1] for material in self.material], float)
         color = dark + (bright - dark) * light
         shadow = 0.45 + 0.55 * smoothstep(0.1, 0.85, self.openness)
+        # Shadows would draw a line wherever two of its cubes meet.
+        shadow = np.where(pale, 1, shadow)
         # Mud on what hangs near the ground.
         mud = np.where(cloth, 0.55 * (1 - smoothstep(1, 6.5, spot[:, 1] + 3 * (folds - 0.5))), 0)[:, None]
         color += (np.array((44, 36, 26)) - color) * mud
@@ -309,16 +285,19 @@ CYCLES = {
 
 # ---------------------------------------------------------------------------------------------
 
-def check_height(form, geometry, animation):
-    """It must never stand taller than the cover that the server finds for it, whichever way it holds its head."""
+def check_height(form, geometry, animations):
+    """It must never stand taller than the cover that the server finds for it, whatever it is doing."""
     model = Model(geometry)
-    highest = max((matrix @ (*corner, 1))[1]
-                  for seconds in np.arange(0, animation["animation_length"], 0.25)
-                  for cube, matrix in zip(model.cubes, model.cube_matrices(pose_at(animation, seconds)))
-                  for corner in (*cube.corners("up"), *cube.corners("down"))) / 16
-    print(f"{form}: {highest:.2f} of {HEIGHTS[form]} blocks tall")
-    if highest > HEIGHTS[form]:
-        raise SystemExit(f"{form} is too tall")
+    for name, animation in animations.items():
+        length = animation["animation_length"]
+        highest = max((matrix @ (*corner, 1))[1]
+                      for seconds in np.linspace(0, length, round(length / 0.05) + 1)
+                      for cube, matrix in zip(model.cubes, model.cube_matrices(
+                          pose_at({**animation, "loop": False}, seconds)))
+                      for corner in (*cube.corners("up"), *cube.corners("down"))) / 16
+        print(f"{form}: {highest:.3f} of {HEIGHTS[form]} blocks tall in {name}")
+        if highest > HEIGHTS[form]:
+            raise SystemExit(f"{form} is too tall in {name}")
 
 
 def check_lean(form, geometry, animations):
@@ -337,7 +316,7 @@ def main():
         shape = build()
         geometry = shape.geometry()
         faces = lay_out(geometry, DENSITY)
-        check_height(form, geometry, animations["animations"]["idle"])
+        check_height(form, geometry, animations["animations"])
         check_lean(form, geometry, animations["animations"])
         write_json(ASSETS / f"geckolib/models/entity/stranger_{form}.geo.json", geometry)
         texture = ASSETS / f"textures/entity/stranger_{form}.png"

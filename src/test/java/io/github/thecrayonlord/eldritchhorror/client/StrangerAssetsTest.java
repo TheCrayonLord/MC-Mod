@@ -11,10 +11,13 @@ import com.geckolib.loading.definition.geometry.GeometryDefinition;
 import io.github.thecrayonlord.eldritchhorror.core.StrangerForm;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -28,11 +31,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 /** Reads the files of the stranger's three forms with GeckoLib's own readers. */
 class StrangerAssetsTest {
 	private static final double UNITS_PER_BLOCK = 16;
-	/** Half the width that the server takes it to have, and how much farther a hat brim or an elbow may be out. */
-	private static final double HALF_WIDTH = 0.3 * UNITS_PER_BLOCK;
-	private static final double OUTSIDE_WIDTH = 0.2 * UNITS_PER_BLOCK;
-	/** The bones with the hat on them, and the elbows. */
-	private static final Set<String> MAY_STAND_OUT = Set.of("head", "arm_l", "arm_r");
+	private static final double TICK = 0.05;
+	/** What the files' rounding may add. */
+	private static final double ROUNDING = 0.001;
 
 	private final Map<String, ActorAnimation> animations = CreatureFiles.animations("stranger");
 
@@ -57,26 +58,33 @@ class StrangerAssetsTest {
 	@EnumSource
 	void fitsTheSizeThatTheServerHides(StrangerForm form) {
 		double height = form.height() * UNITS_PER_BLOCK;
-		GeometryDefinition geometry = geometry(form);
-		Map<String, GeometryBone> bones = Arrays.stream(geometry.bones())
-				.collect(Collectors.toMap(GeometryBone::name, Function.identity()));
-		double top = 0;
-		double bottom = height;
-		for (GeometryBone bone : geometry.bones()) {
-			double halfWidth = HALF_WIDTH + (MAY_STAND_OUT.contains(bone.name()) ? OUTSIDE_WIDTH : 0);
-			for (GeometryCube cube : CreatureFiles.cubes(bone)) {
-				for (int corner = 0; corner < 8; corner++) {
-					Vector3d point = place(bone, bones).mul(turned(cube.pivot(), cube.rotation()))
-							.transformPosition(corner(cube, corner));
-					top = Math.max(top, point.y);
-					bottom = Math.min(bottom, point.y);
-					assertTrue(Math.abs(point.x) <= halfWidth, bone.name() + " is " + point.x + " to the side");
-				}
-			}
-		}
-		assertTrue(top <= height, "it is " + top + " tall, of " + height);
+		List<Vector3d> corners = corners(geometry(form), Map.of());
+		double top = highest(corners);
+		double bottom = corners.stream().mapToDouble(Vector3d::y).min().orElseThrow();
+		double widest = corners.stream().mapToDouble(corner -> Math.abs(corner.x)).max().orElseThrow();
+		assertTrue(widest <= form.halfWidth() * UNITS_PER_BLOCK + ROUNDING, "it reaches " + widest + " to the side");
 		assertTrue(top >= height - 0.1 * UNITS_PER_BLOCK, "it is only " + top + " tall, of " + height);
 		assertEquals(0, bottom, 0.1, "its feet should be on the ground");
+	}
+
+	@ParameterizedTest
+	@EnumSource
+	void neverStandsTallerThanItsCover(StrangerForm form) {
+		double height = form.height() * UNITS_PER_BLOCK;
+		GeometryDefinition geometry = geometry(form);
+		animations.forEach((name, animation) -> {
+			for (int tick = 0; tick * TICK <= animation.animLength() + ROUNDING; tick++) {
+				double top = highest(corners(geometry, turns(animation, tick * TICK)));
+				assertTrue(top <= height, name + " makes it " + top + " tall, of " + height + ", at tick " + tick);
+			}
+		});
+	}
+
+	/** A turn of the root around Z, as the file has it, leans the stranger to its own left if it is above 0. */
+	@Test
+	void slipsLeanToTheirOwnSide() {
+		assertTrue(rootLeanAtTheEndOf("slip") > 0, "slip should lean to its left");
+		assertTrue(rootLeanAtTheEndOf("slip_right") < 0, "slip_right should lean to its right");
 	}
 
 	@Test
@@ -116,11 +124,56 @@ class StrangerAssetsTest {
 		return "stranger_" + form.name().toLowerCase(Locale.ROOT);
 	}
 
+	private double rootLeanAtTheEndOf(String name) {
+		ActorAnimation animation = animations.get(name);
+		return turns(animation, animation.animLength()).get("root").z;
+	}
+
+	/** How far each bone is turned at a moment of an animation, in straight lines from key to key. */
+	private static Map<String, Vec3> turns(ActorAnimation animation, double seconds) {
+		return animation.boneAnimations().entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, bone -> {
+			TreeMap<Double, Vec3> keys = new TreeMap<>();
+			bone.getValue().rotationKeyframes().keyframes().right().orElseThrow().forEach((time, key) -> keys.put(time,
+					new Vec3(key.values().xValue().doubleValue(), key.values().yValue().doubleValue(),
+							key.values().zValue().doubleValue())));
+			Map.Entry<Double, Vec3> before = keys.floorEntry(seconds);
+			Map.Entry<Double, Vec3> after = keys.ceilingEntry(seconds);
+			if (before == null || after == null) {
+				return (before == null ? after : before).getValue();
+			}
+			double between = after.getKey() - before.getKey();
+			return between == 0 ? before.getValue()
+					: before.getValue().lerp(after.getValue(), (seconds - before.getKey()) / between);
+		}));
+	}
+
+	private static double highest(List<Vector3d> corners) {
+		return corners.stream().mapToDouble(Vector3d::y).max().orElseThrow();
+	}
+
 	/* The files' X is turned around here, as GeckoLib does on loading them. */
 
-	private static Matrix4d place(GeometryBone bone, Map<String, GeometryBone> bones) {
-		Matrix4d parent = bone.parent() == null ? new Matrix4d() : place(bones.get(bone.parent()), bones);
-		return parent.mul(turned(bone.pivot(), bone.rotation()));
+	/** Where every corner of every cube is, with the bones turned this far from how they rest. */
+	private static List<Vector3d> corners(GeometryDefinition geometry, Map<String, Vec3> turns) {
+		Map<String, GeometryBone> bones = Arrays.stream(geometry.bones())
+				.collect(Collectors.toMap(GeometryBone::name, Function.identity()));
+		List<Vector3d> corners = new ArrayList<>();
+		for (GeometryBone bone : geometry.bones()) {
+			Matrix4d place = place(bone, bones, turns);
+			for (GeometryCube cube : CreatureFiles.cubes(bone)) {
+				Matrix4d cubePlace = new Matrix4d(place).mul(turned(cube.pivot(), cube.rotation()));
+				for (int number = 0; number < 8; number++) {
+					corners.add(cubePlace.transformPosition(corner(cube, number)));
+				}
+			}
+		}
+		return corners;
+	}
+
+	private static Matrix4d place(GeometryBone bone, Map<String, GeometryBone> bones, Map<String, Vec3> turns) {
+		Matrix4d parent = bone.parent() == null ? new Matrix4d() : place(bones.get(bone.parent()), bones, turns);
+		Vec3 atRest = bone.rotation() == null ? Vec3.ZERO : bone.rotation();
+		return parent.mul(turned(bone.pivot(), atRest.add(turns.getOrDefault(bone.name(), Vec3.ZERO))));
 	}
 
 	private static Matrix4d turned(Vec3 pivot, Vec3 rotation) {

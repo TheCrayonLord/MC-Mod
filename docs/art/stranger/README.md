@@ -2,12 +2,13 @@
 
 **A proposal, waiting for Levi's approval.** There are three forms: `hat_and_coat`, `almost_villager` and
 `tall_pale`. None of them has a face: the first is in the hat's shadow, the second has only a villager's brow,
-and the third has nothing.
+and the third is a
+person drawn too tall and rubbed blank.
 
 To change a form, edit `tools/make_stranger_assets.py` and run it, then `python3 tools/render_creature.py stranger`.
 The first writes the models, textures and animations that the game loads, and the second draws the pictures below.
 Don't edit the written files by hand. The heights must stay within `StrangerForm.height()`, and the script stops
-if they don't.
+if they don't. The widths must stay within `StrangerForm.halfWidth()`, which the unit tests check.
 
 ## Drawn from the game's files
 
@@ -35,6 +36,5 @@ The trees and the house were placed for the pictures.
 | `in-game-window-by-day.png` | The same at noon, with another form |
 | `in-game-forms.png` | The three forms in the open, where the game itself never puts them |
 
-Seen in the game: all three forms, standing and at rest; the hat and coat leaning to both sides.
-Not verified on a client: how smoothly the slip looks in motion, the other two forms while they slip, and any
-real graphics card.
+Seen in the game: all three forms, at rest and leaning to both sides.
+Not verified on a client: how smoothly the slip looks in motion, and any real graphics card.
