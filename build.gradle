@@ -76,3 +76,11 @@ java {
 test {
 	useJUnitPlatform()
 }
+
+// The mod writes its defaults to a settings file that outlives the run, and the tests check the current ones.
+tasks.named('runGameTest') {
+	def settingsFile = layout.buildDirectory.file('run/gameTest/config/eldritchhorror.json')
+	doFirst {
+		settingsFile.get().asFile.delete()
+	}
+}

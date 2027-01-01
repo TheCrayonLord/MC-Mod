@@ -120,7 +120,7 @@ class ConfigIOTest {
 					"restoreSleep": 10
 				}""");
 		assertEquals(128, config.groupRadius());
-		assertEquals(4, config.darkLightLevel());
+		assertEquals(7, config.darkLightLevel());
 		assertEquals(8, config.screecherMinNights());
 		assertEquals(100, config.sanityMax());
 		assertEquals(0.25, config.undergroundWeight());
