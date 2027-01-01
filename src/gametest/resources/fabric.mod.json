@@ -22,7 +22,9 @@
 			"io.github.thecrayonlord.eldritchhorror.gametest.GauntDropPointGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.NightGauntGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.GauntDirectorGameTest",
-			"io.github.thecrayonlord.eldritchhorror.gametest.WardingLanternGameTest"
+			"io.github.thecrayonlord.eldritchhorror.gametest.WardingLanternGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.ShorelineGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.DeepOneGameTest"
 		]
 	},
 	"depends": {

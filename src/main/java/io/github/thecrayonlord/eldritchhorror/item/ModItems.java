@@ -35,6 +35,9 @@ public final class ModItems {
 	/** What a night-gaunt leaves when a player kills it. */
 	public static final Item GAUNT_HIDE = create("gaunt_hide", Item::new, new Item.Properties());
 
+	/** What a Deep One leaves when it dies. It has no use yet. */
+	public static final Item DEEP_SCALE = create("deep_scale", Item::new, new Item.Properties());
+
 	/** Placed, it holds night-gaunts back. In the hand it does nothing. */
 	public static final Item WARDING_LANTERN = create("warding_lantern",
 			properties -> new BlockItem(ModBlocks.WARDING_LANTERN, properties),

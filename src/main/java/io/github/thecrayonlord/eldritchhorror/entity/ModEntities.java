@@ -16,6 +16,8 @@ public final class ModEntities {
 			EldritchHorror.id("stranger"));
 	private static final ResourceKey<EntityType<?>> NIGHT_GAUNT_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
 			EldritchHorror.id("night_gaunt"));
+	private static final ResourceKey<EntityType<?>> DEEP_ONE_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
+			EldritchHorror.id("deep_one"));
 
 	/**
 	 * Just under 5 blocks tall, as pathfinding rounds its height up to whole blocks. It is never
@@ -54,6 +56,16 @@ public final class ModEntities {
 					.notInPeaceful()
 					.build(NIGHT_GAUNT_KEY));
 
+	/** Under 2 blocks tall and 1 wide, so that it fits wherever a player does. Saved with the world, unlike the others. */
+	public static final EntityType<DeepOneEntity> DEEP_ONE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+			DEEP_ONE_KEY, EntityType.Builder.of(DeepOneEntity::new, MobCategory.MONSTER)
+					.sized(0.7F, 1.9F)
+					.eyeHeight(1.6F)
+					.clientTrackingRange(8)
+					.noLootTable()
+					.notInPeaceful()
+					.build(DEEP_ONE_KEY));
+
 	private ModEntities() {
 	}
 
@@ -61,5 +73,6 @@ public final class ModEntities {
 	public static void register() {
 		FabricDefaultAttributeRegistry.register(SCREECHER, ScreecherEntity.createAttributes(EldritchHorror.config()));
 		FabricDefaultAttributeRegistry.register(NIGHT_GAUNT, NightGauntEntity.createAttributes(EldritchHorror.config()));
+		FabricDefaultAttributeRegistry.register(DEEP_ONE, DeepOneEntity.createAttributes(EldritchHorror.config()));
 	}
 }

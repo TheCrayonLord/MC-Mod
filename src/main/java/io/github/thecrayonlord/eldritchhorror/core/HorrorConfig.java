@@ -206,7 +206,9 @@ public record HorrorConfig(
 		int deepOneGrudgeMax,
 		double deepOneGrudgeHaste,
 		/* Within this many blocks and in view, one counts as seeing a horror. */
-		int deepOneHorrorDistance) {
+		int deepOneHorrorDistance,
+		/* How long one that has nobody to hunt waits under water before it is gone. */
+		int deepOnePatienceSeconds) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -277,7 +279,7 @@ public record HorrorConfig(
 				3, 240, 600, 5, 2, 96, 48, 24, 30.0, 0.5, 0.9, 1.5, 8, 16, 12, 10, 18, 120, 220, 3, 9, 10.0, 30, 64, 10, 60,
 				0, 2, 12, 8,
 				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 32, 20, 40, 64, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
-				1, 4, 0.15, 16);
+				1, 4, 0.15, 16, 30);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -589,7 +591,8 @@ public record HorrorConfig(
 				between(deepOneGrudgePerKill, 0, 8, d.deepOneGrudgePerKill),
 				between(deepOneGrudgeMax, 0, 16, d.deepOneGrudgeMax),
 				between(deepOneGrudgeHaste, 0, MAX_DEEP_ONE_GRUDGE_HASTE, d.deepOneGrudgeHaste),
-				between(deepOneHorrorDistance, 0, 64, d.deepOneHorrorDistance));
+				between(deepOneHorrorDistance, 0, 64, d.deepOneHorrorDistance),
+				between(deepOnePatienceSeconds, 1, 600, d.deepOnePatienceSeconds));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {

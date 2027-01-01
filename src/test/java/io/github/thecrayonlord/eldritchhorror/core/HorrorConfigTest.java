@@ -162,6 +162,7 @@ class HorrorConfigTest {
 		assertEquals(4, c.deepOneGrudgeMax());
 		assertEquals(0.15, c.deepOneGrudgeHaste());
 		assertEquals(16, c.deepOneHorrorDistance());
+		assertEquals(30, c.deepOnePatienceSeconds());
 	}
 
 	@Test
@@ -238,7 +239,8 @@ class HorrorConfigTest {
 				"deepOneSpawnMaxDistance, 96", "deepOneMinWaterSize, 1024", "deepOneLandRange, 96", "deepOneHealth, 1024",
 				"deepOneDamage, 100", "deepOneLandSpeed, 1", "deepOneSwimSpeed, 5", "deepOneFollowRange, 96",
 				"deepOnePull, 2", "deepOneAirDrainSeconds, 15", "deepOneScaleMax, 8", "deepOneIdolChance, 1",
-				"deepOneGrudgePerKill, 8", "deepOneGrudgeMax, 16", "deepOneHorrorDistance, 64"})
+				"deepOneGrudgePerKill, 8", "deepOneGrudgeMax, 16", "deepOneHorrorDistance, 64",
+				"deepOnePatienceSeconds, 600"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -480,7 +482,8 @@ class HorrorConfigTest {
 			"deepOneLandSpeed, 0.05, 0.04", "deepOneSwimSpeed, 0.1, 0.09", "deepOneFollowRange, 8, 7",
 			"deepOnePull, 0, -0.1", "deepOneAirDrainSeconds, 0, -1", "deepOneScaleMin, 0, -1", "deepOneScaleMax, 0, -1",
 			"deepOneIdolChance, 0, -0.1", "deepOneGrudgePerKill, 0, -1", "deepOneGrudgeMax, 0, -1",
-			"deepOneGrudgeHaste, 0, -0.01", "deepOneHorrorDistance, 0, -1"})
+			"deepOneGrudgeHaste, 0, -0.01", "deepOneHorrorDistance, 0, -1",
+			"deepOnePatienceSeconds, 1, 0"})
 	void sanitizedReplacesDeepOneValuesBelowTheirLimit(String field, double limit, double below) {
 		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
 		JsonObject json = GSON.fromJson("{\"deepOneMinSeconds\": 10, \"deepOneGroupMin\": 1, \"deepOneRaidMin\": 1, "

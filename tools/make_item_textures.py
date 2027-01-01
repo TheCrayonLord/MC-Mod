@@ -77,6 +77,25 @@ def gaunt_hide():
     return pixels
 
 
+def deep_scale():
+    """One broad fish scale, dark green with paler growth rings and a wet glint, its root torn ragged."""
+    edge, scale, ring, glint = (14, 30, 32, 255), (38, 72, 66, 255), (62, 104, 88, 255), (164, 204, 180, 255)
+    spans = {2: (6, 7), 3: (5, 10), 4: (4, 11), 5: (3, 12), 6: (2, 13), 7: (2, 13), 8: (2, 13), 9: (2, 13),
+             10: (3, 12), 11: (3, 12), 12: (4, 11), 13: (6, 9)}
+    pixels = [[CLEAR] * SIZE for _ in range(SIZE)]
+    for y, (left, right) in spans.items():
+        for x in range(left, right + 1):
+            outside = any(not spans.get(y + dy, (SIZE, 0))[0] <= x <= spans.get(y + dy, (SIZE, 0))[1] for dy in (-1, 1))
+            from_root = math.hypot(x - 7.5, y - 2)
+            if x in (left, right) or outside:
+                pixels[y][x] = edge
+            elif x in (4, 5) and 6 <= y <= 8 and x + y <= 12:
+                pixels[y][x] = glint
+            else:
+                pixels[y][x] = ring if int(from_root) % 3 == 1 else scale
+    return pixels
+
+
 # The warding lantern: frame and its worn edges, hide and the sheen on it, and the light from its rim to its heart.
 LANTERN_COLORS = {
     ".": CLEAR,
@@ -138,5 +157,6 @@ def warding_lantern_item():
 write_png(OUT / "item/strange_sinew.png", strange_sinew())
 write_png(OUT / "item/torn_page.png", torn_page())
 write_png(OUT / "item/gaunt_hide.png", gaunt_hide())
+write_png(OUT / "item/deep_scale.png", deep_scale())
 write_png(OUT / "item/warding_lantern.png", warding_lantern_item())
 write_png(OUT / "block/warding_lantern.png", warding_lantern_block())
