@@ -3,7 +3,8 @@
 	"package": "io.github.thecrayonlord.eldritchhorror.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"AvatarRendererMixin"
+		"AvatarRendererMixin",
+		"BoatControlMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

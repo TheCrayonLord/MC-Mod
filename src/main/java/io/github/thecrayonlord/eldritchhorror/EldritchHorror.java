@@ -6,11 +6,13 @@ import io.github.thecrayonlord.eldritchhorror.core.ConfigIO;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
+import io.github.thecrayonlord.eldritchhorror.net.BoatHoldPayload;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
 import io.github.thecrayonlord.eldritchhorror.net.StrangerPayload;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
+import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
@@ -50,6 +52,7 @@ public class EldritchHorror implements ModInitializer {
 		ModEntities.register();
 		PhantomPayload.register();
 		StrangerPayload.register();
+		BoatHoldPayload.register();
 		NightTracker.register();
 		Omens.register();
 		SanityTicker.register();
@@ -58,6 +61,7 @@ public class EldritchHorror implements ModInitializer {
 		StrangerDirector.register();
 		GauntDirector.register();
 		DeepOneDirector.register();
+		KrakenDirector.register();
 		EldritchCommand.register();
 		LOG.info("Eldritch Horror initialised");
 	}

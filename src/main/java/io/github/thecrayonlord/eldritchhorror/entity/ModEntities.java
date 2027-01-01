@@ -18,6 +18,10 @@ public final class ModEntities {
 			EldritchHorror.id("night_gaunt"));
 	private static final ResourceKey<EntityType<?>> DEEP_ONE_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
 			EldritchHorror.id("deep_one"));
+	private static final ResourceKey<EntityType<?>> KRAKEN_TENTACLE_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
+			EldritchHorror.id("kraken_tentacle"));
+	private static final ResourceKey<EntityType<?>> KRAKEN_SHADOW_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
+			EldritchHorror.id("kraken_shadow"));
 
 	/**
 	 * Just under 5 blocks tall, as pathfinding rounds its height up to whole blocks. It is never
@@ -66,6 +70,35 @@ public final class ModEntities {
 					.notInPeaceful()
 					.build(DEEP_ONE_KEY));
 
+	/**
+	 * It stands in a ring round a boat, and must be wide enough to be struck from the seats. It is not saved, which
+	 * also keeps anyone from riding it or giving it a name.
+	 */
+	public static final EntityType<KrakenTentacleEntity> KRAKEN_TENTACLE = Registry.register(
+			BuiltInRegistries.ENTITY_TYPE, KRAKEN_TENTACLE_KEY,
+			EntityType.Builder.<KrakenTentacleEntity>of(KrakenTentacleEntity::new, MobCategory.MISC)
+					.sized(1.8F, 4.0F)
+					.clientTrackingRange(8)
+					.fireImmune()
+					.noSave()
+					.noSummon()
+					.noLootTable()
+					.notInPeaceful()
+					.build(KRAKEN_TENTACLE_KEY));
+
+	/** As with the tentacles, nobody can ride it or name it, as it is not saved. */
+	public static final EntityType<KrakenShadowEntity> KRAKEN_SHADOW = Registry.register(
+			BuiltInRegistries.ENTITY_TYPE, KRAKEN_SHADOW_KEY,
+			EntityType.Builder.<KrakenShadowEntity>of(KrakenShadowEntity::new, MobCategory.MISC)
+					.sized(6.0F, 2.0F)
+					.clientTrackingRange(8)
+					.fireImmune()
+					.noSave()
+					.noSummon()
+					.noLootTable()
+					.notInPeaceful()
+					.build(KRAKEN_SHADOW_KEY));
+
 	private ModEntities() {
 	}
 
@@ -74,5 +107,7 @@ public final class ModEntities {
 		FabricDefaultAttributeRegistry.register(SCREECHER, ScreecherEntity.createAttributes(EldritchHorror.config()));
 		FabricDefaultAttributeRegistry.register(NIGHT_GAUNT, NightGauntEntity.createAttributes(EldritchHorror.config()));
 		FabricDefaultAttributeRegistry.register(DEEP_ONE, DeepOneEntity.createAttributes(EldritchHorror.config()));
+		FabricDefaultAttributeRegistry.register(KRAKEN_TENTACLE,
+				KrakenTentacleEntity.createAttributes(EldritchHorror.config()));
 	}
 }

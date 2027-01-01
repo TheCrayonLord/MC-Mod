@@ -5,6 +5,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
+import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
@@ -217,14 +218,15 @@ public class CommandGameTest {
 			GauntDirector.setTicksUntilNext(player, 90 * 20 + 1);
 			DeepOneDirector.setTicksUntilNext(player, 100 * 20);
 			DeepOneDirector.setGrudge(player, 2);
+			KrakenDirector.setTicksUntilNext(player, 70 * 20 + 1);
 			Replies replies = new Replies();
 			CommandSourceStack self = player.createCommandSourceStack()
 					.withSource(replies)
 					.withPermission(LevelBasedPermissionSet.GAMEMASTER);
 			helper.assertTrue(accepts(self, "eldritch status"), "status of oneself");
 			helper.assertTrue(accepts(self, "eldritch status " + name), "status by name");
-			helper.assertValueEqual(replies.received.size(), 8, "lines of reply");
-			for (int i = 0; i < 8; i += 4) {
+			helper.assertValueEqual(replies.received.size(), 10, "lines of reply");
+			for (int i = 0; i < 10; i += 5) {
 				TranslatableContents reply = replies.received.get(i);
 				helper.assertValueEqual(reply.getKey(), "commands.eldritchhorror.status", "reply");
 				Object[] args = reply.getArgs();
@@ -247,6 +249,11 @@ public class CommandGameTest {
 				helper.assertValueEqual(deepOnes.getArgs()[1], 2, "grudge");
 				helper.assertValueEqual(deepOnes.getArgs()[2], (int) Math.round(
 						100 * (1 - 2 * EldritchHorror.config().deepOneGrudgeHaste())), "seconds until the next raid");
+
+				TranslatableContents kraken = replies.received.get(i + 4);
+				helper.assertValueEqual(kraken.getKey(), "commands.eldritchhorror.status.kraken", "fifth line");
+				helper.assertValueEqual(kraken.getArgs()[1], 71, "seconds afloat until the next encounter");
+				helper.assertValueEqual(kraken.getArgs()[2], 0, "seconds of grace");
 			}
 		});
 	}
@@ -305,7 +312,8 @@ public class CommandGameTest {
 					"eldritch screecher summon " + name, "eldritch screecher visit " + name,
 					"eldritch screecher dismiss", "eldritch stranger appear " + name,
 					"eldritch stranger window " + name, "eldritch gaunt summon " + name,
-					"eldritch deepone raid " + name, "eldritch deepone grudge " + name + " 1");
+					"eldritch deepone raid " + name, "eldritch deepone grudge " + name + " 1",
+					"eldritch kraken rise " + name, "eldritch kraken end " + name);
 			Replies replies = new Replies();
 			// The player as they are, and one permission level short.
 			List<CommandSourceStack> sources = List.of(

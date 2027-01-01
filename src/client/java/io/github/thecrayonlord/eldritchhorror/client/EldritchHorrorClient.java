@@ -15,6 +15,7 @@ public class EldritchHorrorClient implements ClientModInitializer {
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.DEEP_ONE, DeepOneRenderer::new);
 		PhantomManager.register();
 		StrangerManager.register();
+		BoatHold.register();
 		EldritchHorror.LOG.info("Eldritch Horror client initialised");
 	}
 }

@@ -52,6 +52,9 @@ public final class ModItems {
 	/** What a Deep One seldom leaves when it dies. */
 	public static final Item SEA_IDOL = create("sea_idol", SeaIdolItem::new, new Item.Properties().stacksTo(1));
 
+	/** What a tentacle of the kraken leaves when it is cut. It has no use yet. */
+	public static final Item KRAKEN_TENDON = create("kraken_tendon", Item::new, new Item.Properties());
+
 	/** Placed, it holds night-gaunts back. In the hand it does nothing. */
 	public static final Item WARDING_LANTERN = create("warding_lantern",
 			properties -> new BlockItem(ModBlocks.WARDING_LANTERN, properties),

@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.world;
 
+import java.util.OptionalDouble;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
@@ -38,6 +39,27 @@ public final class DeepWater {
 			depth++;
 		}
 		return depth;
+	}
+
+	/**
+	 * How high the surface of the water is here, within a block of this height. Empty if there is none, or if
+	 * something solid lies on it.
+	 */
+	public static OptionalDouble surfaceNear(ServerLevel level, double x, double y, double z) {
+		BlockPos.MutableBlockPos pos = BlockPos.containing(x, y + 1, z).mutable();
+		if (!isLoaded(level, pos)) {
+			return OptionalDouble.empty();
+		}
+		for (int i = 0; i < 3; i++, pos.move(0, -1, 0)) {
+			BlockState state = level.getBlockState(pos);
+			if (state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(level, pos).isEmpty()) {
+				BlockState above = level.getBlockState(pos.above());
+				return above.getFluidState().isEmpty() && above.getCollisionShape(level, pos.above()).isEmpty()
+						? OptionalDouble.of(pos.getY() + state.getFluidState().getHeight(level, pos))
+						: OptionalDouble.empty();
+			}
+		}
+		return OptionalDouble.empty();
 	}
 
 	private static boolean isFullOfWater(ServerLevel level, BlockPos pos) {

@@ -8,6 +8,7 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.StageRules;
 import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
+import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
@@ -71,7 +72,8 @@ public final class EldritchCommand {
 				.then(screecher())
 				.then(stranger())
 				.then(gaunt())
-				.then(deepOne(config));
+				.then(deepOne(config))
+				.then(kraken());
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> screecher() {
@@ -136,6 +138,28 @@ public final class EldritchCommand {
 		return reply(source, Component.translatable(KEY + "deepone.grudge", p.getDisplayName(), grudge));
 	}
 
+	private static LiteralArgumentBuilder<CommandSourceStack> kraken() {
+		return Commands.literal("kraken")
+				.then(Commands.literal("rise")
+						.then(Commands.argument(PLAYER, EntityArgument.player())
+								.executes(c -> raiseKraken(c.getSource(), player(c)))))
+				.then(Commands.literal("end")
+						.then(Commands.argument(PLAYER, EntityArgument.player())
+								.executes(c -> endKraken(c.getSource(), player(c)))));
+	}
+
+	private static int raiseKraken(CommandSourceStack source, ServerPlayer p) {
+		return KrakenDirector.rise(p)
+				? reply(source, Component.translatable(KEY + "kraken.rise", p.getDisplayName()))
+				: fail(source, Component.translatable(KEY + "kraken.no_boat", p.getDisplayName()));
+	}
+
+	private static int endKraken(CommandSourceStack source, ServerPlayer p) {
+		return KrakenDirector.end(p)
+				? reply(source, Component.translatable(KEY + "kraken.end"))
+				: fail(source, Component.translatable(KEY + "kraken.none", p.getDisplayName()));
+	}
+
 	private static int showStranger(CommandSourceStack source, ServerPlayer p) {
 		return strangerReply(source, p, StrangerDirector.appear(p), "watching", "no_cover");
 	}
@@ -190,8 +214,11 @@ public final class EldritchCommand {
 				Math.ceilDiv(StrangerDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
 		reply(source, Component.translatable(KEY + "status.gaunt", p.getDisplayName(),
 				Math.ceilDiv(GauntDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
-		return reply(source, Component.translatable(KEY + "status.deepone", p.getDisplayName(),
+		reply(source, Component.translatable(KEY + "status.deepone", p.getDisplayName(),
 				DeepOneDirector.grudge(p), Math.ceilDiv(DeepOneDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
+		return reply(source, Component.translatable(KEY + "status.kraken", p.getDisplayName(),
+				Math.ceilDiv(KrakenDirector.ticksUntilNext(p), TICKS_PER_SECOND),
+				Math.ceilDiv(KrakenDirector.graceLeft(p), TICKS_PER_SECOND)));
 	}
 
 	/** Also drops any pending omen, which would otherwise move them up a stage at the next dusk. */

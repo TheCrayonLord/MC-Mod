@@ -96,6 +96,27 @@ def deep_scale():
     return pixels
 
 
+def kraken_tendon():
+    """One thick, pale cord that bends back on itself, with a wet sheen along it and both ends torn red."""
+    shade, cord, sheen, torn = (74, 62, 92, 255), (150, 132, 158, 255), (214, 202, 214, 255), (122, 38, 52, 255)
+    pixels = [[CLEAR] * SIZE for _ in range(SIZE)]
+    steps = 60
+    for layer, radius in ((shade, 2.0), (cord, 1.3)):
+        for step in range(steps + 1):
+            along = step / steps
+            x, y = 2.5 + 10.5 * along, 7.5 - 4.5 * math.sin(along * 2 * math.pi)
+            ragged = along < 0.08 or along > 0.92
+            for py in range(SIZE):
+                for px in range(SIZE):
+                    if math.hypot(px - x, py - y) <= radius:
+                        pixels[py][px] = torn if ragged and layer == cord else layer
+    for step in range(8, steps - 8):
+        along = step / steps
+        if step % 7 < 4:
+            pixels[round(6.9 - 4.5 * math.sin(along * 2 * math.pi))][round(2.5 + 10.5 * along)] = sheen
+    return pixels
+
+
 def sea_idol():
     """A squat, hunched figure of green-black stone on a worn base, with two pale eyes and the stain of salt."""
     colors = {".": CLEAR, "e": (12, 24, 26, 255), "s": (36, 62, 58, 255), "l": (66, 100, 88, 255),
@@ -183,6 +204,7 @@ write_png(OUT / "item/strange_sinew.png", strange_sinew())
 write_png(OUT / "item/torn_page.png", torn_page())
 write_png(OUT / "item/gaunt_hide.png", gaunt_hide())
 write_png(OUT / "item/deep_scale.png", deep_scale())
+write_png(OUT / "item/kraken_tendon.png", kraken_tendon())
 write_png(OUT / "item/sea_idol.png", sea_idol())
 write_png(OUT / "item/warding_lantern.png", warding_lantern_item())
 write_png(OUT / "block/warding_lantern.png", warding_lantern_block())

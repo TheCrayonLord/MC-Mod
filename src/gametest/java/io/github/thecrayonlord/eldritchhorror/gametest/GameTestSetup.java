@@ -2,6 +2,7 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
+import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import io.github.thecrayonlord.eldritchhorror.world.WorldHorror;
 import java.util.HashSet;
@@ -13,9 +14,9 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 /**
  * Prepares the game test world. The mod's directors run there during every test, so the next visit
- * and each player's next sighting of the stranger, next night-gaunt and next raid of Deep Ones are put out of
- * reach: only tests of visits bring a visit near, and they put it back, and only tests of the others bring
- * those near.
+ * and each player's next sighting of the stranger, next night-gaunt, next raid of Deep Ones and next encounter with
+ * the kraken are put out of reach: only tests of visits bring a visit near, and they put it back, and only tests
+ * of the others bring those near.
  */
 public class GameTestSetup implements ModInitializer {
 	@Override
@@ -34,6 +35,7 @@ public class GameTestSetup implements ModInitializer {
 				StrangerDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
 				GauntDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
 				DeepOneDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
+				KrakenDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
 			}
 		});
 	}

@@ -1,0 +1,308 @@
+package io.github.thecrayonlord.eldritchhorror.entity;
+
+import com.geckolib.animatable.GeoEntity;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.util.GeckoLibUtil;
+import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.item.ModItems;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * One tentacle of the kraken, which stands where it rose and can be cut. It hurts nobody, and only players can
+ * hurt it. What it does is decided by whoever runs the encounter, with {@link #tend}. Left alone, it sinks.
+ *
+ * <p>It is no mob, so it has no mind, cannot be leashed, and does not despawn.
+ */
+public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
+	/** What it is seen to do. Its health is no part of this: one that is cut sinks as any other does. */
+	public enum State {
+		/** Coming up out of the water. It has hold of the boat already, if that is within its reach. */
+		RISING,
+		/** Up, and winding itself about the boat. */
+		SWAYING,
+		/** Crushing the boat. */
+		GRIPPING,
+		/** Going down. It is removed at the end of that, and can no longer be hit. */
+		SINKING
+	}
+
+	/** How long one takes to go down. */
+	public static final int SINK_TICKS = 20;
+	/** How long it waits to be tended again before it takes its encounter to be over. */
+	private static final int FORGOTTEN_TICKS = 20;
+	/**
+	 * How much farther out than its own box it can be struck. It bends in over the boat, and with this those in the
+	 * boat can strike it from their seats, even if the boat drifted a little before it was held.
+	 */
+	private static final float PICK_RADIUS = 0.6F;
+	private static final int BLEND_TICKS = 5;
+	private static final RawAnimation RISE = RawAnimation.begin().thenPlayAndHold("rise");
+	private static final RawAnimation SWAY = RawAnimation.begin().thenLoop("sway");
+	private static final RawAnimation GRIP = RawAnimation.begin().thenLoop("grip");
+	private static final RawAnimation SINK = RawAnimation.begin().thenPlayAndHold("sink");
+
+	private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(KrakenTentacleEntity.class,
+			EntityDataSerializers.INT);
+	/** Where the boat is, from where this stands: with fewer digits to lose than in a place in the world. */
+	private static final EntityDataAccessor<Vector3fc> TO_BOAT = SynchedEntityData.defineId(KrakenTentacleEntity.class,
+			EntityDataSerializers.VECTOR3);
+
+	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
+	private int ticksAlone;
+	private int ticksSinking;
+	private int tendonMin;
+	private int tendonMax;
+
+	public KrakenTentacleEntity(EntityType<? extends KrakenTentacleEntity> type, Level level) {
+		super(type, level);
+		noPhysics = true;
+		setNoGravity(true);
+	}
+
+	public static AttributeSupplier.Builder createAttributes(HorrorConfig c) {
+		return createLivingAttributes()
+				.add(Attributes.MAX_HEALTH, c.krakenTentacleHealth())
+				.add(Attributes.KNOCKBACK_RESISTANCE, 1);
+	}
+
+	/** To be called before it is added to the world, whose settings these need not be. */
+	public void prepare(HorrorConfig c) {
+		getAttribute(Attributes.MAX_HEALTH).setBaseValue(c.krakenTentacleHealth());
+		setHealth(getMaxHealth());
+		tendonMin = c.krakenTendonMin();
+		tendonMax = c.krakenTendonMax();
+	}
+
+	@Override
+	protected void defineSynchedData(SynchedEntityData.Builder data) {
+		super.defineSynchedData(data);
+		data.define(STATE, State.RISING.ordinal());
+		data.define(TO_BOAT, new Vector3f());
+	}
+
+	/* What it does */
+
+	public State state() {
+		return State.values()[entityData.get(STATE)];
+	}
+
+	/** Where the boat is that it goes for. */
+	public Vec3 boatPosition() {
+		return position().add(new Vec3(entityData.get(TO_BOAT)));
+	}
+
+	/** To be called every tick while it has a part in an encounter. */
+	public void tend(Vec3 boat, State doing) {
+		ticksAlone = 0;
+		if (state() == State.SINKING) {
+			return;
+		}
+		entityData.set(STATE, doing.ordinal());
+		Vec3 toBoat = boat.subtract(position());
+		entityData.set(TO_BOAT, toBoat.toVector3f());
+		float yaw = (float) Math.toDegrees(Math.atan2(-toBoat.x, toBoat.z));
+		setYRot(yaw);
+		setYBodyRot(yaw);
+		setYHeadRot(yaw);
+	}
+
+	/** Has it go down and be gone. */
+	public void sink() {
+		entityData.set(STATE, State.SINKING.ordinal());
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		// One that is cut is removed as the dead are.
+		if (level().isClientSide() || isDeadOrDying()) {
+			return;
+		}
+		if (++ticksAlone > FORGOTTEN_TICKS) {
+			sink();
+		}
+		if (state() == State.SINKING && ++ticksSinking >= SINK_TICKS) {
+			discard();
+		}
+	}
+
+	/* Being cut */
+
+	@Override
+	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+		boolean byPlayer = source.getEntity() instanceof Player;
+		return state() != State.SINKING && (byPlayer || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))
+				&& super.hurtServer(level, source, damage);
+	}
+
+	@Override
+	public void die(DamageSource source) {
+		super.die(source);
+		sink();
+	}
+
+	/** It goes down whole, without the puff of smoke that mobs leave. */
+	@Override
+	protected void tickDeath() {
+		if (++deathTime >= SINK_TICKS && !level().isClientSide() && !isRemoved()) {
+			remove(RemovalReason.KILLED);
+		}
+	}
+
+	@Override
+	protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean killedByPlayer) {
+		super.dropCustomDeathLoot(level, source, killedByPlayer);
+		int tendons = random.nextIntBetweenInclusive(tendonMin, tendonMax);
+		if (tendons > 0) {
+			spawnAtLocation(level, new ItemStack(ModItems.KRAKEN_TENDON, tendons));
+		}
+	}
+
+	@Override
+	public boolean isPickable() {
+		return super.isPickable() && state() != State.SINKING;
+	}
+
+	@Override
+	public float getPickRadius() {
+		return PICK_RADIUS;
+	}
+
+	/* The game's own sounds for these are those of a person. Its own are still to come. */
+
+	@Override
+	protected @Nullable SoundEvent getHurtSound(DamageSource source) {
+		return null;
+	}
+
+	@Override
+	protected @Nullable SoundEvent getDeathSound() {
+		return null;
+	}
+
+	/* It stays where it is */
+
+	@Override
+	public void travel(Vec3 input) {
+	}
+
+	@Override
+	public void knockback(double power, double x, double z, DamageSource source, float damage, boolean comesFromEffect) {
+	}
+
+	@Override
+	public boolean isPushable() {
+		return false;
+	}
+
+	@Override
+	protected void pushEntities() {
+	}
+
+	@Override
+	public void push(double x, double y, double z) {
+	}
+
+	@Override
+	public void push(Entity other) {
+	}
+
+	@Override
+	public boolean isPushedByFluid() {
+		return false;
+	}
+
+	@Override
+	public PushReaction getPistonPushReaction() {
+		return PushReaction.IGNORE_ENTITY;
+	}
+
+	@Override
+	public boolean isIgnoringBlockTriggers() {
+		return true;
+	}
+
+	@Override
+	public boolean canUsePortal(boolean ignorePassenger) {
+		return false;
+	}
+
+	/* Nothing else can be done with it. That it cannot be ridden, named or saved also follows from its type not being saved. */
+
+	@Override
+	protected boolean couldAcceptPassenger() {
+		return false;
+	}
+
+	@Override
+	protected boolean canRide(Entity vehicle) {
+		return false;
+	}
+
+	@Override
+	public void setCustomName(@Nullable Component name) {
+	}
+
+	/** So that no mob goes for it. */
+	@Override
+	public boolean canBeSeenAsEnemy() {
+		return false;
+	}
+
+	@Override
+	public boolean attackable() {
+		return false;
+	}
+
+	@Override
+	public boolean canBreatheUnderwater() {
+		return true;
+	}
+
+	@Override
+	public HumanoidArm getMainArm() {
+		return HumanoidArm.RIGHT;
+	}
+
+	/* How it is shown */
+
+	@Override
+	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+		controllers.add(new AnimationController<KrakenTentacleEntity>("movement", BLEND_TICKS,
+				test -> test.setAndContinue(switch (test.animatable().state()) {
+					case RISING -> RISE;
+					case SWAYING -> SWAY;
+					case GRIPPING -> GRIP;
+					case SINKING -> SINK;
+				})));
+	}
+
+	@Override
+	public AnimatableInstanceCache getAnimatableInstanceCache() {
+		return animations;
+	}
+}
