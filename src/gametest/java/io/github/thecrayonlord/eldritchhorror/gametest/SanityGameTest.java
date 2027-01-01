@@ -69,14 +69,17 @@ public class SanityGameTest {
 	@GameTest
 	public void sleepRestores(GameTestHelper helper) {
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		atTime(helper, MIDNIGHT, () -> {
-			NightTracker.tick(player);
-			setSanity(player, 40);
-			helper.setTime(DAWN);
-			NightTracker.sleptThrough(player);
-			helper.assertValueEqual(sanity(player), 75.0, "sanity after sleeping");
-		});
-		TestPlayers.leave(player);
+		try {
+			atTime(helper, MIDNIGHT, () -> {
+				NightTracker.tick(player);
+				setSanity(player, 40);
+				helper.setTime(DAWN);
+				NightTracker.sleptThrough(player);
+				helper.assertValueEqual(sanity(player), 75.0, "sanity after sleeping");
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
 		helper.succeed();
 	}
 
@@ -84,20 +87,23 @@ public class SanityGameTest {
 	public void effectsArePrivate(GameTestHelper helper) {
 		ServerPlayer troubled = TestPlayers.joinOnSurface(helper);
 		ServerPlayer calm = TestPlayers.joinOnSurface(helper);
-		setSanity(troubled, 10);
-		atTime(helper, MIDNIGHT, () -> {
-			takeModSounds(troubled);
-			takeModSounds(calm);
-			SanityTicker.forceEffects(troubled);
-			SanityTicker.forceEffects(calm);
-		});
-		List<String> heard = takeModSounds(troubled);
-		helper.assertValueEqual(heard.size(), 2, "sounds heard at low sanity");
-		helper.assertTrue(FALSE_SOUNDS.contains(heard.get(0)), "the first should be a small sound: " + heard);
-		helper.assertValueEqual(heard.get(1), "screech_far", "the second sound");
-		helper.assertValueEqual(takeModSounds(calm), List.of(), "sounds heard by the player beside them");
-		TestPlayers.leave(troubled);
-		TestPlayers.leave(calm);
+		try {
+			setSanity(troubled, 10);
+			atTime(helper, MIDNIGHT, () -> {
+				takeModSounds(troubled);
+				takeModSounds(calm);
+				SanityTicker.forceEffects(troubled);
+				SanityTicker.forceEffects(calm);
+			});
+			List<String> heard = takeModSounds(troubled);
+			helper.assertValueEqual(heard.size(), 2, "sounds heard at low sanity");
+			helper.assertTrue(FALSE_SOUNDS.contains(heard.get(0)), "the first should be a small sound: " + heard);
+			helper.assertValueEqual(heard.get(1), "screech_far", "the second sound");
+			helper.assertValueEqual(takeModSounds(calm), List.of(), "sounds heard by the player beside them");
+		} finally {
+			TestPlayers.leave(troubled);
+			TestPlayers.leave(calm);
+		}
 		helper.succeed();
 	}
 
@@ -105,17 +111,20 @@ public class SanityGameTest {
 	public void falseSoundsComeAtTheirIntervals(GameTestHelper helper) {
 		HorrorConfig c = EldritchHorror.config();
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		atTime(helper, MIDNIGHT, () -> {
-			helper.assertValueEqual(soundsOver(c.falseSoundMaxSeconds(), player, 80), List.of(), "sounds when sane");
+		try {
+			atTime(helper, MIDNIGHT, () -> {
+				helper.assertValueEqual(soundsOver(c.falseSoundMaxSeconds(), player, 80), List.of(), "sounds when sane");
 
-			helper.assertValueEqual(soundsOver(c.falseSoundMinSeconds() - 1, player, 60), List.of(), "sounds too early");
-			List<String> heard = soundsOver(20 * c.falseSoundMaxSeconds(), player, 60);
-			int most = 20 * c.falseSoundMaxSeconds() / c.falseSoundMinSeconds() + 1;
-			helper.assertTrue(heard.size() >= 20 && heard.size() <= most, "wrong number of sounds: " + heard.size());
-			helper.assertTrue(FALSE_SOUNDS.containsAll(heard), "only small sounds in the first tier: " + heard);
-			helper.assertTrue(heard.containsAll(FALSE_SOUNDS), "both small sounds should be heard: " + heard);
-		});
-		TestPlayers.leave(player);
+				helper.assertValueEqual(soundsOver(c.falseSoundMinSeconds() - 1, player, 60), List.of(), "sounds too early");
+				List<String> heard = soundsOver(20 * c.falseSoundMaxSeconds(), player, 60);
+				int most = 20 * c.falseSoundMaxSeconds() / c.falseSoundMinSeconds() + 1;
+				helper.assertTrue(heard.size() >= 20 && heard.size() <= most, "wrong number of sounds: " + heard.size());
+				helper.assertTrue(FALSE_SOUNDS.containsAll(heard), "only small sounds in the first tier: " + heard);
+				helper.assertTrue(heard.containsAll(FALSE_SOUNDS), "both small sounds should be heard: " + heard);
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
 		helper.succeed();
 	}
 
@@ -123,17 +132,20 @@ public class SanityGameTest {
 	public void falseScreechesComeOnlyAtNight(GameTestHelper helper) {
 		HorrorConfig c = EldritchHorror.config();
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		atTime(helper, NOON, () -> {
-			helper.assertFalse(soundsOver(2 * c.falseScreechMaxSeconds(), player, 30).contains("screech_far"),
-					"no false screech by day");
-			helper.setTime(MIDNIGHT);
-			helper.assertFalse(soundsOver(c.falseScreechMinSeconds() - 1, player, 30).contains("screech_far"),
-					"no false screech too early in the night");
-			long screeches = soundsOver(4 * c.falseScreechMaxSeconds(), player, 30).stream()
-					.filter("screech_far"::equals).count();
-			helper.assertTrue(screeches >= 4 && screeches <= 11, "wrong number of screeches: " + screeches);
-		});
-		TestPlayers.leave(player);
+		try {
+			atTime(helper, NOON, () -> {
+				helper.assertFalse(soundsOver(2 * c.falseScreechMaxSeconds(), player, 30).contains("screech_far"),
+						"no false screech by day");
+				helper.setTime(MIDNIGHT);
+				helper.assertFalse(soundsOver(c.falseScreechMinSeconds() - 1, player, 30).contains("screech_far"),
+						"no false screech too early in the night");
+				long screeches = soundsOver(4 * c.falseScreechMaxSeconds(), player, 30).stream()
+						.filter("screech_far"::equals).count();
+				helper.assertTrue(screeches >= 4 && screeches <= 11, "wrong number of screeches: " + screeches);
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
 		helper.succeed();
 	}
 
@@ -141,79 +153,88 @@ public class SanityGameTest {
 	public void falseSoundsAreNearAndAudible(GameTestHelper helper) {
 		HorrorConfig c = EldritchHorror.config();
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		setSanity(player, 30);
-		atTime(helper, MIDNIGHT, () -> {
-			TestPlayers.takeSoundsSentTo(player);
-			for (int i = 0; i < 50; i++) {
-				SanityTicker.forceEffects(player);
+		try {
+			setSanity(player, 30);
+			atTime(helper, MIDNIGHT, () -> {
+				TestPlayers.takeSoundsSentTo(player);
+				for (int i = 0; i < 50; i++) {
+					SanityTicker.forceEffects(player);
+				}
+			});
+			int heard = 0;
+			for (ClientboundSoundPacket packet : TestPlayers.takeSoundsSentTo(player)) {
+				var sound = packet.getSound().value();
+				if (!sound.location().getNamespace().equals(EldritchHorror.MOD_ID)) {
+					continue;
+				}
+				heard++;
+				boolean screech = sound.location().getPath().equals("screech_far");
+				double distance = new Vec3(packet.getX(), packet.getY(), packet.getZ()).distanceTo(player.getEyePosition());
+				// The packet rounds positions, and more coarsely far from the middle of the world.
+				helper.assertTrue(distance <= (screech ? c.falseScreechDistance() : c.falseSoundDistance()) + 1,
+						sound.location() + " is too far away: " + distance);
+				helper.assertTrue(distance < sound.getRange(packet.getVolume()),
+						sound.location() + " cannot be heard from " + distance);
 			}
-		});
-		int heard = 0;
-		for (ClientboundSoundPacket packet : TestPlayers.takeSoundsSentTo(player)) {
-			var sound = packet.getSound().value();
-			if (!sound.location().getNamespace().equals(EldritchHorror.MOD_ID)) {
-				continue;
-			}
-			heard++;
-			boolean screech = sound.location().getPath().equals("screech_far");
-			double distance = new Vec3(packet.getX(), packet.getY(), packet.getZ()).distanceTo(player.getEyePosition());
-			// The packet rounds positions, and more coarsely far from the middle of the world.
-			helper.assertTrue(distance <= (screech ? c.falseScreechDistance() : c.falseSoundDistance()) + 1,
-					sound.location() + " is too far away: " + distance);
-			helper.assertTrue(distance < sound.getRange(packet.getVolume()),
-					sound.location() + " cannot be heard from " + distance);
+			helper.assertValueEqual(heard, 100, "sounds heard");
+		} finally {
+			TestPlayers.leave(player);
 		}
-		helper.assertValueEqual(heard, 100, "sounds heard");
-		TestPlayers.leave(player);
 		helper.succeed();
 	}
 
 	@GameTest
 	public void surroundingsChangeSanity(GameTestHelper helper) {
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		atTime(helper, NOON, () -> {
-			setSanity(player, 50);
-			SanityTicker.tick(player);
-			assertClose(helper, 50 + 1.0 / 60, sanity(player), "sanity by day");
+		try {
+			atTime(helper, NOON, () -> {
+				setSanity(player, 50);
+				SanityTicker.tick(player);
+				assertClose(helper, 50 + 1.0 / 60, sanity(player), "sanity by day");
 
-			helper.setTime(MIDNIGHT);
-			setSanity(player, 50);
-			SanityTicker.tick(player);
-			assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity by night");
+				helper.setTime(MIDNIGHT);
+				setSanity(player, 50);
+				SanityTicker.tick(player);
+				assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity by night");
 
-			// Deep in the ground, the only place below sea level in the test world.
-			BlockPos eyes = helper.absolutePos(BlockPos.ZERO).atY(helper.getLevel().getMinY());
-			TestPlayers.moveTo(player, Vec3.atCenterOf(eyes).subtract(0, player.getEyeHeight(), 0));
-			setSanity(player, 50);
-			SanityTicker.tick(player);
-			assertClose(helper, 50 - 0.4 / 60, sanity(player), "sanity in the dark underground");
+				// Deep in the ground, the only place below sea level in the test world.
+				BlockPos eyes = helper.absolutePos(BlockPos.ZERO).atY(helper.getLevel().getMinY());
+				TestPlayers.moveTo(player, Vec3.atCenterOf(eyes).subtract(0, player.getEyeHeight(), 0));
+				setSanity(player, 50);
+				SanityTicker.tick(player);
+				assertClose(helper, 50 - 0.4 / 60, sanity(player), "sanity in the dark underground");
 
-			// The same spot at the bottom of open water is outdoors.
-			for (BlockPos pos : BlockPos.betweenClosed(eyes, helper.absolutePos(new BlockPos(0, -3, 0)))) {
-				helper.getLevel().setBlock(pos, Blocks.WATER.defaultBlockState(),
-						Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-			}
-			setSanity(player, 50);
-			SanityTicker.tick(player);
-			assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity under open water by night");
-		});
-		TestPlayers.leave(player);
+				// The same spot at the bottom of open water is outdoors.
+				for (BlockPos pos : BlockPos.betweenClosed(eyes, helper.absolutePos(new BlockPos(0, -3, 0)))) {
+					helper.getLevel().setBlock(pos, Blocks.WATER.defaultBlockState(),
+							Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+				}
+				setSanity(player, 50);
+				SanityTicker.tick(player);
+				assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity under open water by night");
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
 		helper.succeed();
 	}
 
 	@GameTest
 	public void seeingAHorrorDrainsUntilItIsGone(GameTestHelper helper) {
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
-		atTime(helper, MIDNIGHT, () -> {
-			setSanity(player, 50);
-			SanityTicker.markSeeingHorror(player);
-			SanityTicker.tick(player);
-			assertClose(helper, 50 - 6.6 / 60, sanity(player), "sanity when seeing a horror");
-			setSanity(player, 50);
-			SanityTicker.tick(player);
-			assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity once it is out of sight");
-		});
-		TestPlayers.leave(player);
+		try {
+			atTime(helper, MIDNIGHT, () -> {
+				setSanity(player, 50);
+				SanityTicker.markSeeingHorror(player);
+				SanityTicker.tick(player);
+				assertClose(helper, 50 - 6.6 / 60, sanity(player), "sanity when seeing a horror");
+				setSanity(player, 50);
+				SanityTicker.tick(player);
+				assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity once it is out of sight");
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
 		helper.succeed();
 	}
 
@@ -221,11 +242,14 @@ public class SanityGameTest {
 	public void omenDroneIsPrivate(GameTestHelper helper) {
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
 		ServerPlayer other = TestPlayers.joinOnSurface(helper);
-		atTime(helper, MIDNIGHT, () -> Omens.begin(player, 2));
-		helper.assertValueEqual(takeModSounds(player), List.of("omen_drone"), "sounds at the start of an omen night");
-		helper.assertValueEqual(takeModSounds(other), List.of(), "sounds heard by the other player");
-		TestPlayers.leave(player);
-		TestPlayers.leave(other);
+		try {
+			atTime(helper, MIDNIGHT, () -> Omens.begin(player, 2));
+			helper.assertValueEqual(takeModSounds(player), List.of("omen_drone"), "sounds at the start of an omen night");
+			helper.assertValueEqual(takeModSounds(other), List.of(), "sounds heard by the other player");
+		} finally {
+			TestPlayers.leave(player);
+			TestPlayers.leave(other);
+		}
 		helper.succeed();
 	}
 
@@ -233,6 +257,7 @@ public class SanityGameTest {
 	@GameTest(maxTicks = 60)
 	public void serverAppliesSanity(GameTestHelper helper) {
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
+		TestPlayers.leaveBeforeTimeout(helper, player);
 		setSanity(player, 50);
 		helper.startSequence()
 				.thenWaitUntil(() -> helper.assertTrue(sanity(player) != 50, "sanity should change outdoors"))

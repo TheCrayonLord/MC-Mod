@@ -80,4 +80,24 @@ final class TestPlayers {
 		}
 		CHANNELS.remove(player.getUUID());
 	}
+
+	/** A step of a test that runs over several ticks. If it fails, these players leave. */
+	static Runnable step(Runnable body, ServerPlayer... players) {
+		return () -> {
+			boolean done = false;
+			try {
+				body.run();
+				done = true;
+			} finally {
+				if (!done) {
+					List.of(players).forEach(TestPlayers::leave);
+				}
+			}
+		};
+	}
+
+	/** Makes the player leave just before the test times out, if it is still waiting for something by then. */
+	static void leaveBeforeTimeout(GameTestHelper helper, ServerPlayer player) {
+		helper.runBeforeTestEnd(() -> leave(player));
+	}
 }

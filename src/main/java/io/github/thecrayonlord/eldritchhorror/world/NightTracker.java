@@ -183,23 +183,25 @@ public final class NightTracker {
 				&& NightTally.isUnderground(hasOpenSky(level, eyes), eyes.getY(), level.getSeaLevel());
 	}
 
-	/** Whether there is nothing but air, water and things like glass between this spot and the sky. */
-	static boolean hasOpenSky(ServerLevel level, BlockPos pos) {
+	/**
+	 * Whether the light of the sky reaches this spot in full, or would but for water. Kelp and other
+	 * water plants are part of the water. Any other block that dims or shades the light is a roof.
+	 */
+	public static boolean hasOpenSky(ServerLevel level, BlockPos pos) {
 		// Water dims the light of the sky, so look for it from the surface.
 		BlockPos.MutableBlockPos up = pos.mutable();
 		while (!level.canSeeSky(up)) {
 			up.move(Direction.UP);
-			if (level.isOutsideBuildHeight(up) || blocksSky(level, up)) {
+			if (level.isOutsideBuildHeight(up) || !isAirOrWater(level, up)) {
 				return false;
 			}
 		}
 		return true;
 	}
 
-	private static boolean blocksSky(ServerLevel level, BlockPos pos) {
+	private static boolean isAirOrWater(ServerLevel level, BlockPos pos) {
 		BlockState state = level.getBlockState(pos);
-		// Kelp and other water plants dim light like the water they stand in, but are no roof.
-		boolean water = state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(level, pos).isEmpty();
-		return !water && state.getLightDampening() > 0;
+		return state.isAir()
+				|| state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(level, pos).isEmpty();
 	}
 }

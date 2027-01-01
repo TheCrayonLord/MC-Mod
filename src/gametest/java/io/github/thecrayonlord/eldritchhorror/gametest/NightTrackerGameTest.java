@@ -24,7 +24,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -305,6 +310,30 @@ public class NightTrackerGameTest {
 		helper.succeed();
 	}
 
+	@GameTest
+	public void slabsAndStairsAreARoof(GameTestHelper helper) {
+		// Shafts open to the air but for the block just overhead, which lets light through its open half.
+		ServerLevel level = helper.getLevel();
+		BlockPos top = helper.absolutePos(new BlockPos(1, -3, 1));
+		BlockPos high = top.below(5);
+		BlockPos deep = top.atY(level.getMinY());
+		helper.assertTrue(high.getY() >= level.getSeaLevel() && deep.getY() < level.getSeaLevel(),
+				"one spot should be above sea level and one below");
+		BlockState slab = Blocks.STONE_SLAB.defaultBlockState();
+		BlockState stairs = Blocks.STONE_STAIRS.defaultBlockState();
+		for (BlockState roof : List.of(slab, slab.setValue(SlabBlock.TYPE, SlabType.TOP), stairs,
+				stairs.setValue(StairBlock.HALF, Half.TOP))) {
+			for (BlockPos eyes : List.of(high, deep)) {
+				fill(level, eyes, top, Blocks.AIR);
+				level.setBlock(eyes.above(), roof, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+				helper.assertFalse(NightTracker.hasOpenSky(level, eyes), roof + " should be a roof at " + eyes);
+				boolean surface = eyes == high;
+				spendNightAt(helper, eyes, surface, surface ? 6 : 5.25);
+			}
+		}
+		helper.succeed();
+	}
+
 	private static void fill(ServerLevel level, BlockPos from, BlockPos to, Block block) {
 		for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
 			level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -443,11 +472,12 @@ public class NightTrackerGameTest {
 		// The night is only skipped if everyone sleeps, so clear out anyone a failed test left behind.
 		List.copyOf(level.players()).forEach(TestPlayers::leave);
 		ServerPlayer player = TestPlayers.join(helper);
+		TestPlayers.leaveBeforeTimeout(helper, player);
 		TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(4.5, 2, 3.5)));
 		PlayerHorror.set(player, state(0, 1, false, 30));
 		helper.startSequence()
 				.thenIdle(5)
-				.thenExecute(() -> {
+				.thenExecute(TestPlayers.step(() -> {
 					BlockPos pos = helper.absolutePos(head);
 					var state = level.getBlockState(pos);
 					BedBlock block = (BedBlock) state.getBlock();
@@ -456,17 +486,17 @@ public class NightTrackerGameTest {
 					for (int i = 0; i <= ServerPlayer.SLEEP_DURATION; i++) {
 						player.doTick();
 					}
-				})
+				}, player))
 				.thenWaitUntil(() -> helper.assertFalse(player.isSleeping(), "the player should wake"))
 				.thenIdle(2)
-				.thenExecute(() -> {
+				.thenExecute(TestPlayers.step(() -> {
 					helper.assertFalse(NightTracker.isNight(level), "the night should be over");
 					assertCount(helper, 1, player);
 					// Lying in the open for a few seconds changes it a little too.
 					double sanity = PlayerHorror.get(player).sanity();
 					helper.assertTrue(Math.abs(sanity - 65) < 0.2, "sanity after sleeping should be about 65: " + sanity);
 					TestPlayers.leave(player);
-				})
+				}, player))
 				.thenSucceed();
 	}
 
@@ -483,6 +513,7 @@ public class NightTrackerGameTest {
 				helper.spawn(EntityTypes.COW, new BlockPos(5, 2, 5)),
 				helper.spawn(EntityTypes.GOAT, new BlockPos(5, 2, 2)));
 		ServerPlayer player = TestPlayers.join(helper);
+		TestPlayers.leaveBeforeTimeout(helper, player);
 		TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(1.5, 2, 1.5)));
 		Omens.begin(player, 2);
 		for (Animal animal : animals) {
@@ -495,7 +526,7 @@ public class NightTrackerGameTest {
 				.thenIdle(40)
 				.thenExecute(() -> animals.forEach(animal -> start.add(animal.position())))
 				.thenIdle(100)
-				.thenExecute(() -> {
+				.thenExecute(TestPlayers.step(() -> {
 					for (int i = 0; i < animals.size(); i++) {
 						Animal animal = animals.get(i);
 						String name = animal.getPlainTextName();
@@ -507,16 +538,16 @@ public class NightTrackerGameTest {
 						helper.assertTrue(animal.ambientSoundTime < 0, name + " should be silent");
 					}
 					helper.setTime(DAWN);
-				})
+				}, player))
 				.thenIdle(5)
-				.thenExecute(() -> {
+				.thenExecute(TestPlayers.step(() -> {
 					for (Animal animal : animals) {
 						helper.assertTrue(animal.getGoalSelector().getAvailableGoals().stream()
 								.noneMatch(goal -> goal.isRunning() && goal.getPriority() < 0),
 								animal.getPlainTextName() + " should be free again by day");
 					}
 					TestPlayers.leave(player);
-				})
+				}, player))
 				.thenSucceed();
 	}
 }
