@@ -177,7 +177,7 @@ public record HorrorConfig(
 		int deepOneGroupMax,
 		int deepOneRaidMin,
 		int deepOneRaidMax,
-		/* How many can be near one player at once, and how near one counts towards that, in blocks. */
+		/* How many can be near one player at once, and how near one counts towards that, in blocks. That is no nearer than they come out. */
 		int deepOneMaxNearPlayer,
 		int deepOneCapRadius,
 		/* How near suitable water a player must be to be raided, in blocks. No more than they go from it. */
@@ -210,7 +210,9 @@ public record HorrorConfig(
 		/* Within this many blocks and in view, one counts as seeing a horror. */
 		int deepOneHorrorDistance,
 		/* How long one that has nobody to hunt waits under water before it is gone. */
-		int deepOnePatienceSeconds) {
+		int deepOnePatienceSeconds,
+		/* How soon a raid that found no way ashore is tried again. */
+		int deepOneRetrySeconds) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -281,7 +283,7 @@ public record HorrorConfig(
 				3, 240, 600, 5, 2, 96, 48, 24, 30.0, 0.5, 0.9, 1.5, 8, 16, 12, 10, 18, 120, 220, 3, 9, 10.0, 30, 64, 10, 60,
 				0, 2, 12, 8,
 				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 20, 20, 40, 200, 5, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
-				1, 4, 0.15, 16, 30);
+				1, 4, 0.15, 16, 30, 10);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -439,6 +441,13 @@ public record HorrorConfig(
 			deepNearest = d.deepOneSpawnMinDistance;
 			deepFarthest = d.deepOneSpawnMaxDistance;
 		}
+		int deepCapRadius = between(deepOneCapRadius, 16, 256, d.deepOneCapRadius);
+		if (deepCapRadius < deepFarthest) {
+			// Those that have just come out would not count towards how many there can be.
+			deepCapRadius = d.deepOneCapRadius;
+			deepNearest = d.deepOneSpawnMinDistance;
+			deepFarthest = d.deepOneSpawnMaxDistance;
+		}
 		int shoreDistance = between(deepOneShoreDistance, 8, 96, d.deepOneShoreDistance);
 		int landRange = between(deepOneLandRange, 8, 96, d.deepOneLandRange);
 		if (shoreDistance > landRange) {
@@ -581,7 +590,7 @@ public record HorrorConfig(
 				raidMin,
 				raidMax,
 				between(deepOneMaxNearPlayer, 1, 32, d.deepOneMaxNearPlayer),
-				between(deepOneCapRadius, 16, 256, d.deepOneCapRadius),
+				deepCapRadius,
 				shoreDistance,
 				deepNearest,
 				deepFarthest,
@@ -602,7 +611,8 @@ public record HorrorConfig(
 				between(deepOneGrudgeMax, 0, 16, d.deepOneGrudgeMax),
 				between(deepOneGrudgeHaste, 0, MAX_DEEP_ONE_GRUDGE_HASTE, d.deepOneGrudgeHaste),
 				between(deepOneHorrorDistance, 0, 64, d.deepOneHorrorDistance),
-				between(deepOnePatienceSeconds, 1, 600, d.deepOnePatienceSeconds));
+				between(deepOnePatienceSeconds, 1, 600, d.deepOnePatienceSeconds),
+				between(deepOneRetrySeconds, 1, 600, d.deepOneRetrySeconds));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {

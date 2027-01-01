@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -45,6 +46,8 @@ final class DeepOneScene {
 				body.accept(shore);
 			} finally {
 				shore.deepOnes().forEach(Entity::discard);
+				shore.level.getEntitiesOfClass(ExperienceOrb.class, new AABB(scene.start, scene.start).inflate(EVERYWHERE))
+						.forEach(Entity::discard);
 			}
 		});
 	}

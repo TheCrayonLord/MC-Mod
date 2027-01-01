@@ -12,10 +12,14 @@ import io.github.thecrayonlord.eldritchhorror.core.DeepOneRules;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
+import io.github.thecrayonlord.eldritchhorror.world.GroupStage;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import io.github.thecrayonlord.eldritchhorror.world.Shoreline;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -103,6 +107,8 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	private boolean fightingBack;
 	private boolean returning;
 	private int ticksWithoutTarget;
+	/** The players who have hurt it, whom it goes for whatever their stage. */
+	private final Set<UUID> attackers = new HashSet<>();
 
 	public DeepOneEntity(EntityType<? extends DeepOneEntity> type, Level level) {
 		super(type, level);
@@ -254,14 +260,18 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
 		boolean hurt = super.hurtServer(level, source, damage);
-		if (hurt && returning && source.getEntity() instanceof Player player && canAttack(player)
+		if (!hurt || !(source.getEntity() instanceof Player player)) {
+			return hurt;
+		}
+		attackers.add(player.getUUID());
+		if (returning && canAttack(player)
 				&& NightTracker.isNight(level) && homeWater != null && !isTooFarFromWater(player, EldritchHorror.config())) {
 			setTarget(player);
 			fightingBack = true;
 			strayed = false;
 			returning = false;
 		}
-		return hurt;
+		return true;
 	}
 
 	/** Sends its victim towards its water in place of away from itself, or down if there is water under them. */
@@ -294,13 +304,24 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	}
 
 	/**
-	 * Hunts the nearest player in range, in sight or not. Otherwise the bank would hide them from it under water,
-	 * and a shut door would send it home rather than have it wait outside.
+	 * Hunts the nearest player in range, in sight or not, when it has nobody to hunt. Otherwise the bank would hide
+	 * them from it under water, and a shut door would send it home rather than have it wait outside. It passes over
+	 * those for whom no raid could come yet, and whoever is close to them, unless they have hurt it.
 	 */
 	private final class NoticeGoal extends NearestAttackableTargetGoal<Player> {
 		private NoticeGoal() {
-			super(DeepOneEntity.this, Player.class, false);
+			super(DeepOneEntity.this, Player.class, false, (player, level) -> {
+				HorrorConfig c = EldritchHorror.config();
+				return attackers.contains(player.getUUID())
+						|| GroupStage.effectiveStage(level, player.position(), c) >= c.deepOneFromStage();
+			});
 			targetConditions.ignoreLineOfSight();
+		}
+
+		/** A raid stays after the player it was sent for. */
+		@Override
+		public boolean canUse() {
+			return getTarget() == null && super.canUse();
 		}
 	}
 

@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
+import static io.github.thecrayonlord.eldritchhorror.gametest.DeepOneScene.GROUND;
 import static io.github.thecrayonlord.eldritchhorror.gametest.GauntScene.DAWN;
 import static io.github.thecrayonlord.eldritchhorror.gametest.GauntScene.NIGHT;
 import static io.github.thecrayonlord.eldritchhorror.gametest.GauntScene.TICKS_PER_SECOND;
@@ -63,7 +64,6 @@ public class DeepOneDirectorGameTest {
 	private static final long NIGHT_TIME = 15000;
 	/** More ticks than what was seen of the shore is remembered for. */
 	private static final int SHORE_FORGOTTEN = 25;
-	private static final int RETRY_TICKS = 10 * TICKS_PER_SECOND;
 
 	/** Wide water 18 blocks south of the player, out of which Deep Ones can come, and a player at the first stage for it. */
 	private static void byTheBay(DeepOneScene scene) {
@@ -246,11 +246,16 @@ public class DeepOneDirectorGameTest {
 			scene.lake();
 			GauntScene.setStage(scene.player, CONFIG.deepOneFromStage());
 			helper.assertTrue(Shoreline.isNear(scene.level, scene.scene.start, CONFIG), "the lake should be near");
+			DeepOneDirector.setTicksUntilNext(scene.player, 1);
+			DeepOneDirector.tick(scene.player, configWith("{\"deepOneRetrySeconds\": 3}"));
+			helper.assertValueEqual(DeepOneDirector.ticksUntilNext(scene.player), 3 * TICKS_PER_SECOND,
+					"ticks until it is tried again, by the setting");
 			fallDue(scene.player);
+			int retry = CONFIG.deepOneRetrySeconds() * TICKS_PER_SECOND;
 			helper.assertValueEqual(scene.deepOnes().size(), 0, "Deep Ones with no way ashore");
-			helper.assertValueEqual(DeepOneDirector.ticksUntilNext(scene.player), RETRY_TICKS, "ticks until it is tried again");
+			helper.assertValueEqual(DeepOneDirector.ticksUntilNext(scene.player), retry, "ticks until it is tried again");
 			byTheBay(scene);
-			for (int i = 1; i < RETRY_TICKS; i++) {
+			for (int i = 1; i < retry; i++) {
 				DeepOneDirector.tick(scene.player);
 			}
 			helper.assertValueEqual(scene.deepOnes().size(), 0, "Deep Ones before then");
@@ -293,6 +298,89 @@ public class DeepOneDirectorGameTest {
 			scene.deepOnes().forEach(deepOne -> deepOne.setPos(scene.spot(0, 0, -CONFIG.deepOneCapRadius() - 2)));
 			helper.assertTrue(DeepOneDirector.raid(scene.player) >= CONFIG.deepOneGroupMin(),
 					"those far off should not count");
+		});
+	}
+
+	/** With all of them coming out right at the edge of where they are counted. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void thoseThatHaveJustComeCountTowardsTheCap(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			byTheBay(scene);
+			HorrorConfig c = configWith("{\"deepOneSpawnMaxDistance\": 24, \"deepOneCapRadius\": 24, "
+					+ "\"deepOneGroupMin\": 8, \"deepOneGroupMax\": 8}");
+			helper.assertValueEqual(c.deepOneCapRadius(), 24, "the cap radius");
+			for (int i = 0; i < 40; i++) {
+				for (int raid = 0; raid < 4; raid++) {
+					DeepOneDirector.raid(scene.player, c);
+				}
+				helper.assertTrue(scene.deepOnes().size() <= c.deepOneMaxNearPlayer(), "Deep Ones: " + scene.deepOnes().size());
+				sendAway(scene);
+			}
+		});
+	}
+
+	/** Shallows with a hole three blocks long in them, which is all there is for a larger group to come out of. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void noTwoComeOutInOnePlace(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.pool(-10, 18, 10, 22, 1);
+			scene.fill(0, GROUND - 1, 20, 2, GROUND - 1, 20, Blocks.WATER);
+			HorrorConfig c = configWith("{\"deepOneMinWaterSize\": 16, \"deepOneMinWaterWidth\": 1, "
+					+ "\"deepOneGroupMin\": 12, \"deepOneGroupMax\": 12}");
+			GauntScene.setStage(scene.player, c.deepOneFromStage());
+			helper.assertValueEqual(DeepOneDirector.raid(scene.player, c), 3, "Deep Ones that come");
+			helper.assertValueEqual(scene.deepOnes().stream().map(Entity::blockPosition).distinct().count(), 3L,
+					"places they came out at");
+		});
+	}
+
+	/* Whom they go for */
+
+	/**
+	 * The newcomer is nearer than the veteran to where the raid comes out. With the usual group radius they would hold
+	 * it off from there, so it is sent regardless. The veteran is kept alive, to be hunted for the whole minute.
+	 */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aRaidLeavesANewcomerNearTheEntryAlone(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.pool(14, 4, 34, 17, 3);
+			ServerPlayer veteran = scene.player;
+			ServerPlayer newcomer = scene.scene.join(scene.spot(45, 0, 22), CONFIG.deepOneFromStage() - 1);
+			HorrorConfig far = configWith("{\"deepOneSpawnMinDistance\": 30}");
+			helper.assertTrue(DeepOneDirector.raid(veteran, far) > 0, "a raid should come");
+			helper.assertTrue(scene.deepOnes().stream().anyMatch(deepOne -> deepOne.closerThan(newcomer, CONFIG.deepOneFollowRange())
+					&& deepOne.distanceTo(newcomer) < deepOne.distanceTo(veteran)), "nearer the newcomer");
+			float health = newcomer.getHealth();
+			boolean reached = false;
+			for (int i = 0; i < 60 * TICKS_PER_SECOND; i++) {
+				scene.tick();
+				helper.assertTrue(scene.deepOnes().stream().noneMatch(deepOne -> deepOne.getTarget() == newcomer),
+						"none should go for the newcomer");
+				helper.assertTrue(newcomer.getHealth() == health, "nor hurt them");
+				reached |= veteran.getHealth() < veteran.getMaxHealth();
+				veteran.setHealth(veteran.getMaxHealth());
+				veteran.setAirSupply(veteran.getMaxAirSupply());
+			}
+			helper.assertTrue(reached, "they should reach the veteran");
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aRaidKeepsToTheOneItCameFor(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			byTheBay(scene);
+			ServerPlayer bystander = scene.scene.join(scene.spot(4, 0, 12), CONFIG.deepOneFromStage());
+			int came = DeepOneDirector.raid(scene.player);
+			helper.assertTrue(came > 0, "a raid should come");
+			for (int i = 0; i < 20 * TICKS_PER_SECOND; i++) {
+				scene.tick();
+				helper.assertValueEqual(scene.deepOnes().stream().filter(deepOne -> deepOne.getTarget() == scene.player).count(),
+						(long) came, "those after the one they came for");
+				scene.player.setHealth(scene.player.getMaxHealth());
+			}
+			scene.player.setGameMode(GameType.CREATIVE);
+			helper.assertTrue(scene.passUntil(10, () -> scene.deepOnes().stream()
+					.anyMatch(deepOne -> deepOne.getTarget() == bystander)), "then the other will do");
 		});
 	}
 
@@ -523,10 +611,16 @@ public class DeepOneDirectorGameTest {
 			int came = scene.deepOnes().size();
 			helper.assertTrue(came > 0, "some should come");
 			helper.assertValueEqual(reply, came + " Deep Ones come for " + name, "reply by the shore");
+			for (GameType mode : List.of(GameType.CREATIVE, GameType.SPECTATOR)) {
+				scene.player.setGameMode(mode);
+				helper.assertValueEqual(CommandGameTest.runForText(helper, command),
+						"No Deep Ones can come for " + name + " now", "reply in " + mode);
+			}
+			scene.player.setGameMode(GameType.SURVIVAL);
 			helper.setTime(DAWN);
 			helper.assertValueEqual(CommandGameTest.run(helper, command), "commands.eldritchhorror.deepone.not_now",
 					"reply by day");
-			helper.assertValueEqual(scene.deepOnes().size(), came, "Deep Ones about by day");
+			helper.assertValueEqual(scene.deepOnes().size(), came, "Deep Ones about in the end");
 		});
 	}
 

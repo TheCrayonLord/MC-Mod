@@ -110,7 +110,7 @@ public class DeepOneGameTest {
 						boolean wet = Math.abs(in.getX()) < 6 && in.getZ() > -3 && in.getZ() < 9 && in.getY() > -3;
 						level.setBlock(pos, (wet ? Blocks.WATER : Blocks.STONE).defaultBlockState(), Block.UPDATE_CLIENTS);
 					}
-					player.set(GauntScene.joinAnywhere(helper, start, 1));
+					player.set(GauntScene.joinAnywhere(helper, start, CONFIG.deepOneFromStage()));
 					DeepOneEntity spawned = ModEntities.DEEP_ONE.create(level, EntitySpawnReason.EVENT);
 					spawned.snapTo(Vec3.atBottomCenterOf(water.below(2)));
 					spawned.setHomeWater(water);
@@ -319,7 +319,7 @@ public class DeepOneGameTest {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
 			ServerPlayer bare = scene.player;
-			ServerPlayer armoured = scene.scene.join(scene.spot(8, GROUND - 2, 15), 1);
+			ServerPlayer armoured = scene.scene.join(scene.spot(8, GROUND - 2, 15), CONFIG.deepOneFromStage());
 			TestPlayers.moveTo(bare, scene.spot(-8, GROUND - 2, 15));
 			Holder<Enchantment> respiration = scene.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
 					.getOrThrow(Enchantments.RESPIRATION);
@@ -462,6 +462,42 @@ public class DeepOneGameTest {
 			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - range - 4));
 			helper.assertTrue(scene.passUntil(20, deepOne::isReturning), "but they should not lead it too far");
 			helper.assertTrue(fromItsWater(deepOne) < range + 1, "blocks from its water: " + fromItsWater(deepOne));
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void leavesANewcomerAloneUntilTheyStrikeIt(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			GauntScene.setStage(scene.player, CONFIG.deepOneFromStage() - 1);
+			DeepOneEntity deepOne = scene.spawn(scene.spot(0, 0, 5));
+			deepOne.setHomeWater(scene.lakeWater());
+			float health = scene.player.getHealth();
+			for (int i = 0; i < 10 * TICKS_PER_SECOND; i++) {
+				scene.tick();
+				helper.assertTrue(deepOne.getTarget() == null, "it should not go for them");
+			}
+			hit(scene, deepOne, scene.player);
+			helper.assertTrue(deepOne.getTarget() == scene.player, "it should turn on them once struck");
+			helper.assertTrue(scene.passUntil(20, () -> scene.player.getHealth() < health), "and hurt them");
+			// As after losing sight of them for a while.
+			deepOne.setTarget(null);
+			helper.assertTrue(scene.passUntil(10, () -> deepOne.getTarget() == scene.player), "and not forget who it was");
+		});
+	}
+
+	/** One who strikes it while it is after someone else has chosen the fight too, but has to wait for it. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void goesForANewcomerWhoStruckItNext(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			ServerPlayer newcomer = scene.scene.join(scene.spot(3, 0, 0), CONFIG.deepOneFromStage() - 1);
+			DeepOneEntity deepOne = scene.inLake();
+			deepOne.setTarget(scene.player);
+			hit(scene, deepOne, newcomer);
+			helper.assertTrue(deepOne.getTarget() == scene.player, "it should stay after the first");
+			scene.player.setGameMode(GameType.CREATIVE);
+			helper.assertTrue(scene.passUntil(10, () -> deepOne.getTarget() == newcomer), "and then go for the newcomer");
 		});
 	}
 

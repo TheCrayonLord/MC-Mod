@@ -164,6 +164,7 @@ class HorrorConfigTest {
 		assertEquals(0.15, c.deepOneGrudgeHaste());
 		assertEquals(16, c.deepOneHorrorDistance());
 		assertEquals(30, c.deepOnePatienceSeconds());
+		assertEquals(10, c.deepOneRetrySeconds());
 	}
 
 	@Test
@@ -237,11 +238,11 @@ class HorrorConfigTest {
 				"gauntGraceSeconds, 3600",
 				"deepOneFromStage, 7", "deepOneRaidFromStage, 8", "deepOneMaxSeconds, 7200", "deepOneGroupMax, 12",
 				"deepOneRaidMax, 16", "deepOneMaxNearPlayer, 32", "deepOneCapRadius, 256",
-				"deepOneSpawnMaxDistance, 96", "deepOneMinWaterSize, 1024", "deepOneMinWaterWidth, 16", "deepOneLandRange, 96", "deepOneHealth, 1024",
+				"deepOneMinWaterSize, 1024", "deepOneMinWaterWidth, 16", "deepOneLandRange, 96", "deepOneHealth, 1024",
 				"deepOneDamage, 100", "deepOneLandSpeed, 1", "deepOneSwimSpeed, 5", "deepOneFollowRange, 96",
 				"deepOnePull, 2", "deepOneAirDrainSeconds, 15", "deepOneScaleMax, 8", "deepOneIdolChance, 1",
 				"deepOneGrudgePerKill, 8", "deepOneGrudgeMax, 16", "deepOneHorrorDistance, 64",
-				"deepOnePatienceSeconds, 600"})
+				"deepOnePatienceSeconds, 600", "deepOneRetrySeconds, 600"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -484,11 +485,14 @@ class HorrorConfigTest {
 			"deepOnePull, 0, -0.1", "deepOneAirDrainSeconds, 0, -1", "deepOneScaleMin, 0, -1", "deepOneScaleMax, 0, -1",
 			"deepOneIdolChance, 0, -0.1", "deepOneGrudgePerKill, 0, -1", "deepOneGrudgeMax, 0, -1",
 			"deepOneGrudgeHaste, 0, -0.01", "deepOneHorrorDistance, 0, -1",
-			"deepOnePatienceSeconds, 1, 0"})
+			"deepOnePatienceSeconds, 1, 0", "deepOneRetrySeconds, 1, 0"})
 	void sanitizedReplacesDeepOneValuesBelowTheirLimit(String field, double limit, double below) {
 		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
 		JsonObject json = GSON.fromJson("{\"deepOneMinSeconds\": 10, \"deepOneGroupMin\": 1, \"deepOneRaidMin\": 1, "
 				+ "\"deepOneShoreDistance\": 8, \"deepOneSpawnMinDistance\": 8, \"deepOneScaleMin\": 0}", JsonObject.class);
+		if (field.equals("deepOneCapRadius")) {
+			json.addProperty("deepOneSpawnMaxDistance", 12);
+		}
 		json.addProperty(field, limit);
 		assertEquals(limit, GSON.toJsonTree(sanitizedWith(json.toString())).getAsJsonObject().get(field).getAsDouble());
 		json.addProperty(field, below);
@@ -507,10 +511,15 @@ class HorrorConfigTest {
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"deepOneGroupMin\": 13, \"deepOneGroupMax\": 13}"));
 		assertEquals(16, sanitizedWith("{\"deepOneRaidMin\": 16, \"deepOneRaidMax\": 16}").deepOneRaidMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"deepOneRaidMin\": 17, \"deepOneRaidMax\": 17}"));
-		assertEquals(64, sanitizedWith("{\"deepOneSpawnMinDistance\": 64, \"deepOneSpawnMaxDistance\": 68}")
+		assertEquals(64, sanitizedWith("{\"deepOneSpawnMinDistance\": 64, \"deepOneSpawnMaxDistance\": 68, "
+				+ "\"deepOneCapRadius\": 68}")
 				.deepOneSpawnMinDistance());
-		assertEquals(20, sanitizedWith("{\"deepOneSpawnMinDistance\": 65, \"deepOneSpawnMaxDistance\": 96}")
-				.deepOneSpawnMinDistance());
+		assertEquals(20, sanitizedWith("{\"deepOneSpawnMinDistance\": 65, \"deepOneSpawnMaxDistance\": 96, "
+				+ "\"deepOneCapRadius\": 96}").deepOneSpawnMinDistance());
+		assertEquals(96, sanitizedWith("{\"deepOneSpawnMaxDistance\": 96, \"deepOneCapRadius\": 96}")
+				.deepOneSpawnMaxDistance());
+		assertEquals(40, sanitizedWith("{\"deepOneSpawnMaxDistance\": 97, \"deepOneCapRadius\": 97}")
+				.deepOneSpawnMaxDistance());
 		assertEquals(96, sanitizedWith("{\"deepOneShoreDistance\": 96, \"deepOneLandRange\": 96}")
 				.deepOneShoreDistance());
 		assertEquals(20, sanitizedWith("{\"deepOneShoreDistance\": 97, \"deepOneLandRange\": 96}")
@@ -520,6 +529,17 @@ class HorrorConfigTest {
 		// The share of the wait is the only limit that is not a whole number.
 		assertEquals(0.2, sanitizedWith("{\"deepOneGrudgeHaste\": 0.2}").deepOneGrudgeHaste());
 		assertEquals(0.15, sanitizedWith("{\"deepOneGrudgeHaste\": 0.21}").deepOneGrudgeHaste());
+	}
+
+	/** Or those that have just come out would not count towards how many there can be. */
+	@Test
+	void sanitizedKeepsTheDeepOneCapRadiusFromFallingShortOfWhereTheyComeOut() {
+		for (String bad : List.of("{\"deepOneCapRadius\": 39}", "{\"deepOneSpawnMaxDistance\": 65}",
+				"{\"deepOneCapRadius\": 50, \"deepOneSpawnMinDistance\": 30, \"deepOneSpawnMaxDistance\": 51}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		assertEquals(40, sanitizedWith("{\"deepOneCapRadius\": 40}").deepOneCapRadius());
+		assertEquals(64, sanitizedWith("{\"deepOneSpawnMaxDistance\": 64}").deepOneSpawnMaxDistance());
 	}
 
 	@Test

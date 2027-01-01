@@ -35,8 +35,6 @@ public final class DeepOneDirector {
 	private static final int TICKS_PER_SECOND = 20;
 	/** How long what was seen of the shore near a player holds while their countdown runs. */
 	private static final int SHORE_TICKS = 20;
-	/** The wait before a raid that found no way ashore is tried again. A grudge shortens it like any other. */
-	private static final int RETRY_TICKS = 10 * TICKS_PER_SECOND;
 
 	/** Absent until it is first needed. */
 	private static final AttachmentType<Countdown> COUNTDOWN = AttachmentRegistry.create(
@@ -99,7 +97,12 @@ public final class DeepOneDirector {
 
 	/** As {@link #tick(ServerPlayer)}, under other settings than those read at startup. */
 	public static void tick(ServerPlayer p, HorrorConfig c) {
-		if (!mayRaid(p, c)) {
+		// Asked every tick for everyone, so what costs more is looked at only if all else allows a raid.
+		if (!isRaidNight(p.level()) || !p.isAlive() || p.isRemoved()) {
+			return;
+		}
+		int stage = GroupStage.effectiveStage(p.level(), p.position(), c);
+		if (!mayRaid(p, stage, true, c) || !mayRaid(p, stage, isShoreNear(p, c), c)) {
 			return;
 		}
 		Countdown now = countdown(p, c);
@@ -113,8 +116,9 @@ public final class DeepOneDirector {
 			return;
 		}
 		boolean full = roomNear(p, c) <= 0;
-		if (raid(p, c) == 0 && !full) {
-			setTicksUntilNext(p, RETRY_TICKS);
+		if (raid(p, stage, c) == 0 && !full) {
+			// A grudge shortens this like any other wait.
+			setTicksUntilNext(p, c.deepOneRetrySeconds() * TICKS_PER_SECOND);
 		} else {
 			p.setAttached(COUNTDOWN, draw(p, c));
 		}
@@ -146,15 +150,15 @@ public final class DeepOneDirector {
 
 	/* Whom they come for */
 
-	private static boolean mayRaid(ServerPlayer p, HorrorConfig c) {
-		// Asked every tick for everyone, so the shore is looked for only if all else allows a raid.
-		return p.isAlive() && !p.isRemoved() && mayRaid(p, true, c) && mayRaid(p, isShoreNear(p, c), c);
+	/** Whether it is a time at which there are Deep Ones. */
+	private static boolean isRaidNight(ServerLevel level) {
+		return NightTracker.isNight(level) && level.getDifficulty() != Difficulty.PEACEFUL;
 	}
 
-	private static boolean mayRaid(ServerPlayer p, boolean nearShore, HorrorConfig c) {
+	private static boolean mayRaid(ServerPlayer p, int groupStage, boolean nearShore, HorrorConfig c) {
 		ServerLevel level = p.level();
 		return DeepOneRules.mayRaid(
-				GroupStage.effectiveStage(level, p.position(), c),
+				groupStage,
 				NightTracker.isNight(level),
 				level.dimension() == Level.OVERWORLD,
 				nearShore,
@@ -184,17 +188,16 @@ public final class DeepOneDirector {
 
 	/**
 	 * Whether Deep Ones could be sent for this player now, if there is a way ashore. False if it is day or
-	 * Peaceful, if the player is dead, a spectator or outside the Overworld, or if there are as many near them as
-	 * there can be.
+	 * Peaceful, if the player is dead, in creative, a spectator or outside the Overworld, or if there are as many
+	 * near them as there can be.
 	 */
 	public static boolean canCome(ServerPlayer target) {
 		return canCome(target, EldritchHorror.config());
 	}
 
 	private static boolean canCome(ServerPlayer target, HorrorConfig c) {
-		ServerLevel level = target.level();
-		return ScreecherDirector.isGoodTarget(target) && NightTracker.isNight(level)
-				&& level.getDifficulty() != Difficulty.PEACEFUL && roomNear(target, c) > 0;
+		return ScreecherDirector.isGoodTarget(target) && !target.isCreative() && isRaidNight(target.level())
+				&& roomNear(target, c) > 0;
 	}
 
 	/**
@@ -207,6 +210,10 @@ public final class DeepOneDirector {
 
 	/** As {@link #raid(ServerPlayer)}, under other settings than those read at startup. */
 	public static int raid(ServerPlayer target, HorrorConfig c) {
+		return raid(target, GroupStage.effectiveStage(target.level(), target.position(), c), c);
+	}
+
+	private static int raid(ServerPlayer target, int groupStage, HorrorConfig c) {
 		if (!canCome(target, c)) {
 			return 0;
 		}
@@ -215,14 +222,11 @@ public final class DeepOneDirector {
 		if (entry.isEmpty()) {
 			return 0;
 		}
-		int size = DeepOneRules.groupSize(GroupStage.effectiveStage(level, target.position(), c), grudge(target, c),
-				target.getRandom().nextDouble(), c);
+		int size = DeepOneRules.groupSize(groupStage, grudge(target, c), target.getRandom().nextDouble(), c);
 		int coming = Math.min(size, roomNear(target, c));
-		List<BlockPos> places = waterAround(level, entry.get(), coming);
 		int came = 0;
-		for (int i = 0; i < coming; i++) {
-			// In water with fewer places than that, some have to share one.
-			if (comeOut(target, entry.get(), places.get(i % places.size()))) {
+		for (BlockPos place : placesAround(target, entry.get(), coming, c)) {
+			if (comeOut(target, entry.get(), place)) {
 				came++;
 			}
 		}
@@ -232,16 +236,24 @@ public final class DeepOneDirector {
 	/** How many more there can be near the player. */
 	private static int roomNear(ServerPlayer p, HorrorConfig c) {
 		return c.deepOneMaxNearPlayer() - p.level().getEntities(ModEntities.DEEP_ONE,
-				deepOne -> deepOne.isAlive() && deepOne.closerThan(p, c.deepOneCapRadius())).size();
+				deepOne -> deepOne.isAlive() && countsNear(p, deepOne.position(), c)).size();
 	}
 
-	/** Up to this many places at the surface of one body of water that is deep enough for them, nearest first. */
-	private static List<BlockPos> waterAround(ServerLevel level, BlockPos entry, int most) {
+	private static boolean countsNear(ServerPlayer p, Vec3 pos, HorrorConfig c) {
+		return pos.closerThan(p.position(), c.deepOneCapRadius());
+	}
+
+	/**
+	 * Up to this many places for one each to come out at: the surface of the water around the entry where it is deep
+	 * enough for them, nearest first, and where they count towards how many there can be.
+	 */
+	private static List<BlockPos> placesAround(ServerPlayer target, BlockPos entry, int most, HorrorConfig c) {
+		ServerLevel level = target.level();
 		List<BlockPos> places = new ArrayList<>();
 		BlockPos.breadthFirstTraversal(entry, most, most,
 				(pos, neighbours) -> Direction.Plane.HORIZONTAL.forEach(way -> neighbours.accept(pos.relative(way))),
 				pos -> {
-					if (!level.getWorldBorder().isWithinBounds(pos)
+					if (!level.getWorldBorder().isWithinBounds(pos) || !countsNear(target, startingPoint(pos), c)
 							|| Shoreline.surfaceOver(level, pos).filter(pos::equals).isEmpty()) {
 						return BlockPos.TraversalNodeStatus.SKIP;
 					}
@@ -251,13 +263,18 @@ public final class DeepOneDirector {
 		return places;
 	}
 
+	/** Just under the surface. */
+	private static Vec3 startingPoint(BlockPos surface) {
+		return Vec3.atBottomCenterOf(surface.below());
+	}
+
 	private static boolean comeOut(ServerPlayer target, BlockPos homeWater, BlockPos surface) {
 		ServerLevel level = target.level();
 		DeepOneEntity deepOne = ModEntities.DEEP_ONE.create(level, EntitySpawnReason.EVENT);
 		if (deepOne == null) {
 			return false;
 		}
-		deepOne.snapTo(Vec3.atBottomCenterOf(surface.below()));
+		deepOne.snapTo(startingPoint(surface));
 		deepOne.setHomeWater(homeWater);
 		// It may come out farther off than it notices anyone by itself.
 		deepOne.setTarget(target);
