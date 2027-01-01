@@ -30,6 +30,9 @@ public final class ModItems {
 	/** What the stranger sometimes leaves where it stood. */
 	public static final Item TORN_PAGE = create("torn_page", TornPageItem::new, new Item.Properties().stacksTo(1));
 
+	/** What a night-gaunt leaves when a player kills it. */
+	public static final Item GAUNT_HIDE = create("gaunt_hide", Item::new, new Item.Properties());
+
 	private ModItems() {
 	}
 

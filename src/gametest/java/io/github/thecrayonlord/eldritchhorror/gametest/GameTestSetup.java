@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
+import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import io.github.thecrayonlord.eldritchhorror.world.WorldHorror;
 import java.util.HashSet;
@@ -11,8 +12,8 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 /**
  * Prepares the game test world. The mod's directors run there during every test, so the next visit
- * and each player's next sighting of the stranger are put out of reach: only tests of visits bring
- * a visit near, and they put it back, and only tests of the stranger bring a sighting near.
+ * and each player's next sighting of the stranger and next night-gaunt are put out of reach: only tests
+ * of visits bring a visit near, and they put it back, and only tests of the other two bring those near.
  */
 public class GameTestSetup implements ModInitializer {
 	@Override
@@ -26,9 +27,10 @@ public class GameTestSetup implements ModInitializer {
 		});
 		Set<UUID> joinedBefore = new HashSet<>();
 		ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> {
-			// A player who rejoins should have the countdown that was saved with them.
+			// A player who rejoins should have the countdowns that were saved with them.
 			if (joinedBefore.add(connection.getPlayer().getUUID())) {
 				StrangerDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
+				GauntDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
 			}
 		});
 	}

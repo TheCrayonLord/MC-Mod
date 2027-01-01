@@ -59,5 +59,24 @@ def torn_page():
     return pixels
 
 
+def gaunt_hide():
+    """A black, oily piece of skin with a ragged edge and a dull sheen across it."""
+    edge, skin, fold, sheen = (10, 11, 16, 255), (26, 28, 38, 255), (18, 19, 27, 255), (62, 70, 92, 255)
+    spans = {2: (4, 8), 3: (3, 11), 4: (2, 13), 5: (2, 13), 6: (3, 13), 7: (3, 12), 8: (2, 12), 9: (2, 13),
+             10: (3, 13), 11: (4, 12), 12: (4, 9), 13: (5, 7)}
+    pixels = [[CLEAR] * SIZE for _ in range(SIZE)]
+    for y, (left, right) in spans.items():
+        for x in range(left, right + 1):
+            outside = any(not spans.get(y + dy, (SIZE, 0))[0] <= x <= spans.get(y + dy, (SIZE, 0))[1] for dy in (-1, 1))
+            if x in (left, right) or outside:
+                pixels[y][x] = edge
+            elif x + y in (11, 12) and y < 9:
+                pixels[y][x] = sheen
+            else:
+                pixels[y][x] = fold if (x * 2 - y) % 9 < 2 else skin
+    return pixels
+
+
 write_png(OUT / "item/strange_sinew.png", strange_sinew())
 write_png(OUT / "item/torn_page.png", torn_page())
+write_png(OUT / "item/gaunt_hide.png", gaunt_hide())

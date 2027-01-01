@@ -15,7 +15,9 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
@@ -84,16 +86,30 @@ final class TestPlayers {
 	 * that the next tests wait for, while the clock that they have set runs on.
 	 */
 	static List<ChunkPos> loadLandAround(ServerLevel level, ServerPlayer player) {
+		return loadLandAround(level, player.chunkPosition());
+	}
+
+	/** As {@link #loadLandAround(ServerLevel, ServerPlayer)}, around a chunk where there need be no player. */
+	static List<ChunkPos> loadLandAround(ServerLevel level, ChunkPos center) {
 		// The outer two rings of a ticket's chunks are not close enough to it for entities to move.
 		int reach = LAND_REACH + 2;
-		level.getChunkSource().addTicketWithRadius(LOADED, player.chunkPosition(), reach);
+		level.getChunkSource().addTicketWithRadius(LOADED, center, reach);
 		// Wait for it here, as ticks are far shorter than usual in game tests.
-		ChunkPos.rangeClosed(player.chunkPosition(), reach).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
-		return ChunkPos.rangeClosed(player.chunkPosition(), LAND_REACH).toList();
+		ChunkPos.rangeClosed(center, reach).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
+		return ChunkPos.rangeClosed(center, LAND_REACH).toList();
 	}
 
 	static void moveTo(ServerPlayer player, Vec3 pos) {
 		player.snapTo(pos.x, pos.y, pos.z, 0, 0);
+	}
+
+	/** Answers the server's last teleport of this player, as a client does. Until then it ignores how they move. */
+	static void acceptTeleport(ServerPlayer player) {
+		List<ClientboundPlayerPositionPacket> teleports = takePacketsSentTo(player, ClientboundPlayerPositionPacket.class);
+		if (!teleports.isEmpty()) {
+			player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(teleports.getLast().id(),
+					player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot()));
+		}
 	}
 
 	/** The sound packets sent down this player's connection since any packets were last asked for. */
