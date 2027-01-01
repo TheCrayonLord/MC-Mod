@@ -1,6 +1,6 @@
 # Eldritch horror mod: design
 
-**Status:** draft, not yet approved. Nothing is to be built from this until Levi approves it.
+**Status:** approved by Levi on 2027-01-01. Points marked Proposed were listed to Levi before approval.
 **Date:** 2027-01-01
 **Name:** Eldritch Horror. (Decided: "something simple like Eldritch Horror".)
 
