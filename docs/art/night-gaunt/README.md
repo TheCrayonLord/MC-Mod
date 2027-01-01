@@ -32,7 +32,7 @@ screenshots. The blocky figure is as tall as the game draws a player.
 ## Taken in the game
 
 These are from Minecraft 26.4.1, from a client with no graphics card, drawing in software, at midnight and the
-default brightness. They came from one `/eldritch gaunt summon @s` at stage 3.
+default brightness. They are all of one night-gaunt, called at stage 3 by `/eldritch gaunt summon @p` from the server.
 
 | Picture | Shows |
 | --- | --- |
@@ -40,7 +40,15 @@ default brightness. They came from one `/eldritch gaunt summon @s` at stage 3.
 | `in-game-swoop.png` | About 4 blocks away, a moment before it takes them. The edges are cut off. |
 | `in-game-carried.png` | The player being carried |
 | `in-game-carried-side.png` | The same from behind and to one side, **with night vision**, so that it can be seen better |
-| `in-game-carried-first-person.png` | What the carried player sees when looking a little down: its claws on their shoulders |
+| `in-game-carried-facing-back.png` | The player looking straight back, against the way it flies, **with night vision** |
+| `in-game-carried-first-person.png` | What the carried player sees when looking down: its claws in front of their shoulders |
+
+The carried player hangs with straight legs and arms, and their body always faces the way the night-gaunt flies, so
+that its hands stay on their shoulders. Only their head turns, by up to 68 degrees: a player who looks straight
+back is drawn with the head turned as far as it goes. What they see themselves does not change. A turned head
+can touch the hands, by up to half a pixel of the model.
+
+Up close, thin pale lines can show in the wings, where two pieces of the skin meet. `in-game-carried-side.png` has one.
 
 Seen in the game: `fly`, `swoop` and `carry`, and the client no longer crashes with one in view.
 The game draws it a little brighter than its surroundings by night. Without that it was black on a black sky.

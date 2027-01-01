@@ -15,7 +15,11 @@
 		]
 	},
 	"mixins": [
-		"eldritchhorror.mixins.json"
+		"eldritchhorror.mixins.json",
+		{
+			"config": "eldritchhorror.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",

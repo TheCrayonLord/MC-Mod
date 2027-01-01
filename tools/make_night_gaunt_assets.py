@@ -145,9 +145,9 @@ def arm(b, side, s):
                (0.45, 0.5))
     # The thumb comes out of the palm, and so faces the fingers when the hand closes.
     b.bone(f"{side}_thumb", (s * (x - 0.4), y - 1, z), f"{side}_hand")
-    b.limb(f"{side}_thumb", "hide", (s * (x - 0.3), y - 0.9, z), (s * (x - 1.9), y - 2.9, z), (0.65, 0.75), 0.2)
-    b.limb(f"{side}_thumb", "horn", (s * (x - 1.9), y - 2.9, z), (s * (x - 1.9), y - 5.4, z), (0.5, 0.55))
-
+    # Its claw is as dark as the rest: pale, the two looked like eyes when it reaches for a player.
+    b.limb(f"{side}_thumb", "hide", (s * (x - 0.3), y - 0.9, z), (s * (x - 2.6), y - 3.7, z), (0.65, 0.75), 0.2)
+    b.limb(f"{side}_thumb", "hide", (s * (x - 2.6), y - 3.7, z), (s * (x - 1.2), y - 6.1, z), (0.5, 0.55))
 
 def leg(b, side, s):
     b.bone(f"{side}_leg", sided(s, HIP), "body")
@@ -261,7 +261,7 @@ PLAYER_FEET = -1.6 * 16
 PLAYER_SCALE = 0.9375
 PLAYER_SHOULDER = (6 * PLAYER_SCALE, PLAYER_FEET + 24 * PLAYER_SCALE, 0)
 # Where the wrist is from the top of the player's shoulder, which is between the fingers and the thumb.
-GRIP = (0, 2.9, -1.5)
+GRIP = (0, 2.9, -2.15)
 
 LENGTHS = (math.dist(SHOULDER, ELBOW), math.dist(ELBOW, WRIST))
 
@@ -393,9 +393,9 @@ def carry(time, length):
     pose.wings(16 + 36 * beat, 6 - 28 * wave(phase + 0.17))
     for side in SIDES:
         pose.hold(side)
-    pose.both("fingers", (0, 0, -52))
-    pose.both("fingertips", (0, 0, 44))
-    pose.both("thumb", (0, 0, 42))
+    pose.both("fingers", (0, 0, -14))
+    pose.both("fingertips", (0, 0, 18))
+    pose.both("thumb", (0, 0, 44))
     for side, s in SIDES.items():
         trail = wave(phase - 0.2 - 0.06 * s, 3)
         pose.turns[f"{side}_leg"] = (-12 + trail + 3 * s, 0, -3 * s)

@@ -8,6 +8,7 @@ import com.geckolib.loading.definition.geometry.GeometryDefinition;
 import io.github.thecrayonlord.eldritchhorror.client.CreatureFiles.Change;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +34,12 @@ class NightGauntAssetsTest {
 	private static final double SHOULDERS = 24 / UNITS_PER_BLOCK * 0.9375;
 	private static final double TOP = 2 * 0.9375;
 	private static final double HALF_WIDTH = 0.5 * 0.9375;
+	/* In model units: half as deep as their arms and body, and half as wide as their head and body. */
+	private static final double HALF_DEPTH = 2 * 0.9375;
+	private static final double HALF_HEAD = 4 * 0.9375;
+	/** How far down their arms its hands may reach, and how far off them in front and behind, in model units. */
+	private static final double GRIP_DEPTH = 6;
+	private static final double GRIP_GAP = 1.6;
 	private static final Predicate<String> HANDS = bone -> bone.matches("(left|right)_(hand|fingers|fingertips|thumb)");
 	private static final Predicate<String> ARMS = bone -> bone.matches("(left|right)_(arm|forearm)");
 
@@ -90,12 +97,26 @@ class NightGauntAssetsTest {
 		double eyes = (feet + EYES) * UNITS_PER_BLOCK;
 		throughout("carry", (moment, pose) -> {
 			for (String side : List.of("left", "right")) {
+				String where = moment + " " + side + " hand";
 				List<Vector3d> hand = CreatureFiles.corners(geometry, pose, HANDS.and(bone -> bone.startsWith(side)));
-				assertTrue(hand.stream().anyMatch(corner -> corner.y < shoulders && corner.z < 0), moment + " " + side + " in front");
-				assertTrue(hand.stream().anyMatch(corner -> corner.y < shoulders && corner.z > 0), moment + " " + side + " behind");
+				double low = hand.stream().mapToDouble(Vector3d::y).min().orElseThrow();
+				double high = hand.stream().mapToDouble(Vector3d::y).max().orElseThrow();
+				assertTrue(high > shoulders && low > shoulders - GRIP_DEPTH, where + " hangs from " + high + " to " + low);
+				double front = hand.stream().filter(corner -> corner.y < shoulders).mapToDouble(Vector3d::z).min().orElseThrow();
+				double back = hand.stream().filter(corner -> corner.y < shoulders).mapToDouble(Vector3d::z).max().orElseThrow();
+				assertTrue(front < -HALF_DEPTH && front > -HALF_DEPTH - GRIP_GAP, where + " is at " + front + " in front");
+				assertTrue(back > HALF_DEPTH && back < HALF_DEPTH + GRIP_GAP, where + " is at " + back + " behind");
 				double out = hand.stream().mapToDouble(corner -> Math.abs(corner.x)).average().orElseThrow();
 				assertTrue(out > HALF_WIDTH / 2 * UNITS_PER_BLOCK && out < HALF_WIDTH * UNITS_PER_BLOCK,
-						moment + " " + side + " is " + out + " to the side");
+						where + " is " + out + " to the side");
+			}
+			for (Vector3d point : pointsIn(CreatureFiles.corners(geometry, pose, HANDS.or(ARMS)))) {
+				boolean inHead = Math.max(Math.abs(point.x), Math.abs(point.z)) < HALF_HEAD && point.y > shoulders && point.y < top;
+				boolean inBody = Math.abs(point.x) < HALF_HEAD && Math.abs(point.z) < HALF_DEPTH && point.y < shoulders;
+				assertTrue(!inHead && !inBody, moment + " an arm is in the player, at " + point);
+			}
+			for (Vector3d point : pointsIn(CreatureFiles.corners(geometry, pose, ARMS))) {
+				assertTrue(point.y > shoulders || Math.abs(point.z) > HALF_DEPTH, moment + " an arm is in theirs, at " + point);
 			}
 			for (Vector3d corner : CreatureFiles.corners(geometry, pose, HANDS.or(ARMS).negate())) {
 				boolean overThem = Math.abs(corner.x) < HALF_WIDTH * UNITS_PER_BLOCK && Math.abs(corner.z) < UNITS_PER_BLOCK / 2;
@@ -112,6 +133,21 @@ class NightGauntAssetsTest {
 	void clientRegistersTheRenderer() throws IOException {
 		assertTrue(Pattern.compile("EntityRenderers\\.register\\([^;]*ModEntities\\.NIGHT_GAUNT, NightGauntRenderer::new\\)")
 				.matcher(CreatureFiles.source("client", "client/EldritchHorrorClient.java")).find());
+	}
+
+	/** The corners of each cube, and points on the lines between them. */
+	private static List<Vector3d> pointsIn(List<Vector3d> corners) {
+		List<Vector3d> points = new ArrayList<>(corners);
+		for (int cube = 0; cube < corners.size(); cube += 8) {
+			for (int one = cube; one < cube + 8; one++) {
+				for (int other = one + 1; other < cube + 8; other++) {
+					for (double share = 0.1; share < 0.95; share += 0.1) {
+						points.add(corners.get(one).lerp(corners.get(other), share, new Vector3d()));
+					}
+				}
+			}
+		}
+		return points;
 	}
 
 	private interface Check {

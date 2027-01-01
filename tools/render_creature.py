@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from creature_assets import lattice
-from geckolib_model import FACE_CORNERS, FACE_NORMALS, Model, face_size, load_animations, pose_at, rotation_matrix
+from geckolib_model import FACE_CORNERS, FACE_NORMALS, Model, face_size, load_animations, pose_at
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/eldritchhorror"
@@ -43,11 +43,6 @@ PLAYER = (((-4, 0, -2), (8, 12, 4), (58, 62, 108)), ((-4, 12, -2), (8, 12, 4), (
           ((-4, 24, -4), (8, 8, 8), (172, 130, 108)))
 # The game draws a player this much smaller than its model.
 PLAYER_SCALE = 0.9375
-# The same for a player who rides something, as the game bends them: the joint of each part and its turn come last.
-RIDER = (((-4, 0, -2), (4, 12, 4), (58, 62, 108), (-2, 12, 0), (-81, -18, 0)),
-         ((0, 0, -2), (4, 12, 4), (58, 62, 108), (2, 12, 0), (-81, 18, 0)),
-         (*PLAYER[1], (0, 0, 0), (0, 0, 0)), (*PLAYER[2], (-6, 22, 0), (-36, 0, 0)),
-         (*PLAYER[3], (6, 22, 0), (-36, 0, 0)), (*PLAYER[4], (0, 0, 0), (0, 0, 0)))
 
 
 def load_texture(path):
@@ -81,15 +76,13 @@ def creature_faces(model, texture, pose=None, place=(0, 0, 0), bearing=0):
     return faces
 
 
-def player_faces(place, scale=1, riding=False):
+def player_faces(place, scale=1):
     """A plain figure of a player's model, for scale. With PLAYER_SCALE it is as tall as the game draws one."""
-    parts = RIDER if riding else [(*part, (0, 0, 0), (0, 0, 0)) for part in PLAYER]
     faces = []
-    for low, size, color, joint, turn in parts:
-        turned = rotation_matrix(turn)[:3, :3]
+    for low, size, color in PLAYER:
         for face, corners in FACE_CORNERS.items():
-            points = (np.array(low, float) + np.array(size) * np.array(corners) - joint) @ turned.T + joint
-            faces.append((points * scale + place, turned @ FACE_NORMALS[face], np.zeros((4, 2)),
+            points = (np.array(low, float) + np.array(size) * np.array(corners)) * scale + place
+            faces.append((points, np.array(FACE_NORMALS[face], float), np.zeros((4, 2)),
                           np.array([[(*color, 255)]], float)))
     return faces
 
@@ -347,9 +340,9 @@ def night_gaunt():
     def figure(animation="fly", seconds=0.2, texture=in_game, **where):
         return creature_faces(model, texture, pose_at(animations[animation], seconds), **where)
 
-    def carrying(seconds, height=34):
+    def carrying(seconds, height=37):
         return (figure("carry", seconds, place=(0, height, 0))
-                + player_faces((0, height - CARRIED_BELOW, 0), PLAYER_SCALE, riding=True))
+                + player_faces((0, height - CARRIED_BELOW, 0), PLAYER_SCALE))
 
     for name, texture in textures.items():
         faces = figure(texture=texture, place=(0, 10, 0))
