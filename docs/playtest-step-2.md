@@ -40,7 +40,7 @@ A value outside its allowed range is ignored and the default is used, with one w
 | `strangerMinMinutes`, `strangerMaxMinutes` | 20, 45 | 1 to 600 | Minutes between sightings |
 | `strangerRetrySeconds` | 30 | 5 to 600 | How soon it tries again if there was nowhere to stand |
 | `strangerMinDistance` | 24 | 8 to 96 | The nearest it appears behind cover, in blocks |
-| `strangerMaxDistance` | 48 | 8 to 128 | The farthest it appears behind cover |
+| `strangerMaxDistance` | 48 | 10 to 128 | The farthest it appears behind cover |
 | `strangerSlipDistance` | 18 | 4 to 96 | How near you can come before it slips behind its cover |
 | `strangerVanishDistance` | 8 | 1 to 96 | How near you can come before it is gone at once |
 | `strangerSlipTicks` | 30 | 5 to 200 | How long the slip takes (20 is one second) |
@@ -78,6 +78,7 @@ A value outside its allowed range is ignored and the default is used, with one w
 | `gauntCircleRadius` | 10 | 2 to 48 | How wide it circles |
 | `gauntCarryHeight` | 18 | 6 to 20 | How high it carries you |
 | `gauntCarryMinDistance`, `gauntCarryMaxDistance` | 120, 220 | 8 to 1000 | How far it carries you before it looks for a place to drop you |
+| `gauntCarryTurnBackFactor` | 3 | 2 to 10 | After this many times the planned distance with no safe place, it turns back to where it took you |
 | `gauntDropHeight` | 9 | 0 to 19 | How high up it lets go of you |
 | `gauntReleaseDamage` | 10 | 1 to 1024 | How much you must hurt it to make it let go early |
 | `gauntPatienceSeconds` | 30 | 1 to 600 | How long it waits for you to come out of shelter |
@@ -94,9 +95,10 @@ Some settings only make sense beside each other. If one of a group no longer fit
 goes back to its defaults**, even if the number you typed is allowed by itself.
 
 - **The stranger's four distances.** They must go up in this order (equal is fine): `strangerVanishDistance`,
-  `strangerSlipDistance`, `strangerMinDistance`, `strangerMaxDistance`. With the other three at their defaults,
-  each of these alone resets all four: a minimum distance under 18, a slip distance under 8, or a maximum
-  distance under 24. To bring it closer, change them all, for example:
+  `strangerSlipDistance`, `strangerMinDistance`, `strangerMaxDistance`. The last must be at least 2 more than
+  the one before it, or there is nowhere to stand. With the other three at their defaults, each of these alone
+  resets all four: a minimum distance under 18 or over 46, a slip distance under 8 or over 24, a vanish distance
+  over 18, or a maximum distance under 26. To bring it closer, change them all, for example:
   ```json
   "strangerVanishDistance": 5,
   "strangerSlipDistance": 10,
@@ -136,10 +138,12 @@ nearer: it goes when you come within 3 blocks.
 
 **A night-gaunt** comes from about 48 blocks away. It carries you 120 to 220 blocks, which takes about ten
 seconds, and lets go 9 blocks up. That costs about three hearts. It looks for safe ground first, so it can
-fly farther than that. Then it leaves, and nothing will take you again for a minute.
+fly farther than that. If it finds none by three times the distance it had planned, it turns back towards the
+place where it took you, and goes on looking. Then it leaves, and nothing will take you again for a minute.
 
 **What protects you from night-gaunts:** any roof that is not glass (a tree counts), a warding lantern placed
-within 12 blocks, being asleep, or gliding. Sneaking does not free you once you are caught. Hitting it does.
+within 12 blocks, being asleep, gliding, or having your head under water. Swimming at the surface is no
+protection. Sneaking does not free you once you are caught. Hitting it does.
 
 **With friends**, the lowest stage among players within 128 blocks of each other counts, so a newcomer
 protects the veterans beside them. Each player's stranger is theirs alone.
@@ -222,7 +226,7 @@ Move to an open spot away from the trunk. This builds a small hut round you, wit
 Reply: `The stranger is at ...'s window`. You are against the far wall, and it is looking in at you. Try each of
 these, calling it again each time:
 
-- Walk towards the glass. Within 3 blocks of it, it is gone.
+- Walk towards the glass. Within 3 blocks of the stranger (about 2 from the glass), it is gone.
 - Look at it, then step to where a wall hides it from you. When you look again, it is gone.
 - Break the glass, or break a hole in the wall and go outside. It is gone at once.
 - Leave it alone. It goes after 40 seconds.
@@ -247,16 +251,19 @@ Go out of the hut, into the open.
 Reply: `A night-gaunt is coming for ...`. It makes no sound, so look around the sky. It should take you within
 about ten seconds.
 
-- Try sneaking. It must not let go.
+- Try sneaking. It must not let go. Press F5 while you sneak: you should still hang straight, not crouch.
 - Look down at its hands, and up at its head and wings.
 - Press F5 to see yourself from outside. **Turn and look back the way you came**: your body should go on hanging
   from its hands by the shoulders, facing the way it flies, and only your head should turn.
 - It lets go 9 blocks up. You lose about three hearts, and land somewhere you do not know.
 
 If it only circles above you, a screecher may be visiting, which can start by itself from stage 2. Type
-`/eldritch screecher dismiss`, or `There is no visit to end` tells you that this was not the reason.
+`/eldritch screecher dismiss`. If the reply is `There is no visit to end`, that was not the reason.
 
-**5. The quiet minute, and a roof**
+The steps from here to step 9 can take longer than a night. By day no night-gaunt comes, and the reply is
+`No night-gaunt can come for ... now`. Then type `/time set night` again.
+
+**5. The quiet minute, a roof, and a dive**
 
 As soon as you land, call another one. It should circle above you and give up after half a minute, because nothing
 can take you for a minute after you are set down.
@@ -265,7 +272,21 @@ Wait for the rest of that minute. Go under a roof, such as your hut (or build a 
 about 12 blocks above and leaves after 30 seconds. If you step outside before that, it comes for you. Glass
 is no roof: try it if you like.
 
+Now go back into the open. This digs a pool 3 blocks deep beside you, and lets you breathe under water for two
+minutes:
+
+```
+/fill ~2 ~-3 ~-2 ~6 ~-1 ~2 minecraft:water
+/effect give @s minecraft:water_breathing 120
+/eldritch gaunt summon @s
+```
+
+Dive to the bottom and stay there. It circles above the pool and leaves after 30 seconds. Call another one and come
+up, so that your head is out of the water: now it takes you.
+
 **6. Make it let go**
+
+Be out in the open for this, away from any roof, and wait until a minute has passed since you were last set down.
 
 ```
 /give @s minecraft:iron_sword
@@ -290,8 +311,10 @@ hunting:
 /give @s minecraft:crafting_table
 ```
 
-Or take a finished one with `/give @s eldritchhorror:warding_lantern`. The recipe book does not show it, and it is
-not in the creative menu.
+Or take a finished one with `/give @s eldritchhorror:warding_lantern`. It is not in the creative menu.
+
+The recipe should **appear in the recipe book** as soon as you have your first gaunt hide, with the usual message in the
+corner of the screen. An ordinary lantern alone should not bring it up.
 
 Place it in the open, stay within 12 blocks of it, and call a night-gaunt. It circles and leaves. Carrying the
 lantern in your hand does nothing: it must be placed.
@@ -318,16 +341,35 @@ standing safely on the ground near the place you were carried over, with no dama
 night-gaunt gone. If there was no safe ground within 8 blocks, you are at your bed or the world's spawn
 instead, with everything you had.
 
-**9. In a real landscape**
+**9. The edge of the world**
+
+Still on the flat land, in the open, with no warding lantern near and your minute of grace over. This puts the world's border 30 blocks from you on every side:
+
+```
+/worldborder center ~ ~
+/worldborder set 60
+/eldritch gaunt summon @s
+```
+
+It should take you, turn round whenever it meets the border, and set you down **inside** it. It must not climb into the
+sky at the border, or carry you through. Then put the border back:
+
+```
+/worldborder center 0.0 0.0
+/worldborder set 59999968
+```
+
+**10. In a real landscape**
 
 In an ordinary world at stage 3, call one at night beside each of these:
 
 - **Water.** Being dropped in deep water is allowed and should cost nothing.
-- **A ravine, a cliff or a lava lake.** It must never drop you in lava, fire or a cactus. It should fly on until there
-  is safe ground. Going down into a ravine and being dropped on its floor is fine.
+- **A ravine, a cliff or a lava lake.** It must never drop you in lava, fire or a cactus, or on a pointed dripstone. It
+  should fly on until there is safe ground, and turn back if it finds none for very long. Going down into a
+  ravine and being dropped on its floor is fine.
 - **Mountains and tall trees.** It should go over or round them, and never through them.
 
-**10. With a friend**
+**11. With a friend**
 
 - Stand side by side and use `/eldritch stranger appear` on one of you. **Only that player should see it.**
 - Set one of you to stage 5 and the other to stage 2 (`/eldritch stage set <name> 2`). Stand together in the open
@@ -344,8 +386,9 @@ In an ordinary world at stage 3, call one at night beside each of these:
 | `/eldritch gaunt summon <player>` | `A night-gaunt is coming for ...` | `No night-gaunt can come for ... now` |
 
 Both stranger commands can also answer `The stranger is already watching ...`, or
-`The stranger will not come to ... now` (you are dead, a spectator or outside the Overworld, or a screecher visit is
-near). No night-gaunt comes by day, in Peaceful, outside the Overworld, or if there is no room in the sky.
+`The stranger will not come to ... now` (you are dead, a spectator or outside the Overworld, a screecher visit is
+near, or a night-gaunt is carrying you). No night-gaunt comes by day, in Peaceful, outside the Overworld, or if there is
+no room in the sky.
 
 ## What is a proposal
 
@@ -367,8 +410,8 @@ by a script.
 - Leaves do not count as cover, only solid blocks. Branches lower than three blocks also keep the tall pale one away.
 - "Indoors" means any roof: a porch or a tree counts, a glass roof does not.
 - Its countdown also stands still while you are underground, outside the Overworld or already being watched.
+- It does not come while a night-gaunt carries you, and one that is watching you goes when you are taken.
 - If you teleport close to it, you may see it slip away from nearer than 18 blocks, but not nearer than 8.
-- The top of the tall pale one's head may show through a gap above a window, such as over a half slab.
 - From close by, the tall pale one has faint lines where its parts meet, and a darker band under its chin.
 - It is drawn at any distance, and friends never see it, so nobody can confirm what you saw. That is meant.
 
@@ -378,13 +421,18 @@ by a script.
 - Two that come together are both after the same player. The other one cannot take you once the first has let go,
   because of the minute of grace.
 - An ender pearl, chorus fruit or teleport gets you out of its grip.
-- Landing on a pointed dripstone can still kill you if you make it let go early.
+- It never drops you on a pointed dripstone by itself. If you make it let go over one, that costs up to seven and a half
+  hearts, as much as its worst fall.
+- A cape leans after the way your own body is turned, not the way the night-gaunt flies. So it can hang oddly when you look
+  back.
 - If you look straight back while carried, other players see your head turned only part of the way.
 - Up close, thin pale lines show in the wings. A turned head can just touch the hands.
-- Over a very wide lava lake, or land that is still loading, it holds on to you until there is safe ground.
+- Over a very wide lava lake, or in a world of islands, it can carry you for a long time. It goes out to three times
+  its planned distance, comes back over the place where it took you, and goes on like that until there is safe ground.
+  Hitting it is the way out. Over land that is still loading, it waits.
 
 **The warding lantern**
-- It breaks at one touch, and has no resistance to explosions.
+- It breaks at one touch, but resists explosions as well as an ordinary lantern does.
 - It holds night-gaunts back, and nothing else. The screecher does not care about it.
 
 ## Not verified
@@ -399,6 +447,10 @@ hand.
 - Multiplayer with real people, including how a carried friend looks to you.
 - The stranger and night-gaunts on natural land: forests, hills, villages, ravines, oceans. Tests used flat or built
   ground.
+- Worlds of islands or with no ground at all, and a real world border in play. Automated tests have a small island over
+  nothing, and a small border on flat land.
+- A carried player who sneaks. What the game is told to draw was tested, but nobody has looked at it.
+- The message and the recipe book on the screen when you first get gaunt hide. That the recipe unlocks was tested.
 - A real server stopping and starting again during a carry. The tests leave and rejoin instead.
 - A lantern removed by a piston or an explosion, and one that is still there after the world is left and
   opened again.
@@ -415,10 +467,10 @@ hand.
 Run on a clean copy of the build (`./gradlew clean build`, which includes both sets of tests):
 
 ```
-Unit tests: 304 run, 0 failed, 0 skipped
-========= 232 GAME TESTS COMPLETE IN 25.63 s ======================
-All 232 required tests passed :)
+Unit tests: 308 run, 0 failed, 0 skipped
+========= 241 GAME TESTS COMPLETE IN 29.54 s ======================
+All 241 required tests passed :)
 BUILD SUCCESSFUL in 59s
 ```
 
-The game tests were then run 20 times in a row, and passed all 232 every time.
+The game tests were then run 10 times in a row, and passed all 241 every time.

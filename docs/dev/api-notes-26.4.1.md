@@ -291,7 +291,9 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 - **Riding:** on the server, `Entity.startRiding` refuses a vehicle whose type has `.noSave()`. To keep a rideable entity from being saved, override `saveAsPassenger(ValueOutput)` to return false. Do not override `shouldBeSaved()`: when land unloads, the game removes only entities that it means to save, and others stay behind.
 - **Sneaking off a mount** is handled just after the vehicle's tick. Clearing the rider's shift key at the start of that tick prevents it, without a mixin.
 - **Where a rider hangs:** `EntityType.Builder.passengerAttachments(y)`. A player rides 0.6 above their feet, so their feet are at the vehicle's y + attachment - 0.6. Nobody can aim at what they ride unless their eyes are in its pick box: `canBePickedFromInside()`, `getPickRadius()`.
-- **Falls:** `fallDistance` grows with each movement packet, and the landing packet adds its own stretch and deals the damage at once. So a clamp each tick misses the last stretch. `ServerLivingEntityEvents.ALLOW_DAMAGE` can catch it.
+- **Falls:** `fallDistance` grows with each movement packet, and the landing packet adds its own stretch and deals the damage at once. So a clamp each tick misses the last stretch. `ServerLivingEntityEvents.ALLOW_DAMAGE` can catch it. The tip of a `SpeleothemBlock` adds 2.5 blocks, doubles the damage and deals `DamageTypes.STALAGMITE`, not `FALL`.
+- **Blows in a row:** `LivingEntity.damageCooldownTime` (20 after a blow) makes a second one count only for what it exceeds the first by. Set it to 0 between blows in a test.
+- **Eyes under water:** `entity.isEyeInFluid(FluidTags.WATER)`, worked out once a tick, so let one pass in a test.
 - **Client-only entity:** `entity.setId(id)`, `ClientLevel.addEntity(entity)` (replaces one with the same id), `ClientLevel.removeEntity(id, Entity.RemovalReason.DISCARDED)`. Ids in use: `Integer.MIN_VALUE` (phantom), `Integer.MIN_VALUE + 1` (stranger). `noSummon()` on the type keeps `/summon` from making one.
 - An entity type with no renderer crashes a client that sees it (`EntityRenderDispatcher.shouldRender`; read from the source).
 
@@ -301,7 +303,8 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 - **Blocks on a line:** `BlockGetter.traverseBlocks(from, to, context, (context, pos) -> resultOrNull, context -> missResult)`.
 - **Glass:** `ConventionalBlockTags.GLASS_BLOCKS`, `GLASS_PANES` (`net.fabricmc.fabric.api.tag.convention.v2`). The game has no glass tag of its own.
 - **Heights:** `level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z)` is the first free y, and `level.getMinY()` for an unloaded chunk. `level.isLoaded(pos)` is false outside the world's bounds. `level.hasChunk(x, z)` loads nothing. `level.isPositionEntityTicking(pos)` says whether entities move there.
-- **Block questions:** `state.canBeReplaced()`, `state.getCollisionShape(level, pos).max(Direction.Axis.Y)`, `fluidState.getHeight(level, pos)`. Hazards: `BlockTags.FIRE`, `BlockTags.CAMPFIRES`, `FluidTags.LAVA`, `Blocks.LAVA_CAULDRON`, `Blocks.MAGMA_BLOCK`. Coloured blocks: `Blocks.STAINED_GLASS.blue()`.
+- **Block questions:** `state.canBeReplaced()`, `state.getCollisionShape(level, pos).max(Direction.Axis.Y)`, `fluidState.getHeight(level, pos)`. Hazards: `BlockTags.FIRE`, `BlockTags.CAMPFIRES`, `FluidTags.LAVA`, `Blocks.LAVA_CAULDRON`, `Blocks.MAGMA_BLOCK`, and `SpeleothemBlock` for pointed dripstone, icicles and sulfur spikes. Coloured blocks: `Blocks.STAINED_GLASS.blue()`.
+- **World border:** `level.getWorldBorder()` with `getMinX()` and so on, `setCenter`, `setSize`. `noBlockCollision` ignores it. A box flush with it can count as outside by rounding.
 - **Villages:** `level.getPoiManager().getInRange(type -> type.is(PoiTypeTags.VILLAGE), pos, radius, PoiManager.Occupancy.IS_OCCUPIED)`; `take(...)` claims one in a test. `level.isCloseToVillage` only goes by chunk sections, up to 6.
 - **Small helpers:** `Util.toShuffledList(stream, random)`, `Mth.degreesDifferenceAbs`, `player.getAttachedOrCreate(type, supplier)`. `RandomSource.create(seed)` with small seeds in a row gives nearly equal first draws: take the seeds from `nextLong()`. `player.getLookAngle()` uses the body's yaw, which tests set with `setYRot`.
 
@@ -315,6 +318,7 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 - **See-through pixels** in a block's texture need no registration.
 - **Point of interest:** Fabric API 0.170.1 has no helper class, but makes `PoiTypes.register(key, states, maxTickets, validRange)` accessible. Query with `level.getPoiManager().getInRange(predicate, center, radius, PoiManager.Occupancy.ANY)`. The game keeps the record up to date however the block comes or goes.
 - **Recipe JSON:** `"key": {"#": "minecraft:lantern"}`, `"result": {"id": ...}`. In code: `server.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, items), level)`, then `recipe.value().assemble(input)`.
+- **Recipe unlock:** an advancement under `data/<mod>/advancement/recipes/<group>/`, with parent `minecraft:recipes/root`. In a test: `player.getInventory().add(stack)`, `player.inventoryMenu.broadcastChanges()`, `player.getRecipeBook().contains(ResourceKey.create(Registries.RECIPE, id))`.
 - **Loot table JSON:** a pool takes one `"condition": {"type": ...}`, and entries use `"type"` and `"name"`.
 
 ## Models and drawing
