@@ -68,7 +68,7 @@ class GauntFlightTest {
 	void turnsBackOnceItHasFlownTooFarForItsPlan() {
 		assertFalse(GauntFlight.turnsBack(3 * 150, PLAN, C));
 		assertTrue(GauntFlight.turnsBack(3 * 150 + 0.1, PLAN, C));
-		HorrorConfig sooner = GauntConfigs.with("gauntCarryTurnBackFactor", 2);
+		HorrorConfig sooner = TestConfigs.with("gauntCarryTurnBackFactor", 2);
 		assertFalse(GauntFlight.turnsBack(300, PLAN, sooner));
 		assertTrue(GauntFlight.turnsBack(300.1, PLAN, sooner));
 	}

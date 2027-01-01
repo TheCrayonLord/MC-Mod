@@ -53,7 +53,7 @@ class GauntRulesTest {
 
 	@Test
 	void neverInPairsWhenThePairStageIsPastTheLast() {
-		HorrorConfig never = GauntConfigs.with("gauntPairFromStage", 8);
+		HorrorConfig never = TestConfigs.with("gauntPairFromStage", 8);
 		assertEquals(1, GauntRules.howMany(never.lastStage(), never));
 	}
 

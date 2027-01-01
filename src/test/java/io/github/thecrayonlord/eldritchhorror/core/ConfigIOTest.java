@@ -82,6 +82,20 @@ class ConfigIOTest {
 	}
 
 	@Test
+	void stepTwoFileKeepsItsValuesAndGainsTheNewOnes() throws IOException {
+		JsonObject json = new Gson().toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
+		List.copyOf(json.keySet()).stream().filter(name -> name.startsWith("deepOne")).forEach(json::remove);
+		json.addProperty("omenRadius", 20);
+		json.addProperty("gauntMinSeconds", 100);
+		HorrorConfig config = load(json.toString());
+		assertEquals(20, config.omenRadius());
+		assertEquals(100, config.gauntMinSeconds());
+		assertEquals(2, config.deepOneFromStage());
+		assertEquals(0.15, config.deepOneGrudgeHaste());
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
 	void loadWarnsOnceForEachCrossedStrangerPair() throws IOException {
 		for (String bad : List.of("{\"strangerMinMinutes\": 30, \"strangerMaxMinutes\": 25}",
 				"{\"strangerSlipDistance\": 25}", "{\"strangerVanishDistance\": 19}", "{\"strangerWindowVanishDistance\": 11}")) {

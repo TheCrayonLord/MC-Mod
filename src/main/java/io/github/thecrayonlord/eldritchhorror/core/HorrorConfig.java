@@ -165,7 +165,48 @@ public record HorrorConfig(
 		/* How near a warding lantern, in blocks, they will not swoop. */
 		int gauntLanternRadius,
 		/* How far from where they hung, in blocks, a player who left the game in its grip may be set down. */
-		int gauntLandingSearch) {
+		int gauntLandingSearch,
+		/* The stage from which Deep Ones raid, and from which they come in larger raids (8 is never). */
+		int deepOneFromStage,
+		int deepOneRaidFromStage,
+		/* Time between raids on one player, counted only while a raid could come. */
+		int deepOneMinSeconds,
+		int deepOneMaxSeconds,
+		/* How many come before the larger raids begin, and in a larger raid. */
+		int deepOneGroupMin,
+		int deepOneGroupMax,
+		int deepOneRaidMin,
+		int deepOneRaidMax,
+		/* How many can be near one player at once, and how near one counts towards that, in blocks. */
+		int deepOneMaxNearPlayer,
+		int deepOneCapRadius,
+		/* How near suitable water a player must be to be raided, in blocks. */
+		int deepOneShoreDistance,
+		/* How far from the player, in blocks, one comes out of the water. */
+		int deepOneSpawnMinDistance,
+		int deepOneSpawnMaxDistance,
+		/* How many blocks of surface a body of water needs to count as a coast or river. */
+		int deepOneMinWaterSize,
+		/* How far from its water one goes, in blocks. */
+		int deepOneLandRange,
+		double deepOneHealth,
+		double deepOneDamage,
+		double deepOneLandSpeed,
+		double deepOneSwimSpeed,
+		int deepOneFollowRange,
+		/* The speed a struck player is given toward the water, in blocks per tick, and the air one hit takes. */
+		double deepOnePull,
+		int deepOneAirDrainSeconds,
+		/* How many deep scales one drops, and the chance, from 0 to 1, of a sea idol. */
+		int deepOneScaleMin,
+		int deepOneScaleMax,
+		double deepOneIdolChance,
+		/* What a kill adds to the killer's grudge, its limit, and the share of the wait each point removes. */
+		int deepOneGrudgePerKill,
+		int deepOneGrudgeMax,
+		double deepOneGrudgeHaste,
+		/* Within this many blocks and in view, one counts as seeing a horror. */
+		int deepOneHorrorDistance) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -202,6 +243,12 @@ public record HorrorConfig(
 	 */
 	private static final int MAX_GAUNT_CARRY_HEIGHT = 20;
 	private static final int MAX_GAUNT_DROP_HEIGHT = 19;
+	private static final int MAX_DEEP_ONE_SECONDS = 2 * 60 * 60;
+	private static final int MAX_DEEP_ONE_SPAWN_DISTANCE = 96;
+	/* The Deep Ones' farthest spawn distance is this much beyond the nearest, to leave room to come out. */
+	private static final int DEEP_ONE_SPAWN_SPREAD = 4;
+	/* With no more than this, the wait is not taken away altogether by the largest grudge there can be. */
+	private static final double MAX_DEEP_ONE_GRUDGE_HASTE = 0.2;
 
 	public HorrorConfig {
 		if (stageThresholds != null) {
@@ -228,7 +275,9 @@ public record HorrorConfig(
 				10, 1, 2,
 				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25,
 				3, 240, 600, 5, 2, 96, 48, 24, 30.0, 0.5, 0.9, 1.5, 8, 16, 12, 10, 18, 120, 220, 3, 9, 10.0, 30, 64, 10, 60,
-				0, 2, 12, 8);
+				0, 2, 12, 8,
+				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 32, 20, 40, 64, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
+				1, 4, 0.15, 16);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -361,6 +410,38 @@ public record HorrorConfig(
 			hideMax = d.gauntHideMax;
 		}
 
+		int deepMin = between(deepOneMinSeconds, 10, MAX_DEEP_ONE_SECONDS, d.deepOneMinSeconds);
+		int deepMax = between(deepOneMaxSeconds, 10, MAX_DEEP_ONE_SECONDS, d.deepOneMaxSeconds);
+		if (deepMin > deepMax) {
+			deepMin = d.deepOneMinSeconds;
+			deepMax = d.deepOneMaxSeconds;
+		}
+		int groupMin = between(deepOneGroupMin, 1, 12, d.deepOneGroupMin);
+		int groupMax = between(deepOneGroupMax, 1, 12, d.deepOneGroupMax);
+		if (groupMin > groupMax) {
+			groupMin = d.deepOneGroupMin;
+			groupMax = d.deepOneGroupMax;
+		}
+		int raidMin = between(deepOneRaidMin, 1, 16, d.deepOneRaidMin);
+		int raidMax = between(deepOneRaidMax, 1, 16, d.deepOneRaidMax);
+		if (raidMin > raidMax) {
+			raidMin = d.deepOneRaidMin;
+			raidMax = d.deepOneRaidMax;
+		}
+		int deepNearest = between(deepOneSpawnMinDistance, 8, 64, d.deepOneSpawnMinDistance);
+		int deepFarthest = between(deepOneSpawnMaxDistance, 8 + DEEP_ONE_SPAWN_SPREAD, MAX_DEEP_ONE_SPAWN_DISTANCE,
+				d.deepOneSpawnMaxDistance);
+		if (deepNearest + DEEP_ONE_SPAWN_SPREAD > deepFarthest) {
+			deepNearest = d.deepOneSpawnMinDistance;
+			deepFarthest = d.deepOneSpawnMaxDistance;
+		}
+		int scaleMin = between(deepOneScaleMin, 0, 8, d.deepOneScaleMin);
+		int scaleMax = between(deepOneScaleMax, 0, 8, d.deepOneScaleMax);
+		if (scaleMin > scaleMax) {
+			scaleMin = d.deepOneScaleMin;
+			scaleMax = d.deepOneScaleMax;
+		}
+
 		double max = positive(sanityMax, d.sanityMax);
 		double tier1 = positive(tier1Below, d.tier1Below);
 		double tier2 = positive(tier2Below, d.tier2Below);
@@ -479,7 +560,36 @@ public record HorrorConfig(
 				hideMin,
 				hideMax,
 				between(gauntLanternRadius, 1, 48, d.gauntLanternRadius),
-				between(gauntLandingSearch, 1, 32, d.gauntLandingSearch));
+				between(gauntLandingSearch, 1, 32, d.gauntLandingSearch),
+				between(deepOneFromStage, 1, MAX_STAGE, d.deepOneFromStage),
+				between(deepOneRaidFromStage, 1, MAX_STAGE + 1, d.deepOneRaidFromStage),
+				deepMin,
+				deepMax,
+				groupMin,
+				groupMax,
+				raidMin,
+				raidMax,
+				between(deepOneMaxNearPlayer, 1, 32, d.deepOneMaxNearPlayer),
+				between(deepOneCapRadius, 16, 256, d.deepOneCapRadius),
+				between(deepOneShoreDistance, 8, 96, d.deepOneShoreDistance),
+				deepNearest,
+				deepFarthest,
+				between(deepOneMinWaterSize, 16, 1024, d.deepOneMinWaterSize),
+				between(deepOneLandRange, 4, 96, d.deepOneLandRange),
+				between(deepOneHealth, 1, 1024, d.deepOneHealth),
+				between(deepOneDamage, 0, 100, d.deepOneDamage),
+				between(deepOneLandSpeed, 0.05, 1, d.deepOneLandSpeed),
+				between(deepOneSwimSpeed, 0.1, 5, d.deepOneSwimSpeed),
+				between(deepOneFollowRange, 8, 96, d.deepOneFollowRange),
+				between(deepOnePull, 0, 2, d.deepOnePull),
+				between(deepOneAirDrainSeconds, 0, 15, d.deepOneAirDrainSeconds),
+				scaleMin,
+				scaleMax,
+				between(deepOneIdolChance, 0, 1, d.deepOneIdolChance),
+				between(deepOneGrudgePerKill, 0, 8, d.deepOneGrudgePerKill),
+				between(deepOneGrudgeMax, 0, 16, d.deepOneGrudgeMax),
+				between(deepOneGrudgeHaste, 0, MAX_DEEP_ONE_GRUDGE_HASTE, d.deepOneGrudgeHaste),
+				between(deepOneHorrorDistance, 0, 64, d.deepOneHorrorDistance));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {
