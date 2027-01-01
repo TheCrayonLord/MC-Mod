@@ -28,6 +28,9 @@ Nothing else from the design (the stranger, night-gaunts, Deep Ones and so on) i
 The Minecraft launcher normally brings its own Java. You need to install Java 25 yourself to build
 the mod or to run a server.
 
+To build the mod, open a terminal in its folder and run `./gradlew build` with Java 25 (on Windows,
+`gradlew.bat build`). The [README](../README.md) shows how to install Java 25 on Debian or Ubuntu.
+
 The mod is built into `build/libs/`. The one to use is **`eldritchhorror-0.1.0.jar`**.
 (`eldritchhorror-0.1.0-sources.jar` is only the source code. Do not install it.)
 
@@ -41,20 +44,43 @@ with the mod. It is read only at startup, so **restart the game after changing i
 makes no sense is ignored, the default is used, and one warning is written to the log. Your file is
 never rewritten.
 
+**If you have played an earlier build, delete this file** (or move it away) before you start. It still
+holds the old numbers, and they would be used instead of the new defaults below.
+
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `stageThresholds` | `[5,10,20,35,50,75]` | Night counts at which stages 2 to 7 begin |
-| `screecherMinNights`, `screecherMaxNights` | 8, 15 | Nights between screecher visits |
+| `screecherFirstVisitMinNights`, `screecherFirstVisitMaxNights` | 1, 3 | Nights until the first visit in a new world, once someone is at stage 2 |
+| `screecherMinNights`, `screecherMaxNights` | 8, 15 | Nights between screecher visits after that |
 | `screecherDriveOffDamage` | 150 | Damage needed to drive it off |
 | `screecherAttackDamage` | 9 | How hard it hits |
+| `screecherArmourPiercingShare` | 0.5 | The share of each hit that armour and its enchantments do nothing against (0 to 1) |
+| `screecherShieldDisableSeconds` | 5 | How long your shield is out of use after stopping one hit |
 | `screecherSleepBlockRadius` | 64 | How near it must be to stop you sleeping |
+| `drainNightOutdoors` | 1.5 | Sanity lost per minute under the open sky at night |
+| `drainDarkUnderground` | 1.0 | Sanity lost per minute in the dark below sea level |
+| `darkLightLevel` | 7 | The brightest light that still counts as dark there |
+| `restoreDaylight` | 0.6 | Sanity gained per minute under the open sky by day |
 | `restoreSleep` | 35 | Sanity given back by a night's sleep (out of 100) |
 | `falseSoundMinSeconds`, `falseSoundMaxSeconds` | 60, 180 | Time between false whispers and footsteps |
 | `phantomMinSeconds`, `phantomMaxSeconds` | 180, 480 | Time between things that are not there |
 | `groupRadius` | 128 | How far away another player still hears the screeches |
 
 Some settings go in pairs or sets. If you set a minimum above its maximum, both go back to their
-defaults. To make visits closer than 3 nights apart, lower `screecherMinNightsFloor` too.
+defaults. To make visits closer than 3 nights apart, lower `screecherMinNightsFloor` too (the first
+visit does not need that).
+
+Distances and times also have an upper limit, so that a slip of the finger cannot freeze the game. A
+number above it counts as one that makes no sense. Times can be up to a day (86400 seconds). These are
+the limits for distances, in blocks:
+
+| Setting | Most |
+| --- | --- |
+| `groupRadius`, `screecherSleepBlockRadius`, `falseSoundDistance`, `falseScreechDistance` | 1024 |
+| `omenRadius`, `screecherSightRange`, `screecherSpawnDistance` | 128 |
+| `phantomMaxDistance` | 64 |
+| `screecherSpawnSearchRadius` | 32 |
+| `screecherReach` | 16 |
 
 ## What to expect on nights 1 to 12
 
@@ -65,22 +91,29 @@ counts as only a quarter, so time in caves pushes all of this back.
 | --- | --- |
 | 1 to 5 | Stage 1. Ordinary Minecraft. |
 | 6 | Omen night: a low drone, animals near you stand still and stare, creatures go quiet. |
-| 7 to 10 | Stage 2. |
+| 7 to 10 | Stage 2. On night 7, 8 or 9 you hear the screecher for the first time: two distant screeches, a little over a minute apart. Nothing comes. |
 | 11 | Omen night again. |
-| 12 | Stage 3 begins. |
+| 12 | Stage 3 begins. From now on, when it visits, it comes for you. |
 
-**Do not expect the screecher in these nights.** Its countdown of 8 to 15 nights only starts once
-someone reaches stage 2, so the first visit falls somewhere between night 14 and night 21. By then
-you are at stage 3, so it comes for you. This also means that a player on their own who stays above
-ground **will not get the stage 2 "heard but never seen" visit** in normal play, although the design
-intends one. You can still try it with the commands below. Whether the first visit should come
-sooner is a choice for you to make.
+The next visit is 8 to 15 nights after the first, so between night 15 and night 24, and this time it
+arrives. After that it keeps coming every 8 to 15 nights. Stage 4 starts around night 22, with its omen
+the night before. Stages 4 to 7 bring omen nights but nothing new yet.
 
-After that it comes every 8 to 15 nights (sooner if you sleep through a visit). Stage 4 starts
-around night 22, with its omen the night before. Stages 4 to 7 bring omen nights but nothing new yet.
+If you are underground when night falls, an omen or a new stage waits for you. It begins when you come
+up, if that is before dawn. If you stay down all night, it waits for the next night.
 
-You may never notice sanity in normal play. Daylight puts it back faster than an ordinary night
-takes it away. Long stretches in dark caves, or the sight of the screecher, are what bring it down.
+**Getting away from it brings it back sooner.** The next visit then comes after 4 to 8 nights instead.
+That goes for sleeping the night away, leaving the game or restarting the server, going to the Nether
+or End, outrunning it, switching to Peaceful, and being somewhere it cannot get to. It does not count as
+getting away if you drive it off, if it kills you, or if you last until dawn with it hunting you. Nor
+does a visit that you would only have heard.
+
+**Sanity now matters if you stay out of bed.** If you spend every night and day outdoors and never
+sleep, you start to hear things after 4 or 5 nights, and to see things after 11 or 12. Dark caves and
+the sight of the screecher are quicker. If you sleep every night, you should notice nothing.
+
+**Worlds you have already played** keep the countdown they had, so the first visit there can still be
+up to 15 nights away.
 
 ## Try it in ten minutes
 
@@ -131,6 +164,7 @@ seconds. Restore yourself with `/eldritch sanity set @s 100`.
 **4. A visit you only hear**
 
 ```
+/time set night
 /eldritch stage set @s 2
 /eldritch screecher visit @s
 ```
@@ -140,6 +174,7 @@ same direction, and then nothing.
 **5. A real visit**
 
 ```
+/time set night
 /eldritch stage set @s 3
 /eldritch screecher visit @s
 ```
@@ -157,6 +192,9 @@ In creative it follows you but does not strike. For a proper fight, without dyin
 /effect give @s minecraft:strength infinite 2
 /give @s minecraft:netherite_sword
 ```
+Armour alone will not save you: half of each hit goes straight through it, and a shield stops one hit
+and is then out of use for 5 seconds. (The resistance effect above is what keeps you alive here.)
+
 Hit its body (not the head or claws) with full swings, about nine of them. At 150 damage it
 screeches, drops one or two Strange Sinew and flees. It has no health bar and cannot die.
 
@@ -167,7 +205,8 @@ shrugs off half the damage of whatever hurt it most (here, the sword), so it tak
 long, and it is a little faster. It looks the same. A bow does full damage until it adapts to that
 too. This is remembered by the world.
 
-`/eldritch screecher dismiss` ends any visit (`The visit is over`) without it counting as driven off.
+`/eldritch screecher dismiss` ends any visit (`The visit is over`). It counts neither as driving it off
+nor as getting away.
 
 **Other commands:** `/eldritch count set @s 10` sets your night count, and
 `/eldritch stage set @s <1 to 7>` your stage. `status` also takes another player's name.
@@ -189,20 +228,27 @@ too. This is remembered by the world.
 - In the Nether and End, sanity still follows the Overworld's day and night.
 
 **The screecher**
-- A player already in bed when it arrives can still sleep the night away.
+- It walks through leaves, as it is too tall for most woods. It never changes them. You cannot see each
+  other through them, but it can hit you through them.
+- On top of a pillar 10 blocks high you are out of its reach.
+- It adapts at most 4 times in total. After that, driving it off makes it a little faster (up to a
+  limit) but no tougher.
+- Someone who always goes to bed at dusk will dodge every visit.
+- A player already in bed when it arrives can still sleep the night away. That counts as getting away.
 - A player high above the land (a tall tower or sky base) gets no visit: it finds nowhere to stand.
+  That counts as getting away too, so it tries again sooner.
 - A player in a mine above sea level counts as on the surface, so it appears on top of the land.
 - Only damage that a player (or their pet) causes counts toward driving it off. Burning and lava do
   not, including after Fire Aspect or a flaming arrow.
 - Its head and claws stick out beyond the area that registers hits.
 - Its feet slide when it walks, and its head does not turn to follow you.
 - Sneaking or keeping still out of its sight hides you from it.
-- If you get very far away, it gives up and the visit ends.
-- A visit that starts close to dawn (say you join the world late in the night) is wasted.
-- If the server stops in the few seconds while it is fleeing, the drive-off is not remembered.
+- If you get very far away, it gives up and the visit ends. That counts as getting away.
+- If a visit starts so close to dawn that it has no time to arrive (say you join the world late in the
+  night), that counts as getting away as well.
+- If the server stops in the few seconds while it is fleeing, it does not adapt to that fight.
 
 **Other**
-- Sanity and false sounds carry on while you are on the death screen.
 - The thing that is not there can be hidden behind a hill or a wall, so you may miss some. Arrows
   do not make it vanish.
 - `/eldritch omen` is refused by day. Setting a stage or count during an omen night leaves the omen
@@ -221,7 +267,10 @@ not there appears, and vanishes under each of its rules.
 - How it looks or performs on a real graphics card.
 - Multiplayer with real people.
 - Stopping and restarting a real server during a visit.
-- Where it appears on natural terrain (hills, forests, caves). Tests used flat or built ground.
+- Where it appears on natural terrain (hills, forests, caves), and how it hunts there. Tests used flat
+  or built ground, and one grove of oaks planted on flat ground.
+- The newest changes by hand: how the armour, shield and sanity numbers feel, and how it looks walking
+  through leaves. They are only checked by automated tests.
 - The built jar installed in an ordinary launcher. It has only been run from the build tool.
 - Nobody has played through several nights by hand; the night rules are checked by automated tests.
 - The walkthrough above has not been typed into a real game from start to finish.
@@ -231,11 +280,11 @@ not there appears, and vanishes under each of its rules.
 Run on a clean copy of the build (`./gradlew clean build`, which includes both sets of tests):
 
 ```
-Unit tests: 74 run, 0 failed, 0 skipped
-========= 98 GAME TESTS COMPLETE IN 8.672 s ======================
-All 98 required tests passed :)
-BUILD SUCCESSFUL in 24s
+Unit tests: 99 run, 0 failed, 0 skipped
+========= 116 GAME TESTS COMPLETE IN 10.05 s ======================
+All 116 required tests passed :)
+BUILD SUCCESSFUL in 25s
 ```
 
-The game tests were also run 30 times in a row, and passed all 98 every time. A server started
-with a settings file full of nonsense logged one warning, used the defaults and passed all 98.
+The game tests were also run 20 times in a row, and passed all 116 every time. An earlier build was also
+started with a settings file full of nonsense: it logged one warning and used the defaults.
