@@ -26,7 +26,7 @@ TEXTURES = ASSETS / "textures/entity"
 
 TEXTURE_SIZE = 128
 # Texture pixels to a model unit.
-DENSITY = 1.9
+DENSITY = 1.85
 
 SIDES = {"left": 1, "right": -1}
 
@@ -41,7 +41,7 @@ VARIANTS = {
                    "fin": ((12, 22, 32), (70, 124, 128)), "reach": 0.15},
 }
 # The same for all.
-COMMON = {"eye": ((70, 70, 52), (244, 242, 206)), "gill": ((40, 6, 10), (172, 50, 50)),
+COMMON = {"eye": ((70, 70, 52), (255, 253, 230)), "gill": ((40, 6, 10), (172, 50, 50)),
           "mouth": ((22, 8, 12), (104, 42, 46)), "tooth": ((120, 112, 84), (240, 234, 204))}
 
 # ---------------------------------------------------------------------------------------------
@@ -49,12 +49,12 @@ COMMON = {"eye": ((70, 70, 52), (244, 242, 206)), "gill": ((40, 6, 10), (172, 50
 
 HIPS = (0, 10.4, 2.4)
 WAIST = (0, 16.2, 2.2)
-NAPE = (0, 24.2, 0.6)
-SHOULDER, ELBOW, WRIST = (4.1, 23, 1.8), (4.25, 14, 2.9), (4.15, 6.8, 0.2)
+NAPE = (0, 23, -2)
+SHOULDER, ELBOW, WRIST = (5.8, 22.8, 1), (6.3, 13.9, 2.2), (5.8, 6.8, -1)
 HIP, KNEE, ANKLE = (1.9, 10.2, 2.4), (2.1, 5.6, 0.7), (2.1, 1.9, 2.9)
 
-EYE = (3.3, 26, -2)
-PUPIL = 1.25
+EYE = (3.3, 24.4, -5.6)
+PUPIL = 0.95
 
 
 def sided(s, point):
@@ -67,26 +67,26 @@ def build():
     b.bone("body", HIPS, "root")
     b.bone("chest", WAIST, "body")
     b.bone("head", NAPE, "chest")
-    b.bone("jaw", (0, 23, 0), "head")
+    b.bone("jaw", (0, 21.4, -3.6), "head")
 
-    # A long trunk that widens all the way up, into a hump that is as high as the head.
+    # A long trunk that widens all the way up, and bends forwards into a hump that is higher than the head.
     b.add("body", "hide", (0, 10.9, 2.2), (5.6, 3.6, 4.4))
-    b.add("body", "hide", (0, 14.4, 1.6), (6.4, 4.6, 5.4), (8, 0, 0))
-    b.add("body", "hide", (0, 13.8, -0.9), (4.6, 4.2, 1.4), (-6, 0, 0))
-    b.add("chest", "hide", (0, 19.2, 1.5), (6.8, 6.6, 5.8), (8, 0, 0))
-    b.add("chest", "hide", (0, 18.8, -1.5), (4.8, 5, 1), (4, 0, 0))
-    b.add("chest", "hide", (0, 24, 2.3), (10.2, 4, 5), (10, 0, 0))
-    b.add("chest", "hide", (0, 26.1, 2.5), (6.6, 1.8, 4.4), (10, 0, 0))
-    # There is no neck: the head comes straight out of the front of the shoulders.
-    b.add("chest", "hide", (0, 22.8, -0.5), (6.2, 4.6, 2.6))
+    b.add("body", "hide", (0, 14.4, 2.1), (6.2, 4.6, 5), (-2, 0, 0))
+    b.add("body", "hide", (0, 13.8, -0.4), (4.6, 4.2, 1.4), (-4, 0, 0))
+    b.add("chest", "hide", (0, 18.9, 1.7), (6.8, 6.6, 5.4), (9, 0, 0))
+    b.add("chest", "hide", (0, 18.6, -0.8), (5, 5.2, 1), (9, 0, 0))
+    b.add("chest", "hide", (0, 23.4, 1), (10.2, 4.6, 6), (24, 0, 0))
+    b.add("chest", "hide", (0, 26, 1.3), (7.2, 2.2, 5), (24, 0, 0))
+    # There is no neck: the head hangs straight out of the front of the shoulders.
+    b.add("chest", "hide", (0, 22.9, -2), (6.2, 5.4, 3.6), (20, 0, 0))
     for s in SIDES.values():
         for at in range(3):
-            z = -1.3 + at * 0.8
-            b.add("chest", "gill", (s * 3.3, 22.2, z), (0.7, 3.8 - at * 0.3, 0.45), (-16, 0, 0))
-            b.add("chest", "hide", (s * 3.5, 22.3, z - 0.4), (0.7, 4 - at * 0.3, 0.3), (-16, 0, 0))
+            z = -3.2 + at * 0.8
+            b.add("chest", "gill", (s * 3.2, 21.6, z), (0.7, 3.8 - at * 0.3, 0.45), (-8, 0, 0))
+            b.add("chest", "hide", (s * 3.4, 21.7, z - 0.4), (0.7, 4 - at * 0.3, 0.3), (-8, 0, 0))
         # Old growths from the sea bed.
-        b.add("chest", "tooth", (s * 3.1, 26.2, 2.2 + s * 0.9), (1.2, 0.8, 1.2), (8, 0, s * -14))
-        b.add("chest", "tooth", (s * 4.2, 26, 1.2 + s * 0.3), (0.8, 0.7, 0.8), (8, 0, s * -10))
+        b.add("chest", "tooth", (s * 2.9, 26.95 + s * 0.4, 1.3 + s * 0.9), (1.2, 0.8, 1.2), (24, 0, s * -10))
+        b.add("chest", "tooth", (s * 4.3, 25.9, 1.3 + s * 0.3), (0.8, 0.7, 0.8), (24, 0, s * -10))
 
     head(b)
     for side, s in SIDES.items():
@@ -96,41 +96,41 @@ def build():
     # The fin down its head and back, highest over the shoulders. Bones of its own tell it from the body itself.
     for bone, pivot in (("head", NAPE), ("chest", WAIST), ("body", HIPS)):
         b.bone(f"{bone}_fin", pivot, bone)
-    fin(b, "head_fin", ((0, 27.7, -3.4), (0, 28, -1.6), (0, 28, 0.2)), ((0, 28.6, -2.9), (0, 30.2, -0.5), (0, 30.8, 1.8)))
-    fin(b, "chest_fin", ((0, 26.9, 2.2), (0, 26.6, 4), (0, 24.4, 4.9), (0, 21.6, 4.8), (0, 18.4, 4.6)),
-        ((0, 30.4, 4.2), (0, 29.4, 6.9), (0, 25.9, 7.8), (0, 22.2, 7.4), (0, 18.2, 6.8)))
+    fin(b, "head_fin", ((0, 26.1, -7), (0, 26.4, -5.2), (0, 26.4, -3.4)), ((0, 27, -6.5), (0, 28.6, -4.1), (0, 29.4, -1.8)))
+    fin(b, "chest_fin", ((0, 27.1, 0.6), (0, 27.8, 2.8), (0, 25.4, 3.8), (0, 22.4, 4.8), (0, 18.6, 4.6)),
+        ((0, 30.6, 2), (0, 31, 5), (0, 27.2, 7.2), (0, 22.8, 7.6), (0, 18.4, 7)))
     fin(b, "body_fin", ((0, 15.8, 4.5), (0, 13.4, 4.4), (0, 11.2, 4.4)), ((0, 15.3, 6.7), (0, 12.6, 6.2), (0, 10.4, 5.5)))
     return b
 
 
 def head(b):
-    b.add("head", "hide", (0, 25.8, -1.9), (6.4, 4.2, 5))
-    b.add("head", "hide", (0, 27.7, -1.4), (4.6, 0.9, 4))
+    b.add("head", "hide", (0, 24.2, -5.5), (6.4, 4.2, 5))
+    b.add("head", "hide", (0, 26.1, -5), (4.6, 0.9, 4))
     # A bare slope down to a blunt upper lip: anything on it, were it only nostrils, would read as eyes that look
     # ahead. The mouth is as wide as the head.
-    b.add("head", "hide", (0, 24.5, -4), (6.6, 1.7, 2.6))
-    b.add("head", "hide", (0, 26, -4.1), (5.4, 3, 1.4), (-20, 0, 0))
-    b.add("head", "mouth", (0, 23.3, -2.4), (5.8, 1, 4.6))
+    b.add("head", "hide", (0, 22.9, -7.6), (6.6, 1.7, 2.6))
+    b.add("head", "hide", (0, 24.4, -7.7), (5.4, 3, 1.4), (-20, 0, 0))
+    b.add("head", "mouth", (0, 21.7, -6), (5.8, 1, 4.6))
     for s in SIDES.values():
         # An eye like half a ball, with nothing that could ever close over it.
         x, y, z = sided(s, EYE)
-        for tall, deep in ((4.2, 2.9), (2.9, 4.2)):
+        for tall, deep in ((4.6, 3.1), (3.1, 4.6), (3.7, 3.7)):
             b.add("head", "hide", (x, y, z), (1.1, tall, deep))
-        for thick, tall, deep in ((1.9, 3.7, 2.3), (1.9, 2.3, 3.7), (2.5, 2.7, 2.7)):
-            b.add("head", "eye", (x, y, z), (thick, tall, deep))
+        for thick, tall, deep in ((1.4, 4.2, 2.1), (1.4, 2.1, 4.2), (1.4, 3.4, 3.4), (1.7, 3.2, 3.2)):
+            b.add("head", "eye", (x + s * (thick / 2 - 0.45), y, z), (thick, tall, deep))
         # The lip hangs down over the corners of the mouth, and back along the cheek.
-        b.add("head", "hide", (s * 2.9, 23.1, -3.9), (1.5, 2, 2.7), (0, 0, s * 24))
-        b.add("head", "hide", (s * 3.1, 22.9, -2.2), (0.9, 2.2, 1.8), (14, 0, 0))
+        b.add("head", "hide", (s * 2.9, 21.5, -7.5), (1.5, 2, 2.7), (0, 0, s * 24))
+        b.add("head", "hide", (s * 3.1, 21.3, -5.1), (0.9, 2.2, 3.2), (6, 0, 0))
 
-    b.add("jaw", "hide", (0, 21.9, -2.4), (7, 1.5, 5.3), (-2, 0, 0))
-    b.add("jaw", "mouth", (0, 22.75, -2.5), (6, 0.5, 4.6), (-2, 0, 0))
-    b.add("jaw", "hide", (0, 20.7, -1.9), (5, 1.3, 3.8), (-8, 0, 0))
+    b.add("jaw", "hide", (0, 20.3, -6), (7, 1.5, 5.3), (-2, 0, 0))
+    b.add("jaw", "mouth", (0, 21.15, -6.1), (6, 0.5, 4.6), (-2, 0, 0))
+    b.add("jaw", "hide", (0, 19.1, -5.5), (5, 1.3, 3.8), (-8, 0, 0))
     # Thin teeth of all lengths that stand up over the upper lip.
     for x, tall in ((-2.1, 1), (-1.5, 1.7), (-0.7, 1.1), (0.1, 1.5), (0.8, 0.9), (1.4, 1.9), (2.2, 1.2)):
-        b.add("jaw", "tooth", (x, 22.3 + tall / 2, -5.2), (0.3, tall, 0.3), (0, 0, 4 * math.sin(7 * x)))
+        b.add("jaw", "tooth", (x, 20.7 + tall / 2, -8.8), (0.3, tall, 0.3), (0, 0, 4 * math.sin(7 * x)))
     for s in SIDES.values():
         # Barbels at the corners of the mouth.
-        b.limb("jaw", "fin", (s * 2.9, 21.2, -4.6), (s * 3.3, 18.6, -4.4), (0.45, 0.45))
+        b.limb("jaw", "fin", (s * 2.9, 19.6, -8.2), (s * 3.3, 17, -8), (0.45, 0.45))
 
 
 def fin(b, bone, roots, tips):
@@ -152,12 +152,12 @@ def fin(b, bone, roots, tips):
 def arm(b, side, s):
     """It reaches down to the shins, and thickens towards the hand."""
     b.bone(f"{side}_arm", sided(s, SHOULDER), "chest")
-    b.add(f"{side}_arm", "hide", sided(s, (4.05, 22.6, 1.8)), (2.8, 4, 3.8), (4, 0, 0))
-    b.limb(f"{side}_arm", "hide", sided(s, SHOULDER), sided(s, ELBOW), (2, 2.5), 0.3)
+    b.add(f"{side}_arm", "hide", sided(s, (5.9, 22.7, 1.2)), (3.8, 5.2, 5.2), (14, 0, 0))
+    b.limb(f"{side}_arm", "hide", sided(s, SHOULDER), sided(s, ELBOW), (2.7, 3.3), 0.3)
     b.bone(f"{side}_forearm", sided(s, ELBOW), f"{side}_arm")
     b.limb(f"{side}_forearm", "hide", sided(s, ELBOW), sided(s, WRIST), (2.3, 2.8), 0.3)
-    fin(b, f"{side}_forearm", [sided(s, p) for p in ((4.3, 13.6, 4), (4.25, 11.2, 3.2), (4.2, 8.8, 2.2))],
-        [sided(s, p) for p in ((4.4, 15.2, 5.9), (4.4, 12, 5.9), (4.3, 9, 4.3))])
+    fin(b, f"{side}_forearm", [sided(s, p) for p in ((6.4, 13.5, 3.3), (6.2, 11.1, 2.3), (6, 8.8, 1.2))],
+        [sided(s, p) for p in ((6.5, 15.1, 5.2), (6.4, 11.9, 5.1), (6.1, 9, 3.4))])
     x, y, z = WRIST
     b.bone(f"{side}_hand", sided(s, WRIST), f"{side}_forearm")
     b.add(f"{side}_hand", "hide", (s * x, y - 1.2, z - 0.1), (1.5, 2.8, 3), (4, 0, 0))
@@ -215,8 +215,10 @@ class DeepOnePainter(Painter):
         trunk = np.isin(self.bone, ("body", "chest", "head", "jaw"))
         front = np.where(trunk, -normal[:, 2] * 0.9 - normal[:, 1] * 0.5 - 0.22 * np.maximum(np.abs(x) - 2, 0),
                          -np.sign(x) * normal[:, 0] * 0.5 - 0.1)
-        front -= np.where(np.isin(self.bone, ("head",)), 0.55, 0) + np.where(y > 25, 0.5, 0) * trunk
-        front += np.where(self.bone == "jaw", 0.35, 0) + 1.1 * (noise(spot, (1.7, 1.7, 1.7), 41) - 0.5)
+        front -= np.where(np.isin(self.bone, ("head",)), 0.55, 0) + np.where(y > 23.4, 0.5, 0) * trunk
+        front += 1.1 * (noise(spot, (1.7, 1.7, 1.7), 41) - 0.5)
+        # The chin and the upper lip always are.
+        front += np.select([self.bone == "jaw", (self.bone == "head") & (y < 22.8)], [0.35, 0.5], 0)
         pale = smoothstep(0.5, 0.75, front + colors["reach"]) * is_a["hide"]
 
         # Overlapping scales on the dark side: rows that are shifted by half a scale each, each scale lit from above.
@@ -241,7 +243,7 @@ class DeepOnePainter(Painter):
         # A round black pupil in the middle of each eye's outer face, which looks straight out to the side.
         off = np.hypot(y - EYE[1], z - EYE[2])
         outer = np.abs(normal[:, 0]) > 0.7
-        gaze = np.where(off > 1.4, 0.75, 1)
+        gaze = np.where(off > 1.9, 0.92, 1)
         light = np.where(is_a["eye"], gaze + 0.1 * (speck - 0.5), light)
 
         light, belly = np.clip(light, 0, 1)[:, None], np.clip(belly, 0, 1)[:, None]

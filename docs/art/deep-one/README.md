@@ -3,9 +3,9 @@
 **A proposal, waiting for Levi's approval.** Three colours are in use, and each Deep One has one of them for good:
 `grey-green`, `pale-belly` and `dark-brine`.
 
-It is hunched and heavy in the shoulders, with no neck, long arms and short legs. Its eyes are large, round and pale,
-and sit at the sides of its head, so it never looks at you with both. It has gills, teeth, webbed hands and feet, and
-fins on its back, arms and legs.
+It is hunched, with heavy shoulders and a hump higher than its head, which hangs forwards with no neck. Its arms are
+long and its legs short. Its eyes are large, round and pale with a small pupil, and sit at the sides of its head, so
+it never looks at you with both. It has gills, teeth, webbed hands and feet, and fins on its back, arms and legs.
 
 To change it, edit `tools/make_deep_one_assets.py` and run it, then `python3 tools/render_creature.py deep_one`.
 The first script writes the files that the game loads, and the second draws the pictures below. The written model and
@@ -14,11 +14,14 @@ the script again overwrites what was changed by hand.
 
 `DeepOneAssetsTest` checks how far the body stands out from its hitbox, which is 0.7 blocks wide and 1.9 high:
 
-| While it | Head and body | Arms, legs and fins |
-| --- | --- | --- |
-| stands or walks | inside | up to 0.2 blocks |
-| attacks | up to 0.05 | arms up to 0.75, the rest up to 0.2 |
-| swims | up to 0.5 | up to 0.95 |
+| While it | Trunk | Head and jaw | Arms | Legs and fins |
+| --- | --- | --- | --- | --- |
+| stands or walks | inside | 0.25 | 0.2 | 0.2 |
+| attacks on land | 0.05 | 0.3 | 0.75 | 0.2 |
+| swims | 0.35 | 0.6 | 0.4 | 0.95 |
+| attacks while it swims | 0.35 | 0.6 | 0.9 | 0.95 |
+
+These are the most that the test lets each part stand out on any side, in blocks.
 
 It swims leaning far forward and is longer that way than its hitbox is wide. So its head and feet can go into a wall,
 and a blow at its feet can miss.
@@ -37,7 +40,7 @@ not screenshots. The blocky figure is as tall as the game draws a player.
 | `head.png` | The head, close |
 | `pose-swim.png` | Swimming |
 | `pose-attack.png` | Attacking: the arms come up and rake down |
-| `night-beach.png` | Six of them at the water's edge by night. The light is set by eye to be about the game's. |
+| `night-beach.png` | Seven of them at the water's edge by night. The light is set by eye to be about the game's. |
 | `night-far.png` | 20 blocks away by night, zoomed in. The light is set by eye as well. |
 
 ## Taken in the game
@@ -47,9 +50,9 @@ brightness, beside a lake dug for the purpose in a flat world.
 
 | Picture | Shows |
 | --- | --- |
-| `in-game-group.png` | Three coming ashore in a raid sent by `/eldritch deepone raid`: one swimming, one leaping over the bank and one on the beach. Zoomed in. |
-| `in-game.png` | The same three a few seconds later, walking at the player. The third is behind the other two. Zoomed in. |
-| `in-game-attack.png` | One of another raid, attacking the player |
+| `in-game-group.png` | The three of a raid sent by `/eldritch deepone raid @s`: two on the beach and one leaping over the bank behind them. Zoomed in. |
+| `in-game.png` | The same three a moment later, one of them close. Zoomed in. |
+| `in-game-attack.png` | Two of them attacking the player, seen from so near that little but a head and an arm is in view |
 | `in-game-swim.png` | Two under water, put there by command and unable to move from the spot, **with night vision** |
 
 Seen in the game: `swim` in the water, `walk` on land, `idle` when one stood still, and `attack`. All three colours

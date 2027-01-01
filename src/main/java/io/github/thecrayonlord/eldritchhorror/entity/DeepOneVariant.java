@@ -23,6 +23,11 @@ public enum DeepOneVariant implements StringRepresentable {
 		this.name = name;
 	}
 
+	/** The name of its texture, in {@code textures/entity}. */
+	public String textureName() {
+		return "deep_one_" + name.replace('-', '_');
+	}
+
 	static DeepOneVariant byId(int id) {
 		return BY_ID.apply(id);
 	}

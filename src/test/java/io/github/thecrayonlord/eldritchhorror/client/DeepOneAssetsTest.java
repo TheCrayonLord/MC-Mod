@@ -15,7 +15,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -33,15 +32,19 @@ class DeepOneAssetsTest {
 	private static final double TICK = 0.05;
 	private static final double ROUNDING = 0.002;
 
-	/** Its body without fins, arms and legs. */
-	private static final Predicate<String> TRUNK = Set.of("body", "chest", "head", "jaw")::contains;
-	/* How far each may stand out from its hitbox on any side, in blocks. */
-	private static final double FINS_AND_LIMBS = 0.2;
-	private static final double TRUNK_IN_ATTACK = 0.05;
-	private static final double ARMS_IN_ATTACK = 0.75;
-	/* It lies at full length in the water, and is longer than its hitbox is wide, as a swimming player is too. */
-	private static final double TRUNK_IN_SWIM = 0.5;
-	private static final double LIMBS_IN_SWIM = 0.95;
+	private static final Predicate<String> TRUNK = Set.of("body", "chest")::contains;
+	private static final Predicate<String> HEAD = Set.of("head", "jaw")::contains;
+	private static final Predicate<String> ARMS = Pattern.compile("(left|right)_(arm|forearm|hand|fingers)").asMatchPredicate();
+	private static final Predicate<String> FINS_AND_LEGS = TRUNK.or(HEAD).or(ARMS).negate();
+	/* How far each part may stand out from its hitbox on any side, in blocks. */
+	private static final Reach UPRIGHT = new Reach(0, 0.25, 0.2, 0.2);
+	private static final Reach ATTACKING = new Reach(0.05, 0.3, 0.75, 0.2);
+	/** It lies at full length in the water, and is longer than its hitbox is wide, as a swimming player is too. */
+	private static final Reach SWIMMING = new Reach(0.35, 0.6, 0.4, 0.95);
+	private static final Reach ATTACKING_IN_WATER = new Reach(0.35, 0.6, 0.9, 0.95);
+
+	private record Reach(double trunk, double head, double arms, double finsAndLegs) {
+	}
 
 	private final GeometryDefinition geometry = CreatureFiles.geometry(DEEP_ONE);
 	private final Map<String, ActorAnimation> animations = CreatureFiles.animations(DEEP_ONE);
@@ -63,7 +66,7 @@ class DeepOneAssetsTest {
 	void everyFaceIsPaintedInEveryVariant() throws IOException {
 		Set<List<Integer>> looks = new HashSet<>();
 		for (DeepOneVariant variant : DeepOneVariant.values()) {
-			BufferedImage texture = CreatureFiles.texture(DEEP_ONE + "_" + variant.name().toLowerCase(Locale.ROOT));
+			BufferedImage texture = CreatureFiles.texture(variant.textureName());
 			assertArrayEquals(new int[] {TEXTURE_SIZE, TEXTURE_SIZE}, new int[] {texture.getWidth(), texture.getHeight()});
 			CreatureFiles.assertTextureIsOfTheStatedSize(geometry, texture);
 			CreatureFiles.assertEveryFaceHasItsOwnPaintedPart(geometry, texture);
@@ -100,16 +103,16 @@ class DeepOneAssetsTest {
 
 	@Test
 	void staysInItsHitbox() {
-		assertWithin("at rest", Map.of(), 0, FINS_AND_LIMBS);
+		assertWithin("at rest", Map.of(), UPRIGHT);
 		for (String name : List.of("idle", "walk")) {
 			throughout(name, (moment, pose) -> {
-				assertWithin(moment, pose, 0, FINS_AND_LIMBS);
-				assertAttackWithin(moment, pose, TRUNK_IN_ATTACK, ARMS_IN_ATTACK);
+				assertWithin(moment, pose, UPRIGHT);
+				assertAttackWithin(moment, pose, ATTACKING);
 			});
 		}
 		throughout("swim", (moment, pose) -> {
-			assertWithin(moment, pose, TRUNK_IN_SWIM, LIMBS_IN_SWIM);
-			assertAttackWithin(moment, pose, TRUNK_IN_SWIM, LIMBS_IN_SWIM);
+			assertWithin(moment, pose, SWIMMING);
+			assertAttackWithin(moment, pose, ATTACKING_IN_WATER);
 		});
 	}
 
@@ -124,17 +127,19 @@ class DeepOneAssetsTest {
 		}
 	}
 
-	private void assertAttackWithin(String moment, Map<String, Change> base, double trunk, double rest) {
+	private void assertAttackWithin(String moment, Map<String, Change> base, Reach reach) {
 		throughout("attack", (strike, pose) -> {
 			Map<String, Change> both = new HashMap<>(base);
 			both.putAll(pose);
-			assertWithin(moment + " " + strike, both, trunk, rest);
+			assertWithin(moment + " " + strike, both, reach);
 		});
 	}
 
-	private void assertWithin(String moment, Map<String, Change> pose, double trunk, double rest) {
-		assertWithin(moment + " its trunk", pose, TRUNK, trunk);
-		assertWithin(moment + " a fin or limb", pose, TRUNK.negate(), rest);
+	private void assertWithin(String moment, Map<String, Change> pose, Reach reach) {
+		assertWithin(moment + " its trunk", pose, TRUNK, reach.trunk());
+		assertWithin(moment + " its head", pose, HEAD, reach.head());
+		assertWithin(moment + " an arm", pose, ARMS, reach.arms());
+		assertWithin(moment + " a fin or leg", pose, FINS_AND_LEGS, reach.finsAndLegs());
 	}
 
 	private void assertWithin(String what, Map<String, Change> pose, Predicate<String> bones, double outside) {

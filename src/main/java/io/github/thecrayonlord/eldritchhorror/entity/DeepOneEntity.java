@@ -30,11 +30,14 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.MoveControl;
@@ -47,6 +50,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -114,8 +118,20 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 		super(type, level);
 		moveControl = new AmphibiousMoveControl(this);
 		if (!level.isClientSide()) {
-			entityData.set(VARIANT_ID, Util.getRandom(DeepOneVariant.values(), getRandom()).ordinal());
+			chooseVariant();
 		}
+	}
+
+	/** The summon command loads each from a tag without a variant, so one has to be chosen again after that. */
+	@Override
+	public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
+			EntitySpawnReason reason, @Nullable SpawnGroupData group) {
+		chooseVariant();
+		return super.finalizeSpawn(level, difficulty, reason, group);
+	}
+
+	private void chooseVariant() {
+		entityData.set(VARIANT_ID, Util.getRandom(DeepOneVariant.values(), getRandom()).ordinal());
 	}
 
 	public static AttributeSupplier.Builder createAttributes(HorrorConfig c) {

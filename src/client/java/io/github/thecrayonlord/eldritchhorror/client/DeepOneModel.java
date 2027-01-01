@@ -8,7 +8,6 @@ import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.entity.DeepOneEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.DeepOneVariant;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
-import java.util.Locale;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -33,6 +32,6 @@ public class DeepOneModel extends DefaultedEntityGeoModel<DeepOneEntity> {
 	@Override
 	public Identifier getTextureResource(GeoRenderState state) {
 		DeepOneVariant variant = state.getOrDefaultGeckolibData(VARIANT, DeepOneVariant.DEFAULT);
-		return buildFormattedTexturePath(EldritchHorror.id("deep_one_" + variant.name().toLowerCase(Locale.ROOT)));
+		return buildFormattedTexturePath(EldritchHorror.id(variant.textureName()));
 	}
 }

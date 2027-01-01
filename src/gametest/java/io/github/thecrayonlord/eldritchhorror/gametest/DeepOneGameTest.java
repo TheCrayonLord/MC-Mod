@@ -725,6 +725,23 @@ public class DeepOneGameTest {
 		});
 	}
 
+	/** The command loads each from a tag that has no variant, and finishes its spawn only if it was given no data. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void summonedInEveryVariant(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			CompoundTag bare = new CompoundTag();
+			Set<DeepOneVariant> seen = EnumSet.noneOf(DeepOneVariant.class);
+			for (int i = 0; i < 200 && seen.size() < DeepOneVariant.values().length; i++) {
+				DeepOneEntity deepOne = load(scene, bare);
+				helper.assertValueEqual(deepOne.variant(), DeepOneVariant.DEFAULT, "variant before it is finished");
+				deepOne.finalizeSpawn(scene.level, scene.level.getCurrentDifficultyAt(deepOne.blockPosition()),
+						EntitySpawnReason.COMMAND, null);
+				seen.add(deepOne.variant());
+			}
+			helper.assertValueEqual(seen.size(), DeepOneVariant.values().length, "variants");
+		});
+	}
+
 	private static CompoundTag save(DeepOneScene scene, DeepOneEntity deepOne) {
 		TagValueOutput saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, scene.level.registryAccess());
 		scene.helper.assertTrue(deepOne.save(saved), "it should be saved");
@@ -743,6 +760,7 @@ public class DeepOneGameTest {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
 			DeepOneEntity deepOne = scene.inLake();
+			giveVariant(scene, deepOne, DeepOneVariant.DARK_BRINE);
 			helper.assertTrue(scene.passUntil(1, deepOne::isUnderWater), "it should start under water");
 			// What it is in is worked out early in its tick, and the flag after its move of the tick before.
 			scene.tick();
@@ -755,6 +773,7 @@ public class DeepOneGameTest {
 
 			scene.pool(-4, -8, 4, -4, 1);
 			DeepOneEntity wading = scene.spawn(scene.spot(0, GROUND, -6));
+			giveVariant(scene, wading, DeepOneVariant.PALE_BELLY);
 			wading.setNoAi(true);
 			scene.tick();
 			scene.tick();
@@ -772,9 +791,15 @@ public class DeepOneGameTest {
 			shown.getEntityData().assignValues(sent);
 		}
 		helper.assertValueEqual(shown.isSwimming(), swimming, "swimming " + where);
-		if (deepOne.variant() != DeepOneVariant.DEFAULT) {
-			helper.assertValueEqual(shown.variant(), deepOne.variant(), "variant");
-		}
+		helper.assertTrue(deepOne.variant() != DeepOneVariant.DEFAULT, "it should have a variant that has to be sent");
+		helper.assertValueEqual(shown.variant(), deepOne.variant(), "variant");
+	}
+
+	/** Loads it again from its own data with this variant, as nothing else can change it. */
+	private static void giveVariant(DeepOneScene scene, DeepOneEntity deepOne, DeepOneVariant variant) {
+		CompoundTag saved = save(scene, deepOne);
+		saved.putString("variant", variant.getSerializedName());
+		deepOne.load(TagValueInput.create(ProblemReporter.DISCARDING, scene.level.registryAccess(), saved));
 	}
 
 	/** A player who can see it is sent the attack at the blow, and not before. */
