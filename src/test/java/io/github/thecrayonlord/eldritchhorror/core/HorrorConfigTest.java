@@ -72,6 +72,8 @@ class HorrorConfigTest {
 		assertEquals(48, c.screecherSightRange());
 		assertEquals(4.5, c.screecherReach());
 		assertEquals(9.0, c.screecherAttackDamage());
+		assertEquals(0.5, c.screecherArmourPiercingShare());
+		assertEquals(5, c.screecherShieldDisableSeconds());
 		assertEquals(1.0, c.screecherAttackSeconds());
 		assertEquals(0.36, c.screecherBaseSpeed());
 		assertEquals(10, c.screecherLeaveSeconds());
@@ -114,6 +116,12 @@ class HorrorConfigTest {
 		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 16.5}").screecherReach());
 		assertEquals(16, sanitizedWith("{\"screecherReach\": 16}").screecherReach());
 		assertEquals(9.0, sanitizedWith("{\"screecherAttackDamage\": -1}").screecherAttackDamage());
+		assertEquals(0.5, sanitizedWith("{\"screecherArmourPiercingShare\": 1.1}").screecherArmourPiercingShare());
+		assertEquals(0.5, sanitizedWith("{\"screecherArmourPiercingShare\": -0.1}").screecherArmourPiercingShare());
+		assertEquals(0, sanitizedWith("{\"screecherArmourPiercingShare\": 0}").screecherArmourPiercingShare());
+		assertEquals(1, sanitizedWith("{\"screecherArmourPiercingShare\": 1}").screecherArmourPiercingShare());
+		assertEquals(5, sanitizedWith("{\"screecherShieldDisableSeconds\": -1}").screecherShieldDisableSeconds());
+		assertEquals(0, sanitizedWith("{\"screecherShieldDisableSeconds\": 0}").screecherShieldDisableSeconds());
 		assertEquals(1.0, sanitizedWith("{\"screecherAttackSeconds\": 0}").screecherAttackSeconds());
 		assertEquals(0.36, sanitizedWith("{\"screecherBaseSpeed\": 1e999}").screecherBaseSpeed());
 		assertEquals(10, sanitizedWith("{\"screecherLeaveSeconds\": 0}").screecherLeaveSeconds());

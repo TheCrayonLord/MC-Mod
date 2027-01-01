@@ -16,22 +16,30 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageSources;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.cow.Cow;
 import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -491,6 +499,65 @@ public class ScreecherEntityGameTest {
 		helper.startSequence()
 				.thenWaitUntil(() -> helper.assertTrue(player.getHealth() < player.getMaxHealth(), "the player should be hurt"))
 				.thenExecute(() -> finish(helper, screecher, player));
+	}
+
+	/* What gear is worth against it */
+
+	/** Dresses the player in the best armour there is. */
+	private static void armour(GameTestHelper helper, ServerPlayer player) {
+		var protection = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+				.getOrThrow(Enchantments.PROTECTION);
+		Map.of(EquipmentSlot.HEAD, Items.NETHERITE_HELMET, EquipmentSlot.CHEST, Items.NETHERITE_CHESTPLATE,
+				EquipmentSlot.LEGS, Items.NETHERITE_LEGGINGS, EquipmentSlot.FEET, Items.NETHERITE_BOOTS).forEach((slot, item) -> {
+			ItemStack piece = new ItemStack(item);
+			piece.enchant(protection, 4);
+			player.setItemSlot(slot, piece);
+		});
+		player.doTick();
+		helper.assertValueEqual(player.getArmorValue(), 20, "armour worn");
+	}
+
+	@GameTest(environment = NIGHT)
+	public void armourStopsOnlyPartOfAStrike(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			HorrorConfig c = EldritchHorror.config();
+			helper.assertValueEqual(helper.getLevel().getDifficulty(), Difficulty.NORMAL, "difficulty");
+			screecher.doHurtTarget(helper.getLevel(), player);
+			double bare = player.getMaxHealth() - player.getHealth();
+			helper.assertTrue(Math.abs(bare - c.screecherAttackDamage()) < 1e-3, "damage to a bare player: " + bare);
+
+			armour(helper, player);
+			player.setHealth(player.getMaxHealth());
+			player.damageCooldownTime = 0;
+			screecher.doHurtTarget(helper.getLevel(), player);
+			double armoured = player.getMaxHealth() - player.getHealth();
+			double piercing = c.screecherAttackDamage() * c.screecherArmourPiercingShare();
+			helper.assertTrue(armoured >= piercing, "damage through netherite: " + armoured);
+			helper.assertTrue(armoured < bare - 1, "armour should still be worth wearing: " + armoured);
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void strikesAShieldAside(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			ItemStack shield = new ItemStack(Items.SHIELD);
+			player.setItemInHand(InteractionHand.OFF_HAND, shield);
+			player.lookAt(EntityAnchorArgument.Anchor.EYES, screecher.getEyePosition());
+			player.startUsingItem(InteractionHand.OFF_HAND);
+			for (int i = 0; i < 10; i++) {
+				player.doTick();
+			}
+			helper.assertTrue(player.isBlocking(), "the shield should be up");
+
+			screecher.doHurtTarget(helper.getLevel(), player);
+			helper.assertValueEqual(player.getHealth(), player.getMaxHealth(), "health after the strike on the shield");
+			helper.assertFalse(player.isBlocking(), "the shield should be down");
+			helper.assertTrue(player.getCooldowns().isOnCooldown(shield), "the shield should be out of use");
+
+			player.damageCooldownTime = 0;
+			screecher.doHurtTarget(helper.getLevel(), player);
+			helper.assertTrue(player.getHealth() < player.getMaxHealth(), "the next strike should land");
+		});
 	}
 
 	@GameTest(environment = NIGHT)

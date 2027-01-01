@@ -23,15 +23,18 @@ import java.util.Set;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -87,6 +90,12 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	/** The heights on a body, as shares of the whole, that are checked for a clear line. */
 	private static final double[] BODY_HEIGHTS = {0.9, 0.5, 0.1};
 
+	/** The part of a strike that armour and enchantments do nothing against. Its tags say what it ignores. */
+	private static final ResourceKey<DamageType> CLAWS = ResourceKey.create(Registries.DAMAGE_TYPE,
+			EldritchHorror.id("screecher_claws"));
+	/** So little that it does no harm, but a shield still has something to stop. */
+	private static final double LEAST_BLOW = 1e-4;
+
 	private static final String MOVEMENT_CONTROLLER = "movement";
 	private static final String ACTION_CONTROLLER = "action";
 	/** How long it takes to go over from one way of moving to another, so that it does not jump between them. */
@@ -109,6 +118,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	private boolean drivenOff;
 	private int ticksLeaving;
 	private boolean visitEnded;
+	private boolean strikeBlocked;
 
 	public ScreecherEntity(EntityType<? extends ScreecherEntity> type, Level level) {
 		super(type, level);
@@ -117,10 +127,12 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		this.setPathfindingMalus(PathType.WATER_BORDER, 0);
 	}
 
+	/** The attack damage is only what armour can lessen. The rest of a strike is dealt in {@link #doHurtTarget}. */
 	public static AttributeSupplier.Builder createAttributes(HorrorConfig c) {
+		double blow = c.screecherAttackDamage() * (1 - c.screecherArmourPiercingShare());
 		return Monster.createMonsterAttributes()
 				.add(Attributes.MOVEMENT_SPEED, c.screecherBaseSpeed())
-				.add(Attributes.ATTACK_DAMAGE, c.screecherAttackDamage())
+				.add(Attributes.ATTACK_DAMAGE, Math.max(blow, LEAST_BLOW))
 				.add(Attributes.FOLLOW_RANGE, c.screecherSightRange())
 				.add(Attributes.STEP_HEIGHT, 1)
 				.add(Attributes.WATER_MOVEMENT_EFFICIENCY, 1);
@@ -402,6 +414,33 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	private boolean isClear(Vec3 from, Vec3 to) {
 		return level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
 				.getType() == HitResult.Type.MISS;
+	}
+
+	/**
+	 * One strike in two parts: an ordinary blow, then a part that goes through armour. A shield that
+	 * stops the blow stops both. The game lets no shield stop what ignores armour, so this sees to it.
+	 */
+	@Override
+	public boolean doHurtTarget(ServerLevel level, Entity target) {
+		HorrorConfig c = EldritchHorror.config();
+		strikeBlocked = false;
+		boolean hurt = super.doHurtTarget(level, target);
+		if (strikeBlocked) {
+			return false;
+		}
+		float piercing = (float) (c.screecherAttackDamage() * c.screecherArmourPiercingShare());
+		return piercing > 0 && target.hurtServer(level, damageSources().source(CLAWS, this), piercing) || hurt;
+	}
+
+	@Override
+	protected void blockedByItem(LivingEntity defender, DamageSource source, float damage, boolean fullyBlocked) {
+		super.blockedByItem(defender, source, damage, fullyBlocked);
+		strikeBlocked = fullyBlocked;
+	}
+
+	@Override
+	public float getSecondsToDisableBlocking() {
+		return (float) EldritchHorror.config().screecherShieldDisableSeconds();
 	}
 
 	/** Goes to its quarry, or to where it can reach in at them, or as near as it can get, and waits there. */

@@ -70,6 +70,10 @@ public record HorrorConfig(
 		/* How far it can strike, in blocks, and the time between strikes. */
 		double screecherReach,
 		double screecherAttackDamage,
+		/* The share of each strike that armour and enchantments do nothing against, from 0 to 1. */
+		double screecherArmourPiercingShare,
+		/* How long a shield that stops a strike is out of use. */
+		double screecherShieldDisableSeconds,
 		double screecherAttackSeconds,
 		double screecherBaseSpeed,
 		/* The longest it stays in sight once it has begun to leave. */
@@ -105,7 +109,7 @@ public record HorrorConfig(
 				48, 16, 5, 2, 64,
 				150, 0.5, 4, 0.05, 0.3,
 				48,
-				4.5, 9.0, 1.0, 0.36,
+				4.5, 9.0, 0.5, 5, 1.0, 0.36,
 				10, 1, 2);
 	}
 
@@ -243,6 +247,9 @@ public record HorrorConfig(
 				positive(screecherSightRange, d.screecherSightRange),
 				screecherReach <= MAX_REACH ? positive(screecherReach, d.screecherReach) : d.screecherReach,
 				positive(screecherAttackDamage, d.screecherAttackDamage),
+				screecherArmourPiercingShare >= 0 && screecherArmourPiercingShare <= 1
+						? screecherArmourPiercingShare : d.screecherArmourPiercingShare,
+				notNegative(screecherShieldDisableSeconds, d.screecherShieldDisableSeconds),
 				positive(screecherAttackSeconds, d.screecherAttackSeconds),
 				positive(screecherBaseSpeed, d.screecherBaseSpeed),
 				positive(screecherLeaveSeconds, d.screecherLeaveSeconds),
