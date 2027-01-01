@@ -177,8 +177,12 @@ public record HorrorConfig(
 	private static final double MIN_GAUNT_SPEED = 0.05;
 	private static final double MAX_GAUNT_SPEED = 3;
 	private static final int MAX_GAUNT_CARRY_DISTANCE = 1000;
-	/* A fall from much higher than this would kill an unarmoured player. */
-	private static final int MAX_GAUNT_DROP_HEIGHT = 23;
+	/*
+	 * A fall takes a point of health for each block beyond the third. From no higher than these, with the little
+	 * that a night-gaunt may overshoot, an unarmoured player at full health lives.
+	 */
+	private static final int MAX_GAUNT_CARRY_HEIGHT = 20;
+	private static final int MAX_GAUNT_DROP_HEIGHT = 19;
 
 	public HorrorConfig {
 		if (stageThresholds != null) {
@@ -323,7 +327,7 @@ public record HorrorConfig(
 			carryNearest = d.gauntCarryMinDistance;
 			carryFarthest = d.gauntCarryMaxDistance;
 		}
-		int carryHeight = between(gauntCarryHeight, 6, 64, d.gauntCarryHeight);
+		int carryHeight = between(gauntCarryHeight, 6, MAX_GAUNT_CARRY_HEIGHT, d.gauntCarryHeight);
 		int dropHeight = between(gauntDropHeight, 0, MAX_GAUNT_DROP_HEIGHT, d.gauntDropHeight);
 		if (dropHeight >= carryHeight) {
 			carryHeight = d.gauntCarryHeight;

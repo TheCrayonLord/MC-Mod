@@ -78,6 +78,10 @@ public class GauntDropPointGameTest {
 		judge(helper, true, "a slab", () -> floor(helper, Blocks.STONE_SLAB));
 		judge(helper, true, "a fence", () -> onStone(helper, Blocks.OAK_FENCE));
 		judge(helper, false, "something in the way", () -> onStone(helper, Blocks.TORCH));
+		judge(helper, false, "something in the way of their head", () -> {
+			floor(helper, Blocks.STONE);
+			helper.setBlock(CENTER.above(2), Blocks.TORCH);
+		});
 		helper.succeed();
 	}
 
@@ -99,6 +103,53 @@ public class GauntDropPointGameTest {
 		judge(helper, true, "deep water", () -> pool(helper, Blocks.WATER, 2));
 		judge(helper, true, "shallow water over stone", () -> pool(helper, Blocks.WATER, 1));
 		judge(helper, false, "shallow water over nothing", () -> helper.setBlock(CENTER.above(), Blocks.WATER));
+		helper.succeed();
+	}
+
+	/** Magma draws down whatever is in the water over it, however deep that is. */
+	@GameTest(skyAccess = true)
+	public void hazardsAtTheBottomOfWaterAreNotSafe(GameTestHelper helper) {
+		for (int depth : new int[] {1, 2, 3}) {
+			judge(helper, false, "magma under water " + depth + " deep", () -> {
+				pool(helper, Blocks.WATER, depth);
+				floor(helper, Blocks.MAGMA_BLOCK);
+			});
+		}
+		helper.succeed();
+	}
+
+	/** A player near the edge of a block is caught by what is higher in the next column, or the one cornerwise. */
+	@GameTest(skyAccess = true)
+	public void whatTheEdgeOfTheirFeetWouldCatchOnCounts(GameTestHelper helper) {
+		double floor = helper.absolutePos(CENTER).getY();
+		BlockPos ledge = CENTER.above(OVERHANG);
+		for (Vec3 off : new Vec3[] {new Vec3(0.4, 0, 0), new Vec3(-0.4, 0, 0), new Vec3(0, 0, 0.4),
+				new Vec3(0, 0, -0.4), new Vec3(0.4, 0, 0.4)}) {
+			BlockPos beside = ledge.offset((int) Math.signum(off.x), 0, (int) Math.signum(off.z));
+			Vec3 point = point(helper).add(off);
+			for (Block hazard : new Block[] {Blocks.MAGMA_BLOCK, Blocks.LAVA}) {
+				judgeAt(helper, point, false, hazard + " next door, " + off, () -> {
+					floor(helper, Blocks.GRASS_BLOCK);
+					helper.setBlock(beside, hazard);
+				});
+			}
+			judgeAt(helper, point, false, "a campfire on a ledge next door, " + off, () -> {
+				floor(helper, Blocks.GRASS_BLOCK);
+				helper.setBlock(beside.below(), Blocks.STONE);
+				helper.setBlock(beside, Blocks.CAMPFIRE);
+			});
+			assertGroundAt(helper, point, floor + OVERHANG + 1, () -> {
+				floor(helper, Blocks.GRASS_BLOCK);
+				helper.setBlock(beside, Blocks.STONE);
+			});
+		}
+		Runnable ledgeToTheEast = () -> {
+			floor(helper, Blocks.GRASS_BLOCK);
+			helper.setBlock(ledge.east(), Blocks.MAGMA_BLOCK);
+		};
+		Vec3 clearOfIt = point(helper).add(0.1, 0, 0);
+		judgeAt(helper, clearOfIt, true, "magma that their feet miss", ledgeToTheEast);
+		assertGroundAt(helper, clearOfIt, floor + 1, ledgeToTheEast);
 		helper.succeed();
 	}
 
@@ -163,7 +214,10 @@ public class GauntDropPointGameTest {
 	}
 
 	private static void assertGround(GameTestHelper helper, double expected, Runnable build) {
-		Vec3 point = point(helper);
+		assertGroundAt(helper, point(helper), expected, build);
+	}
+
+	private static void assertGroundAt(GameTestHelper helper, Vec3 point, double expected, Runnable build) {
 		build.run();
 		double height = GauntDropPoint.groundHeight(helper.getLevel(), point.x, point.y, point.z);
 		clear(helper);
@@ -171,7 +225,10 @@ public class GauntDropPointGameTest {
 	}
 
 	private static void judge(GameTestHelper helper, boolean safe, String what, Runnable build) {
-		Vec3 point = point(helper);
+		judgeAt(helper, point(helper), safe, what, build);
+	}
+
+	private static void judgeAt(GameTestHelper helper, Vec3 point, boolean safe, String what, Runnable build) {
 		build.run();
 		boolean judged = GauntDropPoint.isSafeBelow(helper.getLevel(), point.x, point.y, point.z);
 		clear(helper);

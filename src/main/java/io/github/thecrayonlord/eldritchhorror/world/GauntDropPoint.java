@@ -1,11 +1,14 @@
 package io.github.thecrayonlord.eldritchhorror.world;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -35,7 +38,8 @@ public final class GauntDropPoint {
 				}
 			}
 		}
-		return firstMet(level, x, y, z, lowest).map(met -> isGoodLanding(level, met, x, z)).orElse(false);
+		List<Hit> hits = caughtBy(level, x, y, z, lowest);
+		return !hits.isEmpty() && hits.stream().allMatch(hit -> isGoodLanding(level, hit.pos(), x, z));
 	}
 
 	/**
@@ -46,24 +50,37 @@ public final class GauntDropPoint {
 		if (!isLoaded(level, x, z)) {
 			return level.getMinY();
 		}
-		return firstMet(level, x, y, z, level.getMinY())
-				.map(met -> {
-					BlockState state = level.getBlockState(met);
-					double top = isUnderfoot(level, met, state, x, z)
-							? state.getCollisionShape(level, met).max(Direction.Axis.Y)
-							: state.getFluidState().getHeight(level, met);
-					return met.getY() + top;
-				})
-				.orElse((double) level.getMinY());
+		List<Hit> hits = caughtBy(level, x, y, z, level.getMinY());
+		return hits.isEmpty() ? level.getMinY() : hits.getFirst().top();
 	}
 
 	private static boolean isLoaded(ServerLevel level, double x, double z) {
 		return level.isLoaded(BlockPos.containing(x, level.getMinY(), z));
 	}
 
-	/** The highest block in this column, no higher than this, that a fall does not pass through. */
-	private static Optional<BlockPos> firstMet(ServerLevel level, double x, double y, double z, int lowest) {
-		BlockPos from = BlockPos.containing(x, y, z);
+	/** A block that a fall meets, and the height of its top. */
+	private record Hit(BlockPos pos, double top) {
+	}
+
+	/**
+	 * What a player falling from here would come to rest on. Their feet can be over as many as four columns, and
+	 * whatever is highest in any of them holds them up: these are all that are that high.
+	 */
+	private static List<Hit> caughtBy(ServerLevel level, double x, double y, double z, int lowest) {
+		double half = halfWidth();
+		List<Hit> hits = new ArrayList<>();
+		for (int column = Mth.floor(x - half); column <= Mth.floor(x + half); column++) {
+			for (int row = Mth.floor(z - half); row <= Mth.floor(z + half); row++) {
+				firstMet(level, new BlockPos(column, Mth.floor(y), row), x, z, lowest)
+						.ifPresent(pos -> hits.add(new Hit(pos, topOf(level, pos, x, z))));
+			}
+		}
+		double highest = hits.stream().mapToDouble(Hit::top).max().orElse(0);
+		return hits.stream().filter(hit -> hit.top() == highest).toList();
+	}
+
+	/** The highest block in this column, no higher than this one, that a fall does not pass through. */
+	private static Optional<BlockPos> firstMet(ServerLevel level, BlockPos from, double x, double z, int lowest) {
 		// Above the top of the land there is nothing to look at.
 		int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, from.getX(), from.getZ()) - 1;
 		for (int height = Math.min(from.getY(), top); height >= lowest; height--) {
@@ -76,12 +93,23 @@ public final class GauntDropPoint {
 		return Optional.empty();
 	}
 
+	private static double topOf(ServerLevel level, BlockPos pos, double x, double z) {
+		BlockState state = level.getBlockState(pos);
+		return pos.getY() + (isUnderfoot(level, pos, state, x, z)
+				? state.getCollisionShape(level, pos).max(Direction.Axis.Y)
+				: state.getFluidState().getHeight(level, pos));
+	}
+
+	private static double halfWidth() {
+		return EntityTypes.PLAYER.getDimensions().width() / 2;
+	}
+
 	/**
 	 * Whether any of this block is in the way of a player falling at this spot. A ladder or an open trapdoor at
 	 * the side of its block is not, and neither is what has no shape at all.
 	 */
 	private static boolean isUnderfoot(ServerLevel level, BlockPos pos, BlockState state, double x, double z) {
-		double half = EntityTypes.PLAYER.getDimensions().width() / 2;
+		double half = halfWidth();
 		double dx = x - pos.getX();
 		double dz = z - pos.getZ();
 		AABB feet = new AABB(dx - half, 0, dz - half, dx + half, 2, dz + half);
@@ -91,22 +119,26 @@ public final class GauntDropPoint {
 	/** Something to land on or deep enough water, with room above it and nothing harmful about. */
 	private static boolean isGoodLanding(ServerLevel level, BlockPos met, double x, double z) {
 		BlockPos floor = met;
-		BlockState state = level.getBlockState(met);
-		if (!isUnderfoot(level, met, state, x, z)) {
-			if (!state.getFluidState().is(FluidTags.WATER)) {
+		if (!isUnderfoot(level, met, level.getBlockState(met), x, z)) {
+			if (!isOpenWater(level, met, x, z)) {
 				return false;
 			}
-			BlockPos under = met.below();
-			BlockState below = level.getBlockState(under);
-			boolean solid = isUnderfoot(level, under, below, x, z);
-			if (solid) {
-				// Shallow water: the fall ends on what is under it.
-				floor = under;
-			} else if (!below.getFluidState().is(FluidTags.WATER)) {
+			// Down to the bed of the water: what is there reaches up through it.
+			do {
+				floor = floor.below();
+			} while (isOpenWater(level, floor, x, z));
+			boolean shallow = floor.getY() == met.getY() - 1;
+			if (shallow && !isUnderfoot(level, floor, level.getBlockState(floor), x, z)) {
 				return false;
 			}
 		}
 		return isOpen(level, met.above()) && isOpen(level, met.above(2)) && !isHarmAbout(level, floor, met);
+	}
+
+	/** Water with nothing in it to stand on. */
+	private static boolean isOpenWater(ServerLevel level, BlockPos pos, double x, double z) {
+		BlockState state = level.getBlockState(pos);
+		return state.getFluidState().is(FluidTags.WATER) && !isUnderfoot(level, pos, state, x, z);
 	}
 
 	/** Air, or what gives way to a player as air does, such as short grass or a dusting of snow. */
@@ -117,8 +149,8 @@ public final class GauntDropPoint {
 	}
 
 	/**
-	 * Whether anything harmful is in or next to the landing, corners included: from the floor up to just over
-	 * the two blocks above what is met.
+	 * Whether anything harmful is in or next to the landing, corners included: from the floor, or the bed of any
+	 * water, up to just over the two blocks above what is met.
 	 */
 	private static boolean isHarmAbout(ServerLevel level, BlockPos floor, BlockPos met) {
 		return BlockPos.betweenClosedStream(floor.offset(-1, 0, -1), met.offset(1, 3, 1))

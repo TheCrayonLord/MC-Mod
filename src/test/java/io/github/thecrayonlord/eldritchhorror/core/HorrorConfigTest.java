@@ -187,7 +187,7 @@ class HorrorConfigTest {
 			"strangerWindowLifetimeSeconds, 600", "strangerLeaveChance, 1", "strangerDuskTicks, 6000",
 			"strangerSeenAngle, 90", "gauntFromStage, 7", "gauntMaxSeconds, 7200", "gauntPairFromStage, 8",
 			"gauntMaxNearPlayer, 8", "gauntSpawnDistance, 96", "gauntSpawnHeight, 64", "gauntHealth, 1024",
-			"gauntFlySpeed, 3", "gauntCarrySpeed, 3", "gauntGrabReach, 6", "gauntCarryHeight, 64",
+			"gauntFlySpeed, 3", "gauntCarrySpeed, 3", "gauntGrabReach, 6", "gauntCarryHeight, 20",
 			"gauntCarryMaxDistance, 1000", "gauntReleaseDamage, 1024", "gauntPatienceSeconds, 600",
 			"gauntHideMax, 64", "gauntLanternRadius, 48"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
@@ -394,10 +394,10 @@ class HorrorConfigTest {
 				sanitizedWith("{\"gauntCarryMinDistance\": 1001, \"gauntCarryMaxDistance\": 1001}"));
 		assertEquals(64, sanitizedWith("{\"gauntHideMin\": 64, \"gauntHideMax\": 64}").gauntHideMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"gauntHideMin\": 65, \"gauntHideMax\": 65}"));
-		assertEquals(23, sanitizedWith("{\"gauntDropHeight\": 23, \"gauntCarryHeight\": 24}").gauntDropHeight());
-		HorrorConfig tooHigh = sanitizedWith("{\"gauntDropHeight\": 24, \"gauntCarryHeight\": 64}");
+		assertEquals(19, sanitizedWith("{\"gauntDropHeight\": 19, \"gauntCarryHeight\": 20}").gauntDropHeight());
+		HorrorConfig tooHigh = sanitizedWith("{\"gauntDropHeight\": 20, \"gauntCarryHeight\": 20}");
 		assertEquals(9, tooHigh.gauntDropHeight());
-		assertEquals(64, tooHigh.gauntCarryHeight());
+		assertEquals(20, tooHigh.gauntCarryHeight());
 	}
 
 	@Test
