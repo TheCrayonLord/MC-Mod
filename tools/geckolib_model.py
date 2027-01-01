@@ -39,7 +39,7 @@ def _shift(offset):
     return matrix
 
 
-def _rotate(degrees):
+def rotation_matrix(degrees):
     """A turn by a rotation as the files give it, around X first, then Y, then Z."""
     x, y, z = np.radians(degrees) * (-1, -1, 1)
     cx, sx, cy, sy, cz, sz = np.cos(x), np.sin(x), np.cos(y), np.sin(y), np.cos(z), np.sin(z)
@@ -64,7 +64,7 @@ class Cube:
         x, y, z = data["origin"]
         self.low = np.array((-(x + self.size[0]), y, z), float)
         self.uv = data["uv"]
-        self.matrix = _around(data.get("pivot", (0, 0, 0)), _rotate(data.get("rotation", (0, 0, 0))))
+        self.matrix = _around(data.get("pivot", (0, 0, 0)), rotation_matrix(data.get("rotation", (0, 0, 0))))
 
     def corners(self, face):
         return self.low + self.size * np.array(FACE_CORNERS[face])
@@ -95,7 +95,7 @@ class Model:
                 scale = np.diag((*change.get("scale", (1, 1, 1)), 1)).astype(float)
                 parent = place(bone["parent"]) if "parent" in bone else np.eye(4)
                 offset = np.array(change.get("position", (0, 0, 0)), float) * (-1, 1, 1)
-                matrices[name] = parent @ _shift(offset) @ _around(bone["pivot"], _rotate(turn) @ scale)
+                matrices[name] = parent @ _shift(offset) @ _around(bone["pivot"], rotation_matrix(turn) @ scale)
             return matrices[name]
 
         for bone_name in self.bones:

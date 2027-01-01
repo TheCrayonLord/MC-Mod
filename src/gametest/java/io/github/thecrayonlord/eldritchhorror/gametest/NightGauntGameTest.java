@@ -98,6 +98,23 @@ public class NightGauntGameTest {
 		});
 	}
 
+	/** What its clients are told, from which they choose how it moves. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void showsThatItSwoopsOnlyWhileItDoes(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> {
+			NightGauntEntity gaunt = scene.summon(scene.player, SHORT);
+			helper.assertFalse(gaunt.isSwooping(), "it should come flying");
+			helper.assertTrue(scene.passUntil(30, gaunt::isSwooping), "it should swoop");
+			helper.assertFalse(gaunt.isVehicle(), "before it has them");
+			helper.assertTrue(gaunt.distanceTo(scene.player) > EldritchHorror.config().gauntSwoopDistance() - 2,
+					"from as far off as it swoops: " + gaunt.distanceTo(scene.player));
+			helper.assertTrue(scene.passUntil(30, gaunt::isVehicle), "it should take them");
+			helper.assertFalse(gaunt.isSwooping(), "and carry them rather than swoop");
+			helper.assertTrue(scene.passUntil(90, gaunt::isLeaving), "it should let go");
+			helper.assertFalse(gaunt.isSwooping() || gaunt.isVehicle(), "and fly away");
+		});
+	}
+
 	/** If it flies higher than it swoops from, it swoops once it is right above them. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void swoopsFromAnyHeight(GameTestHelper helper) {

@@ -41,8 +41,9 @@ public final class ModEntities {
 					.build(STRANGER_KEY));
 
 	/**
-	 * Its rider hangs by the shoulders: the feet of a player are 1.6 blocks below its own. Their eyes must stay
-	 * within the night-gaunt's pick radius, or they cannot hit it. It is never saved, which the entity itself sees to.
+	 * Its rider hangs by the shoulders: the feet of a player are 1.6 blocks below its own, which is where the hands
+	 * of its model are in {@code carry} (tools/make_night_gaunt_assets.py). Their eyes must stay within the
+	 * night-gaunt's pick radius, or they cannot hit it. It is never saved, which the entity itself sees to.
 	 */
 	public static final EntityType<NightGauntEntity> NIGHT_GAUNT = Registry.register(BuiltInRegistries.ENTITY_TYPE,
 			NIGHT_GAUNT_KEY, EntityType.Builder.of(NightGauntEntity::new, MobCategory.MONSTER)

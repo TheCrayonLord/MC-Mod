@@ -106,6 +106,11 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		return leaving;
 	}
 
+	/** Whether it is coming down on its prey. Clients know this too, and show it. */
+	public boolean isSwooping() {
+		return entityData.get(SWOOPING);
+	}
+
 	/** Where it is taking the player it carries. Null if it carries nobody. */
 	public GauntFlight.@Nullable Plan course() {
 		return carry == null ? null : carry.plan;
@@ -444,7 +449,7 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 			if (gaunt.isVehicle()) {
 				return test.setAndContinue(CARRY);
 			}
-			return test.setAndContinue(gaunt.entityData.get(SWOOPING) ? SWOOP : FLY);
+			return test.setAndContinue(gaunt.isSwooping() ? SWOOP : FLY);
 		}));
 	}
 

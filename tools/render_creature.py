@@ -3,6 +3,7 @@
 loads. Needs numpy and Pillow.
 
     python3 tools/render_creature.py stranger
+    python3 tools/render_creature.py night_gaunt
 
 Run from anywhere, after the script that makes the creature's files. It overwrites the pictures in
 docs/art/<creature>. tools/render_screecher.py draws the screecher with what is here.
@@ -19,7 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from creature_assets import lattice
-from geckolib_model import FACE_CORNERS, FACE_NORMALS, Model, face_size, load_animations, pose_at
+from geckolib_model import FACE_CORNERS, FACE_NORMALS, Model, face_size, load_animations, pose_at, rotation_matrix
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/eldritchhorror"
@@ -42,6 +43,11 @@ PLAYER = (((-4, 0, -2), (8, 12, 4), (58, 62, 108)), ((-4, 12, -2), (8, 12, 4), (
           ((-4, 24, -4), (8, 8, 8), (172, 130, 108)))
 # The game draws a player this much smaller than its model.
 PLAYER_SCALE = 0.9375
+# The same for a player who rides something, as the game bends them: the joint of each part and its turn come last.
+RIDER = (((-4, 0, -2), (4, 12, 4), (58, 62, 108), (-2, 12, 0), (-81, -18, 0)),
+         ((0, 0, -2), (4, 12, 4), (58, 62, 108), (2, 12, 0), (-81, 18, 0)),
+         (*PLAYER[1], (0, 0, 0), (0, 0, 0)), (*PLAYER[2], (-6, 22, 0), (-36, 0, 0)),
+         (*PLAYER[3], (6, 22, 0), (-36, 0, 0)), (*PLAYER[4], (0, 0, 0), (0, 0, 0)))
 
 
 def load_texture(path):
@@ -75,13 +81,15 @@ def creature_faces(model, texture, pose=None, place=(0, 0, 0), bearing=0):
     return faces
 
 
-def player_faces(place, scale=1):
+def player_faces(place, scale=1, riding=False):
     """A plain figure of a player's model, for scale. With PLAYER_SCALE it is as tall as the game draws one."""
+    parts = RIDER if riding else [(*part, (0, 0, 0), (0, 0, 0)) for part in PLAYER]
     faces = []
-    for low, size, color in PLAYER:
+    for low, size, color, joint, turn in parts:
+        turned = rotation_matrix(turn)[:3, :3]
         for face, corners in FACE_CORNERS.items():
-            points = (np.array(low, float) + np.array(size) * np.array(corners)) * scale + place
-            faces.append((points, np.array(FACE_NORMALS[face], float), np.zeros((4, 2)),
+            points = (np.array(low, float) + np.array(size) * np.array(corners) - joint) @ turned.T + joint
+            faces.append((points * scale + place, turned @ FACE_NORMALS[face], np.zeros((4, 2)),
                           np.array([[(*color, 255)]], float)))
     return faces
 
@@ -319,7 +327,59 @@ def room(figure):
     return faces + box_faces((-edge, BLOCK, pane), (2 * edge, 2 * BLOCK, 0.01), glass())
 
 
-CREATURES = {"stranger": stranger}
+# ---------------------------------------------------------------------------------------------
+# The night-gaunt.
+
+NIGHT_GAUNT_VARIANTS = ("oil-black", "deep-blue", "ash-grey")
+# A clear night as the game shows it, and about the light that the night-gaunt's renderer then draws it in.
+DEEP_NIGHT = {"sky": ((4, 5, 10), (14, 17, 28)), "ground": (9, 12, 10), "light": (0.62, 0.57, 0.62)}
+# How far below the night-gaunt's own feet those of the player are whom it carries: see ModEntities.
+CARRIED_BELOW = 1.6 * BLOCK
+
+
+def night_gaunt():
+    out = ART / "night-gaunt"
+    model = Model.load(ASSETS / "geckolib/models/entity/night_gaunt.geo.json")
+    textures = {name: load_texture(out / f"textures/{name}.png") for name in NIGHT_GAUNT_VARIANTS}
+    in_game = load_texture(ASSETS / "textures/entity/night_gaunt.png")
+    animations = load_animations(ASSETS / "geckolib/animations/entity/night_gaunt.animation.json")
+
+    def figure(animation="fly", seconds=0.2, texture=in_game, **where):
+        return creature_faces(model, texture, pose_at(animations[animation], seconds), **where)
+
+    def carrying(seconds, height=34):
+        return (figure("carry", seconds, place=(0, height, 0))
+                + player_faces((0, height - CARRIED_BELOW, 0), PLAYER_SCALE, riding=True))
+
+    for name, texture in textures.items():
+        faces = figure(texture=texture, place=(0, 10, 0))
+        view = {"size": (1100, 1100), "target": (0, 31, 0), "tall": 76, "tilt": 3}
+        sheet([("front, with a player's height", draw(faces + player_faces((26, 0, -14), PLAYER_SCALE), 0, **view)),
+               ("its left side", draw(faces, 90, **view)),
+               ("three-quarter", draw(faces, 35, **view))], out / f"views-{name}.png")
+    sheet([(name, draw(figure(texture=texture, place=(0, 10, 0)), 28, 3, (1000, 1000), (0, 32, 0), 74))
+           for name, texture in textures.items()], out / "variants.png")
+
+    view = {"size": (1100, 1200), "target": (0, 38, 2), "tall": 84, "tilt": 3}
+    sheet([("carrying a player: front", draw(carrying(0.9), 0, **view)),
+           ("its left side", draw(carrying(0.2), 90, **view)),
+           ("three-quarter", draw(carrying(0.2), 35, **view))], out / "pose-carry.png")
+    sheet([("the hands on the player's shoulders", draw(carrying(0.9), 35, 8, (1000, 900), (0, 33, 0), 30)),
+           ("from behind", draw(carrying(0.9), 150, 12, (1000, 900), (0, 33, 0), 30))], out / "carry-hands.png")
+    sheet([("swooping", draw(figure("swoop", place=(0, 8, 0)), 35, 3, (1100, 1100), (0, 32, 0), 76)),
+           ("from the front", draw(figure("swoop", place=(0, 8, 0)), 0, 3, (1100, 1100), (0, 32, 0), 76))],
+          out / "pose-swoop.png")
+    sheet([("the head", draw(figure(place=(0, 10, 0)), 25, 0, (1000, 1000), (0, 43, -12), 32)),
+           ("from straight in front", draw(figure(place=(0, 10, 0)), 0, 0, (1000, 1000), (0, 43, -12), 32))],
+          out / "head.png")
+
+    far = {"size": (1000, 700), "target": (0, 88, 0), "tall": 96, "distance": 20 * BLOCK, "scene": DEEP_NIGHT}
+    sheet([(caption, draw(figure(seconds=seconds, place=(0, 70, 0), bearing=bearing), 0, -10, **far))
+           for caption, seconds, bearing in (("20 blocks away, by night", 0.3, 20), ("coming straight on", 1.4, 0),
+                                             ("passing by", 0.8, -50))], out / "night.png")
+
+
+CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt}
 
 
 def main():

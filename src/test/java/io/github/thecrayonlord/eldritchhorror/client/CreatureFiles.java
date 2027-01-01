@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.geckolib.animatable.GeoAnimatable;
 import com.geckolib.loading.definition.animation.ActorAnimation;
 import com.geckolib.loading.definition.animation.ActorAnimations;
+import com.geckolib.loading.definition.animation.ActorBoneAnimationEntry;
 import com.geckolib.loading.definition.geometry.Geometry;
 import com.geckolib.loading.definition.geometry.GeometryBone;
 import com.geckolib.loading.definition.geometry.GeometryCube;
@@ -21,13 +22,22 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4d;
+import org.joml.Vector3d;
+import org.jspecify.annotations.Nullable;
 
 /** Reads a creature's files with GeckoLib's own readers, from where GeckoLib looks for them. */
 final class CreatureFiles {
@@ -95,6 +105,79 @@ final class CreatureFiles {
 				}
 			}
 		}
+	}
+
+	/** How far a bone is turned and moved from how it rests, as the files give it. */
+	record Change(Vec3 turn, Vec3 move) {
+		static final Change NONE = new Change(Vec3.ZERO, Vec3.ZERO);
+	}
+
+	/** What a moment of an animation does to each bone that it moves, in straight lines from key to key. */
+	static Map<String, Change> pose(ActorAnimation animation, double seconds) {
+		return animation.boneAnimations().entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
+				bone -> new Change(at(bone.getValue().rotationKeyframes(), seconds),
+						at(bone.getValue().positionKeyframes(), seconds))));
+	}
+
+	private static Vec3 at(@Nullable ActorBoneAnimationEntry keyframes, double seconds) {
+		if (keyframes == null) {
+			return Vec3.ZERO;
+		}
+		TreeMap<Double, Vec3> keys = new TreeMap<>();
+		keyframes.keyframes().right().orElseThrow().forEach((time, key) -> keys.put(time, new Vec3(
+				key.values().xValue().doubleValue(), key.values().yValue().doubleValue(), key.values().zValue().doubleValue())));
+		Map.Entry<Double, Vec3> before = keys.floorEntry(seconds);
+		Map.Entry<Double, Vec3> after = keys.ceilingEntry(seconds);
+		if (before == null || after == null) {
+			return (before == null ? after : before).getValue();
+		}
+		double between = after.getKey() - before.getKey();
+		return between == 0 ? before.getValue()
+				: before.getValue().lerp(after.getValue(), (seconds - before.getKey()) / between);
+	}
+
+	/* The files' X is turned around here, as GeckoLib does on loading them. */
+
+	/** Where every corner of every cube of these bones is in a pose, in model units. */
+	static List<Vector3d> corners(GeometryDefinition geometry, Map<String, Change> pose, Predicate<String> wanted) {
+		Map<String, GeometryBone> bones = Arrays.stream(geometry.bones())
+				.collect(Collectors.toMap(GeometryBone::name, Function.identity()));
+		List<Vector3d> corners = new ArrayList<>();
+		for (GeometryBone bone : geometry.bones()) {
+			if (!wanted.test(bone.name())) {
+				continue;
+			}
+			Matrix4d place = place(bone, bones, pose);
+			for (GeometryCube cube : cubes(bone)) {
+				Matrix4d cubePlace = new Matrix4d(place).mul(turned(cube.pivot(), cube.rotation()));
+				for (int number = 0; number < 8; number++) {
+					corners.add(cubePlace.transformPosition(corner(cube, number)));
+				}
+			}
+		}
+		return corners;
+	}
+
+	private static Matrix4d place(GeometryBone bone, Map<String, GeometryBone> bones, Map<String, Change> pose) {
+		Matrix4d parent = bone.parent() == null ? new Matrix4d() : place(bones.get(bone.parent()), bones, pose);
+		Vec3 atRest = bone.rotation() == null ? Vec3.ZERO : bone.rotation();
+		Change change = pose.getOrDefault(bone.name(), Change.NONE);
+		return parent.translate(-change.move().x, change.move().y, change.move().z)
+				.mul(turned(bone.pivot(), atRest.add(change.turn())));
+	}
+
+	private static Matrix4d turned(Vec3 pivot, Vec3 rotation) {
+		if (rotation == null) {
+			return new Matrix4d();
+		}
+		return new Matrix4d().translate(-pivot.x, pivot.y, pivot.z)
+				.rotateZ(Math.toRadians(rotation.z)).rotateY(Math.toRadians(-rotation.y)).rotateX(Math.toRadians(-rotation.x))
+				.translate(pivot.x, -pivot.y, -pivot.z);
+	}
+
+	private static Vector3d corner(GeometryCube cube, int number) {
+		return new Vector3d(-(cube.origin().x + (number & 1) * cube.size().x),
+				cube.origin().y + (number >> 1 & 1) * cube.size().y, cube.origin().z + (number >> 2) * cube.size().z);
 	}
 
 	/** The source of a class, for what only runs inside a whole client. */
