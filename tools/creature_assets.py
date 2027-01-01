@@ -186,15 +186,21 @@ def openness(model, matrices, points, normals, owners, reach=7.0, count=56):
     nearest = np.full(facing.shape, reach)
     origins = points + normals * 0.02
     for number, (cube, matrix) in enumerate(zip(model.cubes, matrices)):
+        # Only the points that are near enough to it for it to count.
+        middle = matrix[:3, :3] @ (cube.low + cube.size / 2) + matrix[:3, 3]
+        span = np.linalg.norm(matrix[:3, :3], 2) * np.linalg.norm(cube.size) / 2
+        near = np.flatnonzero((np.linalg.norm(origins - middle, axis=1) < reach + span) & (owners != number))
+        if not len(near):
+            continue
         back = np.linalg.inv(matrix)
-        start = (origins @ back[:3, :3].T + back[:3, 3])[:, None, :]
+        start = (origins[near] @ back[:3, :3].T + back[:3, 3])[:, None, :]
         ray = rays @ back[:3, :3].T
         ray = np.where(np.abs(ray) < 1e-9, 1e-9, ray)[None]
         first, second = (cube.low - start) / ray, (cube.low + cube.size - start) / ray
         enter = np.minimum(first, second).max(axis=2)
         leave = np.maximum(first, second).min(axis=2)
-        hit = (leave > np.maximum(enter, 0)) & (owners != number)[:, None]
-        nearest = np.where(hit, np.minimum(nearest, np.maximum(enter, 0)), nearest)
+        hit = leave > np.maximum(enter, 0)
+        nearest[near] = np.where(hit, np.minimum(nearest[near], np.maximum(enter, 0)), nearest[near])
     weight = np.maximum(facing, 0)
     return (weight * nearest / reach).sum(axis=1) / weight.sum(axis=1)
 

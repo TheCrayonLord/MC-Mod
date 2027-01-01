@@ -13,6 +13,10 @@ public class EldritchHorrorClient implements ClientModInitializer {
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.STRANGER, StrangerRenderer::new);
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.NIGHT_GAUNT, NightGauntRenderer::new);
 		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.DEEP_ONE, DeepOneRenderer::new);
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.KRAKEN_TENTACLE,
+				KrakenTentacleRenderer::new);
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.KRAKEN_SHADOW,
+				KrakenShadowRenderer::new);
 		PhantomManager.register();
 		StrangerManager.register();
 		BoatHold.register();

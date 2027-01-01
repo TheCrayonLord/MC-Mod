@@ -23,12 +23,14 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -64,6 +66,7 @@ final class KrakenScene {
 	final ServerPlayer player;
 	private final List<Rower> rowers = new ArrayList<>();
 	private final Map<UUID, List<BoatHoldPayload>> holds = new HashMap<>();
+	private final Map<UUID, List<SoundEvent>> sounds = new HashMap<>();
 	/** Whether the kraken is there to see to its tentacles. */
 	boolean krakenTicks = true;
 
@@ -202,6 +205,11 @@ final class KrakenScene {
 		return holds.getOrDefault(present.getUUID(), List.of()).stream().map(BoatHoldPayload::factor).toList();
 	}
 
+	/** What this player's client was told to play, from first to last. */
+	List<SoundEvent> soundsSentTo(ServerPlayer present) {
+		return sounds.getOrDefault(present.getUUID(), List.of());
+	}
+
 	/* Time */
 
 	void tick() {
@@ -255,6 +263,8 @@ final class KrakenScene {
 					&& custom.payload() instanceof BoatHoldPayload hold) {
 				told.add(hold);
 				forRower.add(hold);
+			} else if (packet instanceof ClientboundSoundPacket sound) {
+				sounds.computeIfAbsent(present.getUUID(), id -> new ArrayList<>()).add(sound.getSound().value());
 			}
 		}
 		holds.computeIfAbsent(present.getUUID(), id -> new ArrayList<>()).addAll(told);

@@ -40,5 +40,29 @@
 		"sounds": [
 			"eldritchhorror:deep_one_hurt"
 		]
+	},
+	"kraken_rumble": {
+		"subtitle": "subtitles.eldritchhorror.kraken_rumble",
+		"sounds": [
+			"eldritchhorror:kraken_rumble"
+		]
+	},
+	"kraken_rise": {
+		"subtitle": "subtitles.eldritchhorror.kraken_rise",
+		"sounds": [
+			"eldritchhorror:kraken_rise"
+		]
+	},
+	"kraken_hurt": {
+		"subtitle": "subtitles.eldritchhorror.kraken_hurt",
+		"sounds": [
+			"eldritchhorror:kraken_hurt"
+		]
+	},
+	"kraken_crush": {
+		"subtitle": "subtitles.eldritchhorror.kraken_crush",
+		"sounds": [
+			"eldritchhorror:kraken_crush"
+		]
 	}
 }

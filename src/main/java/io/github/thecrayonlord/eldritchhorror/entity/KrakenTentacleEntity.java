@@ -8,13 +8,16 @@ import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
+import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -52,6 +55,8 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 
 	/** How long one takes to go down. */
 	public static final int SINK_TICKS = 20;
+	/** How long one that is cut takes: it thrashes first. */
+	public static final int CUT_TICKS = 30;
 	/** How long it waits to be tended again before it takes its encounter to be over. */
 	private static final int FORGOTTEN_TICKS = 20;
 	/**
@@ -59,11 +64,14 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	 * boat can strike it from their seats, even if the boat drifted a little before it was held.
 	 */
 	private static final float PICK_RADIUS = 0.6F;
-	private static final int BLEND_TICKS = 5;
+	/** How long it takes from one thing that it is seen to do to the next. */
+	private static final int BLEND_TICKS = 8;
+	private static final int BLEND_TICKS_WHEN_CUT = 2;
 	private static final RawAnimation RISE = RawAnimation.begin().thenPlayAndHold("rise");
 	private static final RawAnimation SWAY = RawAnimation.begin().thenLoop("sway");
 	private static final RawAnimation GRIP = RawAnimation.begin().thenLoop("grip");
 	private static final RawAnimation SINK = RawAnimation.begin().thenPlayAndHold("sink");
+	private static final RawAnimation CUT = RawAnimation.begin().thenPlayAndHold("cut");
 
 	private static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(KrakenTentacleEntity.class,
 			EntityDataSerializers.INT);
@@ -76,6 +84,9 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	private int ticksSinking;
 	private int tendonMin;
 	private int tendonMax;
+	/** How far it has closed on the boat, from 0 to 1, now and a tick ago. For clients only. */
+	private float closing;
+	private float closingBefore;
 
 	public KrakenTentacleEntity(EntityType<? extends KrakenTentacleEntity> type, Level level) {
 		super(type, level);
@@ -138,6 +149,9 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	@Override
 	public void tick() {
 		super.tick();
+		closingBefore = closing;
+		boolean holds = state() == State.GRIPPING && !isDeadOrDying();
+		closing = Mth.approach(closing, holds ? 1 : 0, 1F / blendTicks());
 		// One that is cut is removed as the dead are.
 		if (level().isClientSide() || isDeadOrDying()) {
 			return;
@@ -168,7 +182,7 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	/** It goes down whole, without the puff of smoke that mobs leave. */
 	@Override
 	protected void tickDeath() {
-		if (++deathTime >= SINK_TICKS && !level().isClientSide() && !isRemoved()) {
+		if (++deathTime >= CUT_TICKS && !level().isClientSide() && !isRemoved()) {
 			remove(RemovalReason.KILLED);
 		}
 	}
@@ -192,16 +206,19 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		return PICK_RADIUS;
 	}
 
-	/* The game's own sounds for these are those of a person. Its own are still to come. */
-
 	@Override
 	protected @Nullable SoundEvent getHurtSound(DamageSource source) {
-		return null;
+		return ModSounds.KRAKEN_HURT.value();
 	}
 
 	@Override
 	protected @Nullable SoundEvent getDeathSound() {
-		return null;
+		return ModSounds.KRAKEN_HURT.value();
+	}
+
+	@Override
+	public SoundSource getSoundSource() {
+		return SoundSource.HOSTILE;
 	}
 
 	/* It stays where it is */
@@ -290,15 +307,35 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 
 	/* How it is shown */
 
+	/** How much of the way it has come down on the boat, from 0 to 1, since it took hold of it. */
+	public float closing(float partialTick) {
+		return Mth.lerp(partialTick, closingBefore, closing);
+	}
+
+	private int blendTicks() {
+		return isDeadOrDying() ? BLEND_TICKS_WHEN_CUT : BLEND_TICKS;
+	}
+
+	/** What it is seen to do. */
+	public RawAnimation animation() {
+		if (isDeadOrDying()) {
+			return CUT;
+		}
+		return switch (state()) {
+			case RISING -> RISE;
+			case SWAYING -> SWAY;
+			case GRIPPING -> GRIP;
+			case SINKING -> SINK;
+		};
+	}
+
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		controllers.add(new AnimationController<KrakenTentacleEntity>("movement", BLEND_TICKS,
-				test -> test.setAndContinue(switch (test.animatable().state()) {
-					case RISING -> RISE;
-					case SWAYING -> SWAY;
-					case GRIPPING -> GRIP;
-					case SINKING -> SINK;
-				})));
+		controllers.add(new AnimationController<KrakenTentacleEntity>("movement", BLEND_TICKS, test -> {
+			KrakenTentacleEntity tentacle = test.animatable();
+			test.controller().setTransitionTicks(tentacle.blendTicks());
+			return test.setAndContinue(tentacle.animation());
+		}));
 	}
 
 	@Override

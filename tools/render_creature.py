@@ -5,6 +5,7 @@ loads. Needs numpy and Pillow.
     python3 tools/render_creature.py stranger
     python3 tools/render_creature.py night_gaunt
     python3 tools/render_creature.py deep_one
+    python3 tools/render_creature.py kraken
 
 Run from anywhere, after the script that makes the creature's files. It overwrites the pictures in
 docs/art/<creature>. tools/render_screecher.py draws the screecher with what is here.
@@ -68,7 +69,8 @@ def creature_faces(model, texture, pose=None, place=(0, 0, 0), bearing=0):
         matrix = turned @ matrix
         # A bone that is scaled bends normals, so they are turned the other way about.
         turn = np.linalg.inv(matrix[:3, :3]).T
-        for face in FACE_CORNERS:
+        # A flat cube may have only one side.
+        for face in cube.uv:
             (u, v), (width, height) = cube.uv[face]["uv"], cube.uv[face]["uv_size"]
             corners = cube.corners(face) @ matrix[:3, :3].T + matrix[:3, 3]
             normal = turn @ FACE_NORMALS[face]
@@ -455,7 +457,98 @@ def deep_one():
             draw(land + far + surface, 0, 3, (1600, 900), (0, 18, 0), 46, 20 * BLOCK, MOONLIT_SEA))], out / "night-far.png")
 
 
-CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt, "deep_one": deep_one}
+# ---------------------------------------------------------------------------------------------
+# The kraken.
+
+OPEN_SEA = {"sky": ((92, 112, 132), (150, 164, 172)), "ground": (20, 38, 58), "light": (1, 1, 1)}
+OPEN_SEA_BLUE = (44, 78, 130)
+# How far each tentacle stands from the boat, and how deep the boat's own place is under the surface.
+RING_RADIUS = 4 * BLOCK
+BOAT_DRAUGHT = 0.35 * BLOCK
+
+
+def boat_faces(place, bearing=0):
+    """A plain boat as large as the game's, with its bow at that bearing, and a player's height sitting in it."""
+    parts = (((-8, 3, -14), (16, 3, 28)), ((-10, 3, -14), (2, 6, 28)), ((8, 3, -14), (2, 6, 28)),
+             ((-8, 3, -16), (16, 6, 2)), ((-9, 3, 14), (18, 6, 2)))
+    faces = [face for low, size in parts for face in box_faces(low, size, PLANKS)]
+    # The game seats a player with the legs along the floor of the boat; here they stand through it instead.
+    faces += player_faces((0, -8, 0), PLAYER_SCALE)
+    turned = _turn(bearing)
+    return [(corners @ turned[:3, :3].T + place, turned[:3, :3] @ normal, around, texture)
+            for corners, normal, around, texture in faces]
+
+
+def sea(reach=150 * BLOCK):
+    """The surface, around what stands in it. It hides most of what is below."""
+    return box_faces((-reach, -0.02, -reach), (2 * reach, 0.02, 2 * reach), water())
+
+
+def kraken():
+    out = ART / "kraken"
+    model = Model.load(ASSETS / "geckolib/models/entity/kraken_tentacle.geo.json")
+    texture = load_texture(ASSETS / "textures/entity/kraken_tentacle.png")
+    animations = load_animations(ASSETS / "geckolib/animations/entity/kraken_tentacle.animation.json")
+
+    def tentacle(animation, seconds, **where):
+        return creature_faces(model, texture, pose_at(animations[animation], seconds), **where)
+
+    def ring(animation, seconds):
+        """Four round a boat in the middle, each a little further on than the last."""
+        faces = boat_faces((0, -BOAT_DRAUGHT, 0), 20)
+        for at in range(4):
+            angle = math.radians(22 + 90 * at)
+            faces += tentacle(animation, seconds + 0.55 * at, bearing=math.degrees(angle),
+                              place=(RING_RADIUS * math.sin(angle), 0, RING_RADIUS * math.cos(angle)))
+        return faces
+
+    beside = player_faces((-26, 0, 0), PLAYER_SCALE)
+    view = {"size": (800, 1300), "target": (-4, 40, -6), "tall": 112, "tilt": 6, "scene": OPEN_SEA}
+    looming = tentacle("sway", 0)
+    sheet([("front, with a player's height", draw(looming + beside + sea(), 0, **view)),
+           ("its left side", draw(looming + sea(), 90, **view)), ("back", draw(looming + sea(), 180, **view)),
+           ("three-quarter", draw(looming + sea(), 38, **view))], out / "views-tentacle.png")
+    sheet([("the suckers", draw(tentacle("sway", 0), 25, -4, (1000, 1000), (0, 44, -8), 44, scene=OPEN_SEA)),
+           ("the back and the waterline", draw(tentacle("sway", 0) + sea(), 205, 12, (1000, 1000), (0, 16, 0), 44,
+                                               scene=OPEN_SEA))], out / "close.png")
+
+    boat = boat_faces((0, -BOAT_DRAUGHT, -RING_RADIUS), 90)
+    wide = {"size": (800, 900), "target": (0, 42, -26), "tall": 130, "tilt": 5, "scene": OPEN_SEA}
+
+    def course(animation, moments):
+        return [(f"{animation}, {moment} s", draw(boat + tentacle(animation, moment) + sea(), 90, **wide))
+                for moment in moments]
+
+    sheet(course("rise", (0.3, 0.6, 1.0, 1.5)), out / "pose-rise.png")
+    sheet(course("sway", (0, 1, 2, 3)), out / "pose-sway.png")
+    sheet([("gripping: its left side", draw(boat + tentacle("grip", 0) + sea(), 90, **wide)),
+           ("pulled tight", draw(boat + tentacle("grip", 0.5) + sea(), 90, **wide)),
+           ("three-quarter", draw(boat + tentacle("grip", 0) + sea(), 40, **{**wide, "tilt": 14})),
+           ("from behind the boat", draw(boat + tentacle("grip", 0) + sea(), -25, **{**wide, "tilt": 10}))],
+          out / "pose-grip.png")
+    sheet(course("cut", (0.15, 0.4, 0.8, 1.0)), out / "pose-cut.png")
+    sheet(course("sink", (0, 0.1, 0.2, 0.3)), out / "pose-sink.png")
+
+    around = {"size": (1100, 1000), "target": (0, 28, 0), "tall": 172, "scene": OPEN_SEA}
+    sheet([("four round a boat, swaying", draw(ring("sway", 0.2) + sea(), 0, 24, **around)),
+           ("gripping", draw(ring("grip", 0.2) + sea(), 0, 24, **around))], out / "ring.png")
+
+    swimming = pose_at(load_animations(ASSETS / "geckolib/animations/entity/kraken_shadow.animation.json")["swim"], 1)
+    shade = load_texture(ASSETS / "textures/entity/kraken_shadow.png")
+    shape = Model.load(ASSETS / "geckolib/models/entity/kraken_shadow.geo.json")
+    body = Model.load(ASSETS / "geckolib/models/entity/kraken_shadow_body.geo.json")
+    # This renderer does not mix colors, so the shade is laid on a plain water here.
+    dark = shade[..., 3:] / 255
+    laid = np.concatenate([shade[..., :3] * dark + np.array(OPEN_SEA_BLUE) * (1 - dark), np.full_like(dark, 255)], axis=-1)
+    plain = box_faces((-60 * BLOCK, -0.2, -60 * BLOCK), (120 * BLOCK, 0.1, 120 * BLOCK), np.array([[(*OPEN_SEA_BLUE, 255.0)]]))
+    above = plain + creature_faces(shape, laid, swimming) + boat_faces((0, 0, 0))
+    under = {**OPEN_SEA, "sky": ((6, 14, 26), (20, 46, 78)), "ground": (4, 8, 16)}
+    sheet([("as it is laid on the water, from above", draw(above, 90, 89, (1100, 900), (0, 0, 16), 340, scene=OPEN_SEA)),
+           ("its solid shape, for whoever is under water", draw(creature_faces(body, shade, swimming), 50, -22, (1100, 900),
+                                                                (0, 0, 16), 300, scene=under))], out / "shadow.png")
+
+
+CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt, "deep_one": deep_one, "kraken": kraken}
 
 
 def main():

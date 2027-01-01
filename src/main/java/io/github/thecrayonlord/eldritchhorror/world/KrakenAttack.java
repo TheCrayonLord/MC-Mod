@@ -8,6 +8,7 @@ import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.net.BoatHoldPayload;
+import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,6 +23,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -43,6 +45,8 @@ public final class KrakenAttack {
 	private static final double REACH_TOLERANCE = 0.1;
 	/** No two tentacles stand as near to each other as this. */
 	private static final double TENTACLES_APART = 1;
+	/** How far the sounds of it carry, in blocks. */
+	private static final double SOUND_RANGE = 48;
 	/** How often it is looked at who can see a tentacle, in ticks. */
 	private static final int HORROR_INTERVAL = 10;
 
@@ -285,7 +289,7 @@ public final class KrakenAttack {
 		if (shadow == null && state.phase() == Phase.STIRRING && level.isPositionEntityTicking(BlockPos.containing(place))) {
 			shadow = ModEntities.KRAKEN_SHADOW.create(level, EntitySpawnReason.EVENT);
 			if (shadow != null) {
-				shadow.snapTo(place);
+				shadow.snapTo(place, boat.getYRot(), 0);
 				level.addFreshEntity(shadow);
 				playRumble(level, place);
 			}
@@ -358,16 +362,24 @@ public final class KrakenAttack {
 			// The game itself does this only if its rules let entities drop items, and would lose the contents if not.
 			Containers.dropContents(level, boat, chest);
 		}
+		playCrush(level, boat.position());
 		boat.kill(level);
 	}
 
 	/* Sounds */
 
-	/** To play the low rumble of the kraken passing under the boat. It has no sound yet. */
+	/** The low rumble of the kraken passing under the boat. */
 	private static void playRumble(ServerLevel level, Vec3 place) {
+		ModSounds.playAround(level, ModSounds.KRAKEN_RUMBLE, SoundSource.HOSTILE, place, SOUND_RANGE);
 	}
 
-	/** To play the rush of water as a tentacle rises. It has no sound yet. */
+	/** The rush of water as a tentacle rises. */
 	private static void playRise(ServerLevel level, Vec3 place) {
+		ModSounds.playAround(level, ModSounds.KRAKEN_RISE, SoundSource.HOSTILE, place, SOUND_RANGE);
+	}
+
+	/** The boat giving way. */
+	private static void playCrush(ServerLevel level, Vec3 place) {
+		ModSounds.playAround(level, ModSounds.KRAKEN_CRUSH, SoundSource.HOSTILE, place, SOUND_RANGE);
 	}
 }

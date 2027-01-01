@@ -12,6 +12,7 @@ import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.entity.NightGauntEntity;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
+import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenAttack;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
@@ -25,11 +26,14 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
@@ -151,6 +155,93 @@ public class KrakenGameTest {
 			helper.assertTrue(nearest < 0.5, "it should pass right under, not " + nearest + " off");
 			helper.assertTrue(first > 5 && last > 5, "from one side to the other, not from " + first + " to " + last);
 			helper.assertValueEqual(sea.tentacles().size(), 0, "tentacles before the time");
+		});
+	}
+
+	/** It shows its front first, and comes about slowly when it goes back to lie under the boat. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void itsShadowSwimsForwardsAndDoesNotSpin(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			boat.setYRot(90);
+			sea.rise(DEFAULTS);
+			sea.tick();
+			KrakenShadowEntity shadow = sea.shadows().getFirst();
+			helper.assertTrue(Math.abs(Mth.wrapDegrees(shadow.getYRot() - 90)) < 5, "it faced " + shadow.getYRot());
+			float before = shadow.getYRot();
+			while (sea.tentacles().isEmpty() || sea.tentacles().getFirst().state() == KrakenTentacleEntity.State.RISING) {
+				sea.tick();
+				float turned = Math.abs(Mth.wrapDegrees(shadow.getYRot() - before));
+				helper.assertTrue(turned < 5, "it turned " + turned + " degrees in a tick");
+				before = shadow.getYRot();
+			}
+		});
+	}
+
+	/* What clients see and hear of it */
+
+	/** All that a client knows of a tentacle is what is sent of its data. What it is seen to do follows from that. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void clientsSeeWhatATentacleDoes(GameTestHelper helper) {
+		KrakenScene.run(helper, POOL, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			sea.riseToTheSurface(C);
+			KrakenTentacleEntity tentacle = sea.tentacles().getFirst();
+			assertSeen(sea, tentacle, boat, KrakenTentacleEntity.State.RISING, "rise");
+			sea.pass(C.krakenRiseSeconds() * TICKS_PER_SECOND + 2);
+			assertSeen(sea, tentacle, boat, KrakenTentacleEntity.State.SWAYING, "sway");
+			sea.pass(C.krakenGripSeconds() * TICKS_PER_SECOND + 2);
+			assertSeen(sea, tentacle, boat, KrakenTentacleEntity.State.GRIPPING, "grip");
+			KrakenDirector.end(sea.attack());
+			sea.tick();
+			assertSeen(sea, tentacle, boat, KrakenTentacleEntity.State.SINKING, "sink");
+		});
+	}
+
+	/** One that is cut thrashes before it is gone, and does not go as one that lets go by itself does. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aCutTentacleIsSeenToThrash(GameTestHelper helper) {
+		KrakenScene.run(helper, POOL, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			sea.riseToTheSurface(C);
+			sea.pass((C.krakenRiseSeconds() + C.krakenGripSeconds()) * TICKS_PER_SECOND + 20);
+			KrakenTentacleEntity tentacle = sea.tentacles().getFirst();
+			helper.assertValueEqual(tentacle.closing(1), 1F, "how far it has closed on the boat");
+			cut(sea, tentacle);
+			assertSeen(sea, tentacle, boat, tentacle.state(), "cut");
+			sea.pass(3);
+			helper.assertValueEqual(tentacle.closing(1), 0F, "how far it still holds the boat");
+			sea.pass(KrakenTentacleEntity.CUT_TICKS - 4);
+			helper.assertFalse(tentacle.isRemoved(), "it should still be there to be seen");
+			sea.pass(1);
+			helper.assertTrue(tentacle.isRemoved(), "it should be gone");
+		});
+	}
+
+	private static void assertSeen(KrakenScene sea, KrakenTentacleEntity tentacle, AbstractBoat boat,
+			KrakenTentacleEntity.State state, String animation) {
+		KrakenTentacleEntity seen = ModEntities.KRAKEN_TENTACLE.create(sea.level, EntitySpawnReason.EVENT);
+		seen.setPos(tentacle.position());
+		seen.getEntityData().assignValues(tentacle.getEntityData().getNonDefaultValues());
+		sea.helper.assertValueEqual(seen.state(), state, "state");
+		sea.helper.assertValueEqual(seen.animation().getAnimationStages().getFirst().animationName(), animation, "animation");
+		sea.helper.assertTrue(seen.boatPosition().closerThan(boat.position(), 0.1), "it should know where the boat is");
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void itIsHeard(GameTestHelper helper) {
+		KrakenScene.run(helper, POOL, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			sea.riseToTheSurface(C);
+			sea.tick();
+			cut(sea, sea.tentacles().getFirst());
+			helper.assertTrue(sea.passUntil(60, boat::isRemoved), "the boat should be crushed");
+			sea.tick();
+			List<SoundEvent> heard = sea.soundsSentTo(sea.player);
+			for (Holder<SoundEvent> sound : List.of(ModSounds.KRAKEN_RUMBLE, ModSounds.KRAKEN_RISE, ModSounds.KRAKEN_HURT,
+					ModSounds.KRAKEN_CRUSH)) {
+				helper.assertTrue(heard.contains(sound.value()), sound.getRegisteredName() + " should be heard");
+			}
 		});
 	}
 

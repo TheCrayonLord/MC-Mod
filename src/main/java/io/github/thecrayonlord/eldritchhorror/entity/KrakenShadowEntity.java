@@ -10,9 +10,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.LinearInterpolationHandler;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
@@ -32,12 +35,17 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 	private static final double SINK_SPEED = 0.3;
 	/** The farthest it glides in a tick: faster than any boat is rowed. */
 	private static final double GLIDE_SPEED = 0.6;
+	/** The most that it turns in a tick, in degrees. Anything so large is slow to come about. */
+	private static final float TURN_SPEED = 2;
 	private static final RawAnimation SWIM = RawAnimation.begin().thenLoop("swim");
 
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	private int ticksAlone;
 	private int ticksSinking;
 	private boolean sinking;
+	/** How clearly it is seen, from 0 to 1, now and a tick ago. For clients only. */
+	private float clearness;
+	private float clearnessBefore;
 
 	public KrakenShadowEntity(EntityType<? extends KrakenShadowEntity> type, Level level) {
 		super(type, level);
@@ -52,7 +60,8 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 		Vec3 next = way.length() > GLIDE_SPEED ? position().add(way.normalize().scale(GLIDE_SPEED)) : place;
 		if (!sinking && ((ServerLevel) level()).isPositionEntityTicking(BlockPos.containing(next))) {
 			if (way.horizontalDistanceSqr() > 1.0E-4) {
-				setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)));
+				float heading = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
+				setYRot(Mth.approachDegrees(getYRot(), heading, TURN_SPEED));
 			}
 			setPos(next);
 		}
@@ -67,6 +76,9 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 	public void tick() {
 		super.tick();
 		if (level().isClientSide()) {
+			clearnessBefore = clearness;
+			// Clients are not told that it sinks, but they see it go down.
+			clearness = Mth.approach(clearness, yo - getY() > SINK_SPEED / 2 ? 0 : 1, 1F / SINK_TICKS);
 			return;
 		}
 		if (++ticksAlone > FORGOTTEN_TICKS) {
@@ -149,6 +161,16 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 
 	@Override
 	protected void addAdditionalSaveData(ValueOutput output) {
+	}
+
+	/** So that clients see it glide, and not jump from one place to the next that they hear of. */
+	@Override
+	protected InterpolationHandler createInterpolationHandler() {
+		return LinearInterpolationHandler.create(this);
+	}
+
+	public float clearness(float partialTick) {
+		return Mth.lerp(partialTick, clearnessBefore, clearness);
 	}
 
 	@Override
