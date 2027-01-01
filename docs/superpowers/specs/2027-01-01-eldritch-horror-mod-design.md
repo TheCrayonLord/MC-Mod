@@ -101,7 +101,7 @@ Rules (Decided):
 - Every stage begins with an omen night: warning signs, and nothing new appears until the night after.
 - Stages never skip. A player always meets them in order.
 
-The shoggoth and the kraken are not gated by stage. They guard places (deep caves, open ocean) and exist from the start. (Decided)
+The shoggoth and the kraken are not gated by stage. They guard places (deep caves, open ocean) and exist from the start. (Decided) The shoggoth is rare.
 
 **Groups** (Decided): where players are together, that area uses the lowest count among them. Proposed detail: "together" means within 128 blocks.
 Known trade-off, accepted: bringing a newcomer along makes things easier for veterans.
@@ -148,8 +148,9 @@ Rough shape and scale mockups are in `mockups/`. They are throwaway sketches awa
 **The shoggoth** (deepest caves, always present)
 
 - A huge black mass covered in eyes. It squeezes through gaps the player thought were safe. (Decided)
-- Proposed: slow and relentless; being watched by its eyes lowers sanity.
-- Whether it can be killed is open (see Open questions).
+- **Rare** (Decided), so players are not constantly running from the mines.
+- **Killable only with something specific** (Decided): a weapon made from the strange materials the other creatures drop. Ordinary weapons do nothing useful, so early players cannot swat it away, and late-game players who have faced the rest of the mod are not stuck running from it forever.
+- Proposed: slow and relentless; being watched by its eyes lowers sanity. Which materials the weapon needs is left to the builder, but it should require drops from several different creatures.
 
 **The kraken** (open ocean, day and night, always present)
 
@@ -275,11 +276,10 @@ Later update, out of scope here: Cthulhu.
 Answered on 2027-01-01 and folded in above: version and loader, name, sleep, the screecher with friends, death, shared dreams, the ArPhEx settings file.
 
 1. **More content** (Levi: "yes, we want more content"). What to add is not chosen yet. Proposals on the table:
-   - an inland night threat for stage 2: ghouls that dig up from below, so a hole in the ground is not safe;
+   - an inland night threat for stage 2. Levi asked for options. Proposed: ghouls that dig up from below; a tree in the forest that is not a tree; villagers who sleepwalk towards the sleeper at night;
    - stage 5, around night 35: a blight that falls near the player's home and slowly turns land and animals wrong;
    - stage 6, around night 50: hounds that hunt players who have read too much of the lore, arriving through the corners of rooms;
    - stage 7, around night 75: the sleeper stirs, with tremors and a changed sky, leading into the Cthulhu update.
 2. **The shoggoth's look:** which of the three redone mockups, A, B or C?
 3. **The stranger's look:** which of the three options, or a mix?
 4. **The other four mockups:** screecher, night-gaunt, Deep Ones, kraken. Right direction, or redo?
-5. **The shoggoth:** can it ever be killed, or only escaped?
