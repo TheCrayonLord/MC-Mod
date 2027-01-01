@@ -14,6 +14,8 @@ public record HorrorConfig(
 		double undergroundWeight,
 		double otherDimensionWeight,
 		int groupRadius,
+		/* How far from the player, in blocks, an omen night reaches. */
+		int omenRadius,
 		double sanityMax,
 		double tier1Below,
 		double tier2Below,
@@ -54,7 +56,7 @@ public record HorrorConfig(
 	public static HorrorConfig defaults() {
 		return new HorrorConfig(
 				List.of(5, 10, 20, 35, 50, 75),
-				0.25, 0.25, 128,
+				0.25, 0.25, 128, 32,
 				100, 70, 40, 20,
 				0.6, 0.4, 6.0, 1.0, 0.5, 35,
 				4, 12,
@@ -102,6 +104,7 @@ public record HorrorConfig(
 				notNegative(undergroundWeight, d.undergroundWeight),
 				notNegative(otherDimensionWeight, d.otherDimensionWeight),
 				positive(groupRadius, d.groupRadius),
+				positive(omenRadius, d.omenRadius),
 				tiersOutOfOrder ? d.sanityMax : max,
 				tiersOutOfOrder ? d.tier1Below : tier1,
 				tiersOutOfOrder ? d.tier2Below : tier2,

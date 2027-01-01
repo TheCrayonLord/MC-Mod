@@ -26,6 +26,7 @@ class HorrorConfigTest {
 		assertEquals(0.25, c.undergroundWeight());
 		assertEquals(0.25, c.otherDimensionWeight());
 		assertEquals(128, c.groupRadius());
+		assertEquals(32, c.omenRadius());
 		assertEquals(100, c.sanityMax());
 		assertEquals(70, c.tier1Below());
 		assertEquals(40, c.tier2Below());
@@ -71,6 +72,7 @@ class HorrorConfigTest {
 	@Test
 	void sanitizedReplacesBadValues() {
 		assertEquals(128, sanitizedWith("{\"groupRadius\": -5}").groupRadius());
+		assertEquals(32, sanitizedWith("{\"omenRadius\": 0}").omenRadius());
 		assertEquals(100, sanitizedWith("{\"sanityMax\": 0}").sanityMax());
 		assertEquals(0.6, sanitizedWith("{\"drainNightOutdoors\": -1}").drainNightOutdoors());
 		assertEquals(4, sanitizedWith("{\"darkLightLevel\": 16}").darkLightLevel());

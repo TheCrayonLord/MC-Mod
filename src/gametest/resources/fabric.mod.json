@@ -6,7 +6,8 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [
-			"io.github.thecrayonlord.eldritchhorror.gametest.LoadGameTest"
+			"io.github.thecrayonlord.eldritchhorror.gametest.LoadGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.NightTrackerGameTest"
 		]
 	},
 	"depends": {
