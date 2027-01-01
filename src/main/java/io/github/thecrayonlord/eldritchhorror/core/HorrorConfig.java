@@ -1,0 +1,150 @@
+package io.github.thecrayonlord.eldritchhorror.core;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Every tunable number in the mod. Drain and restore rates are sanity points per minute,
+ * except {@code restoreSleep}, which is per sleep.
+ */
+public record HorrorConfig(
+		/* Night counts at which stages 2 to 7 begin. */
+		List<Integer> stageThresholds,
+		double undergroundWeight,
+		double otherDimensionWeight,
+		int groupRadius,
+		double sanityMax,
+		double tier1Below,
+		double tier2Below,
+		double tier3Below,
+		double drainNightOutdoors,
+		double drainDarkUnderground,
+		double drainSeeingHorror,
+		double restoreDaylight,
+		double restoreFirelight,
+		double restoreSleep,
+		int darkLightLevel,
+		int fireLightLevel,
+		int screecherMinNights,
+		int screecherMaxNights,
+		double screecherDodgedFactor,
+		int screecherMinNightsFloor,
+		int screecherFirstScreechSeconds,
+		int screecherSecondScreechSeconds,
+		int screecherArrivalSeconds,
+		int screecherSpawnDistance,
+		int screecherSleepBlockRadius,
+		double screecherDriveOffDamage,
+		double screecherAdaptResist,
+		int screecherMaxAdaptations,
+		double screecherSpeedPerReturn,
+		double screecherMaxSpeedBonus,
+		int screecherSightRange) {
+
+	private static final int STAGE_THRESHOLD_COUNT = 6;
+	private static final int MAX_LIGHT_LEVEL = 15;
+
+	public HorrorConfig {
+		if (stageThresholds != null) {
+			stageThresholds = Collections.unmodifiableList(new ArrayList<>(stageThresholds));
+		}
+	}
+
+	public static HorrorConfig defaults() {
+		return new HorrorConfig(
+				List.of(5, 10, 20, 35, 50, 75),
+				0.25, 0.25, 128,
+				100, 70, 40, 20,
+				0.6, 0.4, 6.0, 1.0, 0.5, 35,
+				4, 12,
+				8, 15, 0.5, 3,
+				0, 75, 150,
+				48, 64,
+				150, 0.5, 4, 0.05, 0.3,
+				48);
+	}
+
+	/** This config with every unusable value replaced by its default. */
+	public HorrorConfig sanitized() {
+		HorrorConfig d = defaults();
+
+		boolean nightsCrossed = positive(screecherMinNights, d.screecherMinNights)
+				> positive(screecherMaxNights, d.screecherMaxNights);
+
+		double max = positive(sanityMax, d.sanityMax);
+		double tier1 = positive(tier1Below, d.tier1Below);
+		double tier2 = positive(tier2Below, d.tier2Below);
+		double tier3 = positive(tier3Below, d.tier3Below);
+		boolean tiersOutOfOrder = !(max > tier1 && tier1 > tier2 && tier2 > tier3);
+
+		return new HorrorConfig(
+				ascending(stageThresholds) ? stageThresholds : d.stageThresholds,
+				notNegative(undergroundWeight, d.undergroundWeight),
+				notNegative(otherDimensionWeight, d.otherDimensionWeight),
+				positive(groupRadius, d.groupRadius),
+				tiersOutOfOrder ? d.sanityMax : max,
+				tiersOutOfOrder ? d.tier1Below : tier1,
+				tiersOutOfOrder ? d.tier2Below : tier2,
+				tiersOutOfOrder ? d.tier3Below : tier3,
+				notNegative(drainNightOutdoors, d.drainNightOutdoors),
+				notNegative(drainDarkUnderground, d.drainDarkUnderground),
+				notNegative(drainSeeingHorror, d.drainSeeingHorror),
+				notNegative(restoreDaylight, d.restoreDaylight),
+				notNegative(restoreFirelight, d.restoreFirelight),
+				notNegative(restoreSleep, d.restoreSleep),
+				lightLevel(darkLightLevel, d.darkLightLevel),
+				lightLevel(fireLightLevel, d.fireLightLevel),
+				nightsCrossed ? d.screecherMinNights : positive(screecherMinNights, d.screecherMinNights),
+				nightsCrossed ? d.screecherMaxNights : positive(screecherMaxNights, d.screecherMaxNights),
+				screecherDodgedFactor > 0 && screecherDodgedFactor <= 1
+						? screecherDodgedFactor : d.screecherDodgedFactor,
+				positive(screecherMinNightsFloor, d.screecherMinNightsFloor),
+				notNegative(screecherFirstScreechSeconds, d.screecherFirstScreechSeconds),
+				notNegative(screecherSecondScreechSeconds, d.screecherSecondScreechSeconds),
+				notNegative(screecherArrivalSeconds, d.screecherArrivalSeconds),
+				positive(screecherSpawnDistance, d.screecherSpawnDistance),
+				positive(screecherSleepBlockRadius, d.screecherSleepBlockRadius),
+				positive(screecherDriveOffDamage, d.screecherDriveOffDamage),
+				screecherAdaptResist >= 0 && screecherAdaptResist <= 1
+						? screecherAdaptResist : d.screecherAdaptResist,
+				notNegative(screecherMaxAdaptations, d.screecherMaxAdaptations),
+				notNegative(screecherSpeedPerReturn, d.screecherSpeedPerReturn),
+				notNegative(screecherMaxSpeedBonus, d.screecherMaxSpeedBonus),
+				positive(screecherSightRange, d.screecherSightRange));
+	}
+
+	private static boolean ascending(List<Integer> thresholds) {
+		if (thresholds == null || thresholds.size() != STAGE_THRESHOLD_COUNT) {
+			return false;
+		}
+		int previous = 0;
+		for (Integer threshold : thresholds) {
+			if (threshold == null || threshold <= previous) {
+				return false;
+			}
+			previous = threshold;
+		}
+		return true;
+	}
+
+	private static int positive(int value, int fallback) {
+		return value > 0 ? value : fallback;
+	}
+
+	private static double positive(double value, double fallback) {
+		return value > 0 && Double.isFinite(value) ? value : fallback;
+	}
+
+	private static int notNegative(int value, int fallback) {
+		return value >= 0 ? value : fallback;
+	}
+
+	private static double notNegative(double value, double fallback) {
+		return value >= 0 && Double.isFinite(value) ? value : fallback;
+	}
+
+	private static int lightLevel(int value, int fallback) {
+		return value >= 0 && value <= MAX_LIGHT_LEVEL ? value : fallback;
+	}
+}

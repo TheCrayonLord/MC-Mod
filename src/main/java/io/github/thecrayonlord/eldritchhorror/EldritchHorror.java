@@ -1,6 +1,9 @@
 package io.github.thecrayonlord.eldritchhorror;
 
+import io.github.thecrayonlord.eldritchhorror.core.ConfigIO;
+import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,12 +12,20 @@ public class EldritchHorror implements ModInitializer {
 	public static final String MOD_ID = "eldritchhorror";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
 
+	private static HorrorConfig config = HorrorConfig.defaults();
+
+	/** The settings read at startup. */
+	public static HorrorConfig config() {
+		return config;
+	}
+
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
 	}
 
 	@Override
 	public void onInitialize() {
+		config = ConfigIO.load(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"));
 		LOG.info("Eldritch Horror initialised");
 	}
 }

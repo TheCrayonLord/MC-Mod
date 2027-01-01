@@ -1,0 +1,99 @@
+package io.github.thecrayonlord.eldritchhorror.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.Gson;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ConfigIOTest {
+	@TempDir
+	Path dir;
+
+	private final List<String> warnings = new ArrayList<>();
+
+	private HorrorConfig load(String contents) throws IOException {
+		Path file = dir.resolve("eldritchhorror.json");
+		Files.writeString(file, contents);
+		HorrorConfig config = ConfigIO.load(file, warnings::add);
+		assertEquals(contents, Files.readString(file), "the player's file must be left alone");
+		return config;
+	}
+
+	@Test
+	void loadMissingFileWritesDefaults() throws IOException {
+		Path file = dir.resolve("config").resolve("eldritchhorror.json");
+		assertEquals(HorrorConfig.defaults(), ConfigIO.load(file, warnings::add));
+		assertEquals(HorrorConfig.defaults(), new Gson().fromJson(Files.readString(file), HorrorConfig.class));
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void loadGarbageReturnsDefaults() throws IOException {
+		assertEquals(HorrorConfig.defaults(), load("{\"groupRadius\": \"cat\""));
+		assertEquals(1, warnings.size());
+	}
+
+	@Test
+	void loadNonObjectReturnsDefaults() throws IOException {
+		for (String contents : List.of("", "[1, 2]", "cat", "null")) {
+			warnings.clear();
+			assertEquals(HorrorConfig.defaults(), load(contents), contents);
+			assertEquals(1, warnings.size(), contents);
+		}
+	}
+
+	@Test
+	void loadUnreadablePathReturnsDefaults() {
+		assertEquals(HorrorConfig.defaults(), ConfigIO.load(dir, warnings::add));
+		assertEquals(1, warnings.size());
+	}
+
+	@Test
+	void loadIgnoresUnknownKeys() throws IOException {
+		HorrorConfig config = load("{\"groupRadius\": 64, \"favouriteColour\": \"green\"}");
+		assertEquals(64, config.groupRadius());
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void loadPartialFileKeepsOtherDefaults() throws IOException {
+		HorrorConfig config = load("{\"restoreSleep\": 10}");
+		assertEquals(10, config.restoreSleep());
+		assertEquals(128, config.groupRadius());
+		assertEquals(HorrorConfig.defaults().stageThresholds(), config.stageThresholds());
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void loadReplacesOnlyBadFieldsAndWarnsOnce() throws IOException {
+		HorrorConfig config = load("""
+				{
+					"groupRadius": "cat",
+					"darkLightLevel": 2.5,
+					"screecherMinNights": 99999999999,
+					"sanityMax": -1,
+					"undergroundWeight": null,
+					"stageThresholds": [1, "two", 3, 4, 5, 6],
+					"restoreSleep": 10
+				}""");
+		assertEquals(128, config.groupRadius());
+		assertEquals(4, config.darkLightLevel());
+		assertEquals(8, config.screecherMinNights());
+		assertEquals(100, config.sanityMax());
+		assertEquals(0.25, config.undergroundWeight());
+		assertEquals(HorrorConfig.defaults().stageThresholds(), config.stageThresholds());
+		assertEquals(10, config.restoreSleep());
+		assertEquals(1, warnings.size());
+		for (String field : List.of("groupRadius", "darkLightLevel", "screecherMinNights", "sanityMax",
+				"undergroundWeight", "stageThresholds")) {
+			assertTrue(warnings.get(0).contains(field), field);
+		}
+	}
+}

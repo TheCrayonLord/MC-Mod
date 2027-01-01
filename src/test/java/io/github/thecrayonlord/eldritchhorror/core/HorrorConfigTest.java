@@ -1,0 +1,112 @@
+package io.github.thecrayonlord.eldritchhorror.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class HorrorConfigTest {
+	private static final Gson GSON = new Gson();
+
+	/** The defaults with the fields given as JSON replaced, sanitized. */
+	private static HorrorConfig sanitizedWith(String overrides) {
+		JsonObject json = GSON.toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
+		GSON.fromJson(overrides, JsonObject.class).entrySet()
+				.forEach(entry -> json.add(entry.getKey(), entry.getValue()));
+		return GSON.fromJson(json, HorrorConfig.class).sanitized();
+	}
+
+	@Test
+	void defaultsMatchSpec() {
+		HorrorConfig c = HorrorConfig.defaults();
+		assertEquals(List.of(5, 10, 20, 35, 50, 75), c.stageThresholds());
+		assertEquals(0.25, c.undergroundWeight());
+		assertEquals(0.25, c.otherDimensionWeight());
+		assertEquals(128, c.groupRadius());
+		assertEquals(100, c.sanityMax());
+		assertEquals(70, c.tier1Below());
+		assertEquals(40, c.tier2Below());
+		assertEquals(20, c.tier3Below());
+		assertEquals(0.6, c.drainNightOutdoors());
+		assertEquals(0.4, c.drainDarkUnderground());
+		assertEquals(6.0, c.drainSeeingHorror());
+		assertEquals(1.0, c.restoreDaylight());
+		assertEquals(0.5, c.restoreFirelight());
+		assertEquals(35, c.restoreSleep());
+		assertEquals(4, c.darkLightLevel());
+		assertEquals(12, c.fireLightLevel());
+		assertEquals(8, c.screecherMinNights());
+		assertEquals(15, c.screecherMaxNights());
+		assertEquals(0.5, c.screecherDodgedFactor());
+		assertEquals(3, c.screecherMinNightsFloor());
+		assertEquals(0, c.screecherFirstScreechSeconds());
+		assertEquals(75, c.screecherSecondScreechSeconds());
+		assertEquals(150, c.screecherArrivalSeconds());
+		assertEquals(48, c.screecherSpawnDistance());
+		assertEquals(64, c.screecherSleepBlockRadius());
+		assertEquals(150, c.screecherDriveOffDamage());
+		assertEquals(0.5, c.screecherAdaptResist());
+		assertEquals(4, c.screecherMaxAdaptations());
+		assertEquals(0.05, c.screecherSpeedPerReturn());
+		assertEquals(0.3, c.screecherMaxSpeedBonus());
+		assertEquals(48, c.screecherSightRange());
+	}
+
+	@Test
+	void defaultsSurviveSanitizing() {
+		assertEquals(HorrorConfig.defaults(), HorrorConfig.defaults().sanitized());
+	}
+
+	@Test
+	void sanitizedKeepsGoodValues() {
+		HorrorConfig c = sanitizedWith("{\"groupRadius\": 64, \"restoreSleep\": 0, \"stageThresholds\": [1,2,3,4,5,6]}");
+		assertEquals(64, c.groupRadius());
+		assertEquals(0, c.restoreSleep());
+		assertEquals(List.of(1, 2, 3, 4, 5, 6), c.stageThresholds());
+	}
+
+	@Test
+	void sanitizedReplacesBadValues() {
+		assertEquals(128, sanitizedWith("{\"groupRadius\": -5}").groupRadius());
+		assertEquals(100, sanitizedWith("{\"sanityMax\": 0}").sanityMax());
+		assertEquals(0.6, sanitizedWith("{\"drainNightOutdoors\": -1}").drainNightOutdoors());
+		assertEquals(4, sanitizedWith("{\"darkLightLevel\": 16}").darkLightLevel());
+		assertEquals(0.5, sanitizedWith("{\"screecherAdaptResist\": 1.5}").screecherAdaptResist());
+		assertEquals(0.5, sanitizedWith("{\"screecherDodgedFactor\": 0}").screecherDodgedFactor());
+		assertEquals(150, sanitizedWith("{\"screecherDriveOffDamage\": 1e999}").screecherDriveOffDamage());
+	}
+
+	@Test
+	void sanitizedReplacesBadStageThresholds() {
+		List<Integer> defaults = HorrorConfig.defaults().stageThresholds();
+		for (String bad : List.of("[5,10,10,35,50,75]", "[10,5,20,35,50,75]", "[0,10,20,35,50,75]",
+				"[5,10,20]", "[5,null,20,35,50,75]", "null")) {
+			assertEquals(defaults, sanitizedWith("{\"stageThresholds\": " + bad + "}").stageThresholds(), bad);
+		}
+	}
+
+	@Test
+	void sanitizedResetsBothNightLimitsWhenCrossed() {
+		HorrorConfig c = sanitizedWith("{\"screecherMinNights\": 20, \"screecherMaxNights\": 12, \"groupRadius\": 64}");
+		assertEquals(8, c.screecherMinNights());
+		assertEquals(15, c.screecherMaxNights());
+		assertEquals(64, c.groupRadius());
+	}
+
+	@Test
+	void sanitizedResetsSanityScaleWhenTiersAreOutOfOrder() {
+		for (String bad : List.of("{\"tier2Below\": 80}", "{\"tier3Below\": 40}", "{\"tier1Below\": 100}",
+				"{\"sanityMax\": 50}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+	}
+
+	@Test
+	void stageThresholdsCannotBeChanged() {
+		assertThrows(UnsupportedOperationException.class,
+				() -> HorrorConfig.defaults().stageThresholds().add(1));
+	}
+}
