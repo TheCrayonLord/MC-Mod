@@ -24,4 +24,9 @@ public final class NightTally {
 				+ otherDimTicks * c.otherDimensionWeight();
 		return weightedTicks / totalTicks;
 	}
+
+	/** Whether a place in the Overworld is underground: below sea level and roofed over. All else is surface. */
+	public static boolean isUnderground(boolean openSky, int y, int seaLevel) {
+		return !openSky && y < seaLevel;
+	}
 }

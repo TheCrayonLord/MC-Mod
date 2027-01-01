@@ -1,6 +1,8 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,5 +43,14 @@ class NightTallyTest {
 	@Test
 	void nightSpentOfflineCountsForNothing() {
 		assertEquals(0.0, weight(0, 0, 0, false));
+	}
+
+	@Test
+	void undergroundNeedsBothARoofAndDepth() {
+		assertTrue(NightTally.isUnderground(false, 62, 63));
+		assertFalse(NightTally.isUnderground(false, 63, 63), "roofed house at sea level");
+		assertFalse(NightTally.isUnderground(false, 100, 63), "roofed house on a hill");
+		assertFalse(NightTally.isUnderground(true, 10, 63), "open pit");
+		assertFalse(NightTally.isUnderground(true, 100, 63), "open ground");
 	}
 }

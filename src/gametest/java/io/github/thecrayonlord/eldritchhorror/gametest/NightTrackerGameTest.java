@@ -50,7 +50,8 @@ public class NightTrackerGameTest {
 		}
 	}
 
-	private static void onSurface(GameTestHelper helper, Consumer<ServerPlayer> body) {
+	/** Runs the body for a player who starts on the surface, and passes the test if it does. */
+	private static void withPlayer(GameTestHelper helper, Consumer<ServerPlayer> body) {
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
 		try {
 			keepingTime(helper, () -> body.accept(player));
@@ -75,7 +76,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void countsOneSurfaceNight(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			at(helper, player, DUSK);
 			assertCount(helper, 0, player);
 			at(helper, player, DAWN);
@@ -107,7 +108,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void timeJumpCountsOnce(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			at(helper, player, DUSK);
 			at(helper, player, DUSK + 5 * DAY);
 			assertCount(helper, 1, player);
@@ -116,7 +117,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void jumpPastDawnAndSeveralDaysCountsOnce(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			at(helper, player, DUSK);
 			at(helper, player, 5 * DAY + 6000);
 			assertCount(helper, 1, player);
@@ -125,7 +126,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void jumpOverNightsNeverSeenCountsNothing(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			at(helper, player, 6000);
 			at(helper, player, 5 * DAY + 6000);
 			assertCount(helper, 0, player);
@@ -134,7 +135,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void sameNightNotCountedTwice(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			PlayerHorror.set(player, state(5, 1, false, 100));
 			at(helper, player, DUSK);
 			at(helper, player, DAWN);
@@ -187,7 +188,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void dimensionChangeMidNightSplitsTheNight(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			at(helper, player, DUSK);
 			ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
 			player.teleportTo(nether, 0.5, 64, 0.5, Set.of(), 0, 0, true);
@@ -223,7 +224,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void joiningMidNightCountsTheTimePresent(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			at(helper, player, 18000);
 			at(helper, player, DAWN);
 			assertCount(helper, 1, player);
@@ -232,7 +233,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void omenThenAdvance(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			PlayerHorror.set(player, state(5, 1, false, 100));
 			at(helper, player, DUSK);
 			assertStage(helper, 1, true, player);
@@ -247,7 +248,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void stageStopsAtTheLast(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			int last = EldritchHorror.config().stageThresholds().size() + 1;
 			PlayerHorror.set(player, state(1000, last, true, 100));
 			at(helper, player, DUSK);
@@ -261,30 +262,44 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void noAdvanceUnderground(GameTestHelper helper) {
+		// Inside the solid ground at the bottom of the world, the only part below sea level here.
 		ServerLevel level = helper.getLevel();
-		BlockPos ground = helper.absolutePos(new BlockPos(1, 0, 1));
-		// Inside the solid ground: just below the grass, which here is far above sea level, and at the
-		// bottom of the world, which is below it.
-		BlockPos shallow = ground.below(3);
-		BlockPos deep = ground.atY(level.getMinY());
-		helper.assertTrue(shallow.getY() > level.getSeaLevel(), "the shallow spot should be above sea level");
-		helper.assertTrue(deep.getY() < level.getSeaLevel(), "the deep spot should be below sea level");
+		BlockPos eyes = helper.absolutePos(new BlockPos(1, 0, 1)).atY(level.getMinY());
+		helper.assertTrue(eyes.getY() < level.getSeaLevel(), "the spot should be below sea level");
+		underRoof(helper, eyes, player -> {
+			at(helper, player, DUSK);
+			assertStage(helper, 1, false, player);
+			helper.assertFalse(Omens.isActive(player), "no omen underground");
+			at(helper, player, DAWN);
+			assertCount(helper, 5.25, player);
+		});
+	}
 
-		for (BlockPos eyes : List.of(shallow, deep)) {
-			helper.assertFalse(level.canSeeSky(eyes), "there should be a roof over " + eyes);
-			ServerPlayer player = TestPlayers.join(helper);
+	@GameTest
+	public void roofedHouseCountsAsSurface(GameTestHelper helper) {
+		// The ground itself is the roof: here it stands far above sea level.
+		ServerLevel level = helper.getLevel();
+		BlockPos eyes = helper.absolutePos(new BlockPos(1, -3, 1));
+		helper.assertTrue(eyes.getY() >= level.getSeaLevel(), "the spot should not be below sea level");
+		underRoof(helper, eyes, player -> {
+			at(helper, player, DUSK);
+			assertStage(helper, 1, true, player);
+			helper.assertTrue(Omens.isActive(player), "an omen indoors");
+			at(helper, player, DUSK + 5000);
+			NightTracker.sample(player);
+			at(helper, player, DAWN);
+			assertCount(helper, 6, player);
+		});
+	}
+
+	/** Runs the body for a player of count 5 whose eyes are at a spot with no open sky. */
+	private static void underRoof(GameTestHelper helper, BlockPos eyes, Consumer<ServerPlayer> body) {
+		helper.assertFalse(helper.getLevel().canSeeSky(eyes), "there should be a roof overhead");
+		withPlayer(helper, player -> {
 			TestPlayers.moveTo(player, Vec3.atCenterOf(eyes).subtract(0, player.getEyeHeight(), 0));
-			keepingTime(helper, () -> {
-				PlayerHorror.set(player, state(5, 1, false, 100));
-				at(helper, player, DUSK);
-				assertStage(helper, 1, false, player);
-				helper.assertFalse(Omens.isActive(player), "no omen underground");
-				at(helper, player, DAWN);
-				assertCount(helper, 5.25, player);
-			});
-			TestPlayers.leave(player);
-		}
-		helper.succeed();
+			PlayerHorror.set(player, state(5, 1, false, 100));
+			body.accept(player);
+		});
 	}
 
 	@GameTest
@@ -316,7 +331,7 @@ public class NightTrackerGameTest {
 
 	@GameTest
 	public void sleepRestoresSanityAndCountsFully(GameTestHelper helper) {
-		onSurface(helper, player -> {
+		withPlayer(helper, player -> {
 			PlayerHorror.set(player, state(0, 1, false, 30));
 			at(helper, player, DUSK);
 			NightTracker.sleptThrough(player);

@@ -166,10 +166,11 @@ public final class NightTracker {
 		p.removeAttached(CURRENT_NIGHT);
 	}
 
-	/** Judged at the eyes, so that swimming or sitting in a boat is on the surface. */
+	/** Anywhere in the Overworld that is not underground, indoors included. Judged at the eyes. */
 	private static boolean isOnSurface(ServerPlayer p) {
 		ServerLevel level = p.level();
 		BlockPos eyes = BlockPos.containing(p.getEyePosition());
-		return level.dimension() == Level.OVERWORLD && eyes.getY() >= level.getSeaLevel() && level.canSeeSky(eyes);
+		return level.dimension() == Level.OVERWORLD
+				&& !NightTally.isUnderground(level.canSeeSky(eyes), eyes.getY(), level.getSeaLevel());
 	}
 }
