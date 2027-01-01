@@ -1,17 +1,21 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.net.BoatHoldPayload;
+import io.github.thecrayonlord.eldritchhorror.net.SwimmerHoldPayload;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenAttack;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
+import io.github.thecrayonlord.eldritchhorror.world.SwimmerAttack;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -25,6 +29,8 @@ import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.commands.FillBiomeCommand;
@@ -59,14 +65,19 @@ final class KrakenScene {
 	private static final int OCEAN_HEIGHT = 4;
 	/** The topmost block of the water. */
 	static final int SURFACE = -1;
+	/** Where the feet of one who treads water are. */
+	static final double TREADING = SURFACE - 0.5;
 
 	final GauntScene scene;
 	final GameTestHelper helper;
 	final ServerLevel level;
 	final ServerPlayer player;
 	private final List<Rower> rowers = new ArrayList<>();
+	private final List<Swimmer> swimmers = new ArrayList<>();
 	private final Map<UUID, List<BoatHoldPayload>> holds = new HashMap<>();
 	private final Map<UUID, List<SoundEvent>> sounds = new HashMap<>();
+	/** The client of the player whom {@link #pull} had taken. */
+	Swimmer client;
 	/** Whether the kraken is there to see to its tentacles. */
 	boolean krakenTicks = true;
 
@@ -97,7 +108,7 @@ final class KrakenScene {
 				sea.setBiome(Biomes.DEEP_OCEAN);
 				body.accept(sea);
 			} finally {
-				KrakenDirector.attacks(sea.level).forEach(attack -> KrakenDirector.end(attack));
+				KrakenDirector.visits(sea.level).forEach(KrakenDirector::end);
 				sea.entities(Entity.class).stream().filter(entity -> !(entity instanceof Player)).forEach(Entity::discard);
 				sea.setBiome(land);
 			}
@@ -173,6 +184,36 @@ final class KrakenScene {
 		return entities(KrakenShadowEntity.class);
 	}
 
+	/** Has the player tread water here, in blocks from the middle, with their head out of it. */
+	void swim(ServerPlayer swimmer, double x, double z) {
+		TestPlayers.moveTo(swimmer, scene.start.add(x, TREADING, z));
+		swimmer.connection.resetPosition();
+		swimmer.connection.tick();
+		read(swimmer);
+		helper.assertTrue(swimmer.isInWater(), "they should be in the water");
+	}
+
+	/** As {@link #rise}, for the player as a swimmer in the middle. */
+	SwimmerAttack riseForSwimmer(HorrorConfig c) {
+		swim(player, 0, 0);
+		helper.assertTrue(KrakenDirector.rise(player, c), "the kraken should come");
+		return grab();
+	}
+
+	/** As {@link #riseForSwimmer}, and lets time pass until it pulls, with a client that does as it is told. */
+	SwimmerAttack pull(HorrorConfig c) {
+		SwimmerAttack grab = riseForSwimmer(c);
+		client = swimBy(player, Vec3.ZERO, true, 0);
+		helper.assertTrue(passUntil(c.krakenStirSeconds() + c.krakenRiseSeconds() + 1,
+				() -> grab.state().phase() == Phase.GRIPPING), "it should pull");
+		return grab;
+	}
+
+	SwimmerAttack grab() {
+		helper.assertValueEqual(KrakenDirector.visits(level).size(), 1, "encounters");
+		return (SwimmerAttack) KrakenDirector.visits(level).getFirst();
+	}
+
 	/* The kraken */
 
 	KrakenAttack rise(HorrorConfig c) {
@@ -193,7 +234,7 @@ final class KrakenScene {
 	}
 
 	boolean isOver() {
-		return KrakenDirector.attacks(level).isEmpty();
+		return KrakenDirector.visits(level).isEmpty();
 	}
 
 	/** That the encounter is over, and that within two seconds nothing is left of it. */
@@ -219,6 +260,7 @@ final class KrakenScene {
 
 	void tick() {
 		rowers.forEach(Rower::row);
+		swimmers.forEach(Swimmer::swim);
 		for (Entity entity : entities(Entity.class)) {
 			if (!entity.isRemoved() && !entity.isPassenger() && !(entity instanceof ItemEntity)
 					&& !(entity instanceof Player)) {
@@ -258,8 +300,14 @@ final class KrakenScene {
 	private void read(ServerPlayer present) {
 		List<BoatHoldPayload> told = new ArrayList<>();
 		List<Object> forRower = new ArrayList<>();
-		for (Object packet : TestPlayers.takePacketsSentTo(present, Object.class)) {
+		List<Object> packets = TestPlayers.takePacketsSentTo(present, Object.class);
+		Optional<Swimmer> swimmer = swimmers.stream().filter(one -> one.player == present).findFirst();
+		swimmer.ifPresent(one -> one.receive(packets));
+		for (Object packet : packets) {
 			if (packet instanceof ClientboundPlayerPositionPacket teleport) {
+				if (swimmer.isPresent()) {
+					continue;
+				}
 				present.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(teleport.id(),
 						present.getX(), present.getY(), present.getZ(), present.getYRot(), present.getXRot()));
 			} else if (packet instanceof ClientboundMoveVehiclePacket) {
@@ -294,6 +342,74 @@ final class KrakenScene {
 	void command(String command) {
 		level.getServer().getCommands().performPrefixedCommand(
 				level.getServer().createCommandSourceStack().withSuppressedOutput(), command);
+	}
+
+	/** Has a client move its player this far a tick, or as the kraken does if it heeds what it is told. */
+	Swimmer swimBy(ServerPlayer player, Vec3 step, boolean heedsTheServer, int latency) {
+		Swimmer swimmer = new Swimmer(player, step, heedsTheServer, latency);
+		swimmers.add(swimmer);
+		return swimmer;
+	}
+
+	/** The client of a player in the water. */
+	final class Swimmer {
+		final ServerPlayer player;
+		Vec3 step;
+		/** Whether each step goes the other way from the one before. */
+		boolean turns;
+		private final boolean heedsTheServer;
+		/** After how many ticks it hears of what the server sent, and the server of what it does. */
+		private final int latency;
+		private final Deque<List<Object>> underWay = new ArrayDeque<>();
+		private final Deque<List<Runnable>> answers = new ArrayDeque<>();
+		private List<Runnable> now = new ArrayList<>();
+		private Vec3 at;
+		SwimmerHoldPayload hold = SwimmerHoldPayload.FREE;
+		/** How often the server put the player back. */
+		int corrections;
+
+		private Swimmer(ServerPlayer player, Vec3 step, boolean heedsTheServer, int latency) {
+			this.player = player;
+			this.step = step;
+			this.heedsTheServer = heedsTheServer;
+			this.latency = latency;
+			this.at = player.position();
+		}
+
+		private void receive(List<Object> packets) {
+			underWay.add(packets);
+			if (underWay.size() <= latency) {
+				return;
+			}
+			for (Object packet : underWay.remove()) {
+				if (packet instanceof ClientboundPlayerPositionPacket teleport) {
+					corrections++;
+					at = teleport.change().position();
+					Vec3 there = at;
+					now.add(() -> player.connection.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(
+							teleport.id(), there.x, there.y, there.z, player.getYRot(), player.getXRot())));
+				} else if (packet instanceof ClientboundCustomPayloadPacket custom
+						&& custom.payload() instanceof SwimmerHoldPayload told) {
+					hold = told;
+				}
+			}
+		}
+
+		private void swim() {
+			at = at.add(heedsTheServer && hold.holds() ? hold.step(at) : step);
+			if (turns) {
+				step = step.scale(-1);
+			}
+			Vec3 there = at;
+			now.add(() -> player.connection.handleMovePlayer(
+					new ServerboundMovePlayerPacket.Pos(there.x, there.y, there.z, false, false)));
+			now.add(() -> player.connection.handleClientTickEnd(ServerboundClientTickEndPacket.INSTANCE));
+			answers.add(now);
+			now = new ArrayList<>();
+			if (answers.size() > latency && player.isAlive() && !player.isRemoved()) {
+				answers.remove().forEach(Runnable::run);
+			}
+		}
 	}
 
 	/** The client of a player at the oars, who rows steadily one way. */

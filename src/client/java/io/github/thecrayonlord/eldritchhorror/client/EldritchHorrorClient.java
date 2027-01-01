@@ -20,6 +20,7 @@ public class EldritchHorrorClient implements ClientModInitializer {
 		PhantomManager.register();
 		StrangerManager.register();
 		BoatHold.register();
+		SwimmerHold.register();
 		EldritchHorror.LOG.info("Eldritch Horror client initialised");
 	}
 }

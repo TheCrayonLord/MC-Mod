@@ -4,12 +4,12 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.End;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
-import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.net.BoatHoldPayload;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,6 +19,7 @@ import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -34,14 +35,12 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One encounter with the kraken, for one boat. {@link KrakenEncounter} says how it goes, and this does it: it
- * moves the shadow, raises the tentacles, holds the boat and breaks it. It is not saved. Its parts go of
- * themselves if it is lost, and nothing else of it is left in the world.
+ * One encounter with the kraken, for one boat and those who jump out of it. {@link KrakenEncounter} says how it goes,
+ * and this does it: it moves the shadow, raises the tentacles, holds the boat and breaks it. It is not saved. Its parts
+ * go of themselves if it is lost, and nothing else of it is left in the world.
  */
-public final class KrakenAttack {
+public final class KrakenAttack implements KrakenVisit {
 	private static final int TICKS_PER_SECOND = 20;
-	/** How far to each side of the boat the shadow is seen to pass. */
-	private static final double SHADOW_SWEEP = 12;
 	/** Keeps rounding, and the little that a held boat shifts, from putting it out of reach. */
 	private static final double REACH_TOLERANCE = 0.1;
 	/** No two tentacles stand as near to each other as this. */
@@ -55,14 +54,14 @@ public final class KrakenAttack {
 	private final AbstractBoat boat;
 	private final HorrorConfig c;
 	private final BoatTether tether;
-	/** The way the boat points at first, along which the shadow passes. */
-	private final Vec3 heading;
+	private final KrakenShade shade;
 	private final List<Arm> arms = new ArrayList<>();
 	private KrakenEncounter.State state = new KrakenEncounter.State(Phase.STIRRING, 0, 0, 0, End.NONE);
 	private int ticks;
-	private @Nullable KrakenShadowEntity shadow;
 	/** Where the boat was when the tentacles rose round it. */
 	private @Nullable Vec3 centre;
+	/** Where the boat was after the last tick. */
+	private Vec3 ringAt;
 	/** How high the boat floated at first. A client could lift or sink it to where there seems to be no deep water. */
 	private final double waterline;
 	/** The share of its speed that the boat keeps, as of the last tick. */
@@ -75,6 +74,12 @@ public final class KrakenAttack {
 	/** Those whom something other than their own feet took out of the boat since the last tick. */
 	private final Set<UUID> takenAway = new HashSet<>();
 	private boolean boatTakenAway;
+	/** Those who got out of the boat while it was held, and have not been in the water since. */
+	private final Set<UUID> jumped = new HashSet<>();
+	/** Those of them who have been taken. Each lasts as long as it does, even if the boat is crushed before that. */
+	private final List<SwimmerAttack> swimmers = new ArrayList<>();
+	/** Everyone who was ever one of them, as nobody is taken twice. */
+	private final Set<UUID> taken = new HashSet<>();
 	/** What the client of each player in the boat was last told, unless that is that the boat is free. */
 	private final Map<UUID, Float> told = new HashMap<>();
 
@@ -85,6 +90,8 @@ public final class KrakenAttack {
 		private @Nullable KrakenTentacleEntity tentacle;
 		private int ticksHolding;
 		private boolean cut;
+		/** The one whom it holds under water. It goes on counting towards the crush, or to jump would spare the boat. */
+		private @Nullable SwimmerAttack swimmer;
 
 		private Arm(double angle) {
 			this.angle = angle;
@@ -97,6 +104,10 @@ public final class KrakenAttack {
 		private boolean holds() {
 			return isUp() && tentacle.position().subtract(boat.position()).horizontalDistance()
 					<= c.krakenReach() + REACH_TOLERANCE;
+		}
+
+		private double distanceTo(ServerPlayer p) {
+			return tentacle.position().subtract(p.position()).horizontalDistance();
 		}
 
 		private boolean grips() {
@@ -112,6 +123,11 @@ public final class KrakenAttack {
 				ticksHolding = 0;
 				return;
 			}
+			if (swimmer != null && !swimmer.isOver()) {
+				ticksHolding = holds() ? ticksHolding + 1 : 0;
+				return;
+			}
+			swimmer = null;
 			if (tentacle != null && tentacle.isRemoved()) {
 				tentacle = null;
 			}
@@ -126,6 +142,17 @@ public final class KrakenAttack {
 				// Out of its reach. Once it is down, it comes up again nearer.
 				ticksHolding = 0;
 				tentacle.sink();
+			}
+		}
+
+		/** Moves with the boat, so that it stands in the ring round where that comes to be held. Not onto land. */
+		private void shift(Vec3 by) {
+			if (!isUp() || swimmer != null) {
+				return;
+			}
+			Vec3 to = tentacle.position().add(by.x, 0, by.z);
+			if (DeepWater.surfaceNear(level, to.x, waterline, to.z).isPresent()) {
+				tentacle.setPos(to);
 			}
 		}
 
@@ -157,7 +184,8 @@ public final class KrakenAttack {
 		this.boat = boat;
 		this.c = c;
 		this.tether = new BoatTether(boat);
-		this.heading = Vec3.directionFromRotation(0, boat.getYRot());
+		this.shade = new KrakenShade(level, boat.getYRot(), c);
+		this.ringAt = boat.position();
 		this.waterline = boat.getY();
 		this.factor = KrakenEncounter.boatSpeedFactor(state.phase(), 0, c);
 		lookWhoIsAboard();
@@ -167,27 +195,49 @@ public final class KrakenAttack {
 		return boat;
 	}
 
-	ServerLevel level() {
+	/** Those who jumped out of the boat and are held under water. */
+	public List<SwimmerAttack> swimmers() {
+		return List.copyOf(swimmers);
+	}
+
+	@Override
+	public ServerLevel level() {
 		return level;
+	}
+
+	@Override
+	public Vec3 place() {
+		return boat.position();
+	}
+
+	@Override
+	public boolean isFor(ServerPlayer p) {
+		return p.getVehicle() == boat || swimmers.stream().anyMatch(swimmer -> swimmer.isFor(p));
 	}
 
 	public KrakenEncounter.State state() {
 		return state;
 	}
 
-	boolean isOver() {
+	@Override
+	public boolean isOver() {
+		return isBoatDone() && swimmers.isEmpty();
+	}
+
+	private boolean isBoatDone() {
 		return state.phase() == Phase.ENDED;
 	}
 
-	/** To be called as a player leaves the game, before they are saved. */
-	void onLeave(ServerPlayer p) {
+	@Override
+	public void onLeave(ServerPlayer p) {
+		swimmers.forEach(swimmer -> swimmer.onLeave(p));
 		if (riders.contains(p.getUUID()) || graced.contains(p.getUUID())) {
 			KrakenDirector.startGrace(p, c);
 		}
 	}
 
-	/** To be called as an operator teleports something, before it moves. */
-	void onTeleport(Entity entity) {
+	@Override
+	public void onTeleport(Entity entity) {
 		if (entity == boat) {
 			boatTakenAway = true;
 		} else if (entity.getVehicle() == boat) {
@@ -195,16 +245,35 @@ public final class KrakenAttack {
 		}
 	}
 
-	/** To be called every tick, once the boat has moved. */
-	void tick() {
+	@Override
+	public void onMoved(ServerPlayer p) {
+		swimmers.forEach(swimmer -> swimmer.onMoved(p));
+	}
+
+	@Override
+	public void tick() {
 		if (level.getDifficulty() == Difficulty.PEACEFUL) {
 			end();
 			return;
 		}
+		swimmers.forEach(SwimmerAttack::tick);
+		swimmers.removeIf(SwimmerAttack::isOver);
+		if (!isBoatDone()) {
+			tickBoat();
+		}
+	}
+
+	private void tickBoat() {
 		boolean boatLost = lookWhoIsAboard() || boat.isRemoved() || boatTakenAway;
 		if (!boatLost) {
 			// First of all, so that nothing is judged by where a client only claims to have brought it.
+			boolean runsOn = factor <= 0 && !tether.isFast();
 			tether.apply(boat, factor);
+			if (runsOn) {
+				Vec3 by = boat.position().subtract(ringAt);
+				arms.forEach(arm -> arm.shift(by));
+			}
+			ringAt = boat.position();
 		}
 		arms.forEach(Arm::tick);
 		double off = centre == null ? 0 : boat.position().subtract(centre).horizontalDistance();
@@ -214,7 +283,7 @@ public final class KrakenAttack {
 		state = KrakenEncounter.next(state, !boatLost, !riders.isEmpty(),
 				depth, (int) arms.stream().filter(arm -> !arm.cut).count(), holding(),
 				(int) arms.stream().filter(arm -> arm.holds() && arm.grips()).count(), off, c);
-		if (isOver()) {
+		if (isBoatDone()) {
 			graced.addAll(riders);
 			finish();
 			return;
@@ -229,11 +298,12 @@ public final class KrakenAttack {
 			}
 			graced.addAll(riders);
 		}
-		moveShadow();
+		takeThoseWhoJumped();
+		shade.passUnder(boat.position(), state.phase(), state.ticksInPhase());
 		factor = KrakenEncounter.boatSpeedFactor(state.phase(), holding(), c);
 		tellRiders((float) factor);
 		if (++ticks % HORROR_INTERVAL == 0) {
-			markThoseWhoSeeIt();
+			markThoseWhoSee(level, arms.stream().filter(Arm::isUp).map(arm -> arm.tentacle), c);
 		}
 	}
 
@@ -241,9 +311,11 @@ public final class KrakenAttack {
 		return (int) arms.stream().filter(Arm::holds).count();
 	}
 
-	/** Ends it at once, as if the boat had got away. */
-	void end() {
-		if (!isOver()) {
+	@Override
+	public void end() {
+		swimmers.forEach(SwimmerAttack::end);
+		swimmers.clear();
+		if (!isBoatDone()) {
 			graced.addAll(riders);
 			state = escaped();
 			finish();
@@ -270,6 +342,9 @@ public final class KrakenAttack {
 		List<UUID> lost = riders.stream()
 				.filter(id -> !now.contains(id) && (boat.isRemoved() || isLost(id))).toList();
 		graced.addAll(lost);
+		if (!boat.isRemoved()) {
+			riders.stream().filter(id -> !now.contains(id) && !lost.contains(id)).forEach(jumped::add);
+		}
 		riders = now;
 		takenAway.clear();
 		return now.isEmpty() && !lost.isEmpty();
@@ -311,34 +386,46 @@ public final class KrakenAttack {
 		}
 	}
 
-	private void markThoseWhoSeeIt() {
+	static void markThoseWhoSee(ServerLevel level, Stream<KrakenTentacleEntity> risen, HorrorConfig c) {
+		List<KrakenTentacleEntity> tentacles = risen.toList();
 		for (ServerPlayer p : level.players()) {
-			if (!p.isSpectator() && arms.stream().anyMatch(arm -> arm.isUp()
-					&& p.closerThan(arm.tentacle, c.krakenHorrorDistance()) && p.hasLineOfSight(arm.tentacle))) {
+			if (!p.isSpectator() && tentacles.stream().anyMatch(tentacle -> p.closerThan(tentacle, c.krakenHorrorDistance())
+					&& p.hasLineOfSight(tentacle))) {
 				SanityTicker.markSeeingHorror(p);
 			}
 		}
 	}
 
-	/* The shadow */
+	/* Those who jump out of it */
 
-	private void moveShadow() {
-		int depth = DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.krakenShadowDepth());
-		// From one side to the other while it stirs. Then it stays below.
-		double along = state.phase() == Phase.STIRRING
-				? 2.0 * state.ticksInPhase() / (c.krakenStirSeconds() * TICKS_PER_SECOND) - 1 : 0;
-		Vec3 place = boat.position().add(heading.scale(along * SHADOW_SWEEP)).add(0, -depth, 0);
-		if (shadow == null && state.phase() == Phase.STIRRING && level.isPositionEntityTicking(BlockPos.containing(place))) {
-			shadow = ModEntities.KRAKEN_SHADOW.create(level, EntitySpawnReason.EVENT);
-			if (shadow != null) {
-				shadow.snapTo(place, boat.getYRot(), 0);
-				level.addFreshEntity(shadow);
-				playRumble(level, place);
-			}
+	/** As soon as they are in the water. By then the boat is held, so there is no warning. */
+	private void takeThoseWhoJumped() {
+		if (state.phase() == Phase.STIRRING || holding() == 0) {
+			jumped.clear();
+			return;
 		}
-		if (shadow != null) {
-			shadow.glideTo(place);
+		jumped.removeIf(id -> {
+			ServerPlayer p = player(id);
+			return p == null || p.isPassenger() || !p.isAlive() || p.level() != level
+					|| taken.contains(id) || take(p);
+		});
+	}
+
+	/** False if they are not in the water yet, or no tentacle is near that holds nobody else. */
+	private boolean take(ServerPlayer p) {
+		OptionalDouble surface = DeepWater.openSurfaceOver(level, p.position());
+		if (surface.isEmpty() || p.isCreative() || p.isSpectator()) {
+			return false;
 		}
+		Optional<Arm> nearest = arms.stream()
+				.filter(arm -> arm.isUp() && arm.swimmer == null && arm.distanceTo(p) <= c.krakenReach())
+				.min(Comparator.comparingDouble(arm -> arm.distanceTo(p)));
+		nearest.ifPresent(arm -> {
+			arm.swimmer = new SwimmerAttack(p, surface.getAsDouble(), arm.tentacle, c);
+			swimmers.add(arm.swimmer);
+			taken.add(p.getUUID());
+		});
+		return nearest.isPresent();
 	}
 
 	/* The tentacles */
@@ -380,13 +467,11 @@ public final class KrakenAttack {
 			crush();
 		}
 		for (Arm arm : arms) {
-			if (arm.tentacle != null) {
+			if (arm.tentacle != null && (arm.swimmer == null || arm.swimmer.isOver())) {
 				arm.tentacle.sink();
 			}
 		}
-		if (shadow != null) {
-			shadow.sink();
-		}
+		shade.sink();
 		Set.copyOf(told.keySet()).forEach(id -> tell(id, 1));
 		for (UUID id : graced) {
 			ServerPlayer p = player(id);
@@ -410,13 +495,13 @@ public final class KrakenAttack {
 
 	/* Sounds */
 
-	/** The low rumble of the kraken passing under the boat. */
-	private static void playRumble(ServerLevel level, Vec3 place) {
+	/** The low rumble of the kraken passing under its prey. */
+	static void playRumble(ServerLevel level, Vec3 place) {
 		ModSounds.playAround(level, ModSounds.KRAKEN_RUMBLE, SoundSource.HOSTILE, place, SOUND_RANGE);
 	}
 
 	/** The rush of water as a tentacle rises. */
-	private static void playRise(ServerLevel level, Vec3 place) {
+	static void playRise(ServerLevel level, Vec3 place) {
 		ModSounds.playAround(level, ModSounds.KRAKEN_RISE, SoundSource.HOSTILE, place, SOUND_RANGE);
 	}
 

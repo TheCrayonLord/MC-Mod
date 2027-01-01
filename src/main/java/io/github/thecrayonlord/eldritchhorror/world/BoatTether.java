@@ -42,6 +42,11 @@ final class BoatTether {
 		last = boat.position();
 	}
 
+	/** Whether the boat is held for good where it is now, and will not run on any more. */
+	boolean isFast() {
+		return anchor != null && ticksHeld >= NOTICE_TICKS;
+	}
+
 	/** To be called every tick, once the boat has moved. */
 	void apply(AbstractBoat boat, double factor) {
 		if (factor <= 0) {
@@ -59,7 +64,9 @@ final class BoatTether {
 		Vec3 now = boat.position();
 		Vec3 moved = now.subtract(last);
 		if (!(boat.getControllingPassenger() instanceof ServerPlayer)) {
-			boat.setPos(last.x + moved.x * factor, now.y, last.z + moved.z * factor);
+			// The player who was at the oars may have jumped ahead with it and got out within this tick.
+			double share = factor * Math.min(1, TOP_SPEED / Math.max(moved.horizontalDistance(), TOP_SPEED));
+			boat.setPos(last.x + moved.x * share, now.y, last.z + moved.z * share);
 			return;
 		}
 		allowance = Math.min(SLOWED_SLACK, allowance + factor * TOP_SPEED);

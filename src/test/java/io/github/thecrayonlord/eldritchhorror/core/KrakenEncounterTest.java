@@ -96,7 +96,7 @@ class KrakenEncounterTest {
 
 	@Test
 	void threeTentaclesCrushInAThirdOfTheTime() {
-		State s = ticks(in(Phase.GRIPPING), CRUSH_TICKS / 3 - 1, 3);
+		State s = ticks(in(Phase.GRIPPING), Math.ceilDiv(CRUSH_TICKS, 3) - 1, 3);
 		assertEquals(Phase.GRIPPING, s.phase());
 		assertEquals(End.CRUSHED, tick(s, 3).end());
 	}

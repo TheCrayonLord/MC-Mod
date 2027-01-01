@@ -68,7 +68,7 @@ public class KrakenGameTest {
 	private static final int DEEP = 21;
 	/** For a shallower pool, which is dug sooner. */
 	private static final int POOL = 8;
-	private static final HorrorConfig C = StrangerScene.configWith("""
+	static final HorrorConfig C = StrangerScene.configWith("""
 			{"krakenMinDepth": 6, "krakenTendonMin": 1, "krakenTendonMax": 2, "krakenGraceSeconds": 60,
 			"krakenCrushSeconds": 12}""");
 	private static final int GRACE = C.krakenGraceSeconds() * TICKS_PER_SECOND;
@@ -109,7 +109,7 @@ public class KrakenGameTest {
 		});
 	}
 
-	private static int passUntil(KrakenScene sea, BooleanSupplier condition) {
+	static int passUntil(KrakenScene sea, BooleanSupplier condition) {
 		for (int i = 0; i < 60 * TICKS_PER_SECOND; i++) {
 			if (condition.getAsBoolean()) {
 				return i;
@@ -133,7 +133,7 @@ public class KrakenGameTest {
 		sea.helper.assertTrue(y > SURFACE + 0.85 && y < 1, "they should be at the surface, not at " + y);
 	}
 
-	private static int items(KrakenScene sea, Item item) {
+	static int items(KrakenScene sea, Item item) {
 		return sea.entities(ItemEntity.class).stream().map(ItemEntity::getItem).filter(stack -> stack.is(item))
 				.mapToInt(ItemStack::getCount).sum();
 	}
@@ -375,6 +375,22 @@ public class KrakenGameTest {
 		});
 	}
 
+	/** One who jumps ahead with the boat and gets out of it within the same tick leaves it to the server to move. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void jumpingAheadAndOutDoesNotHelp(GameTestHelper helper) {
+		KrakenScene.run(helper, 20, POOL, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			sea.rise(C);
+			sea.pass(20);
+			Vec3 before = boat.position();
+			boat.setPos(before.add(15, 0, 0));
+			sea.player.stopRiding();
+			KrakenDirector.tickAttacks(sea.level);
+			double moved = boat.position().subtract(before).horizontalDistance();
+			helper.assertTrue(moved < 0.55 * C.krakenSlowFactor() + 0.01, "the boat should not get far, and it came " + moved);
+		});
+	}
+
 	/* Teleports by an operator, which are not undone */
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
@@ -462,7 +478,7 @@ public class KrakenGameTest {
 		});
 	}
 
-	private static void assertGraceBegan(KrakenScene sea, ServerPlayer player) {
+	static void assertGraceBegan(KrakenScene sea, ServerPlayer player) {
 		int grace = KrakenDirector.graceLeft(player);
 		sea.helper.assertTrue(grace > GRACE - 10 && grace <= GRACE, "grace should have begun, and is " + grace);
 	}
@@ -502,7 +518,7 @@ public class KrakenGameTest {
 		});
 	}
 
-	private static void cut(KrakenScene sea, KrakenTentacleEntity tentacle) {
+	static void cut(KrakenScene sea, KrakenTentacleEntity tentacle) {
 		tentacle.hurtServer(sea.level, sea.player.damageSources().playerAttack(sea.player), 100);
 		sea.helper.assertFalse(tentacle.isAlive(), "it should be cut");
 	}
@@ -693,7 +709,7 @@ public class KrakenGameTest {
 		});
 	}
 
-	private static void inPeaceful(KrakenScene sea, Runnable body) {
+	static void inPeaceful(KrakenScene sea, Runnable body) {
 		Difficulty before = sea.level.getDifficulty();
 		try {
 			sea.level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
@@ -849,7 +865,7 @@ public class KrakenGameTest {
 		});
 	}
 
-	private static double sanityLostInASecond(ServerPlayer player) {
+	static double sanityLostInASecond(ServerPlayer player) {
 		PlayerHorror.set(player, PlayerHorror.get(player).withSanity(DEFAULTS.sanityMax()));
 		SanityTicker.tick(player);
 		return DEFAULTS.sanityMax() - PlayerHorror.get(player).sanity();
@@ -896,6 +912,62 @@ public class KrakenGameTest {
 		});
 	}
 
+	/**
+	 * A boat runs on a little until its client hears that it is held. Here it does so straight away from a tentacle, by
+	 * as much as it may with a slow connection.
+	 */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void theRingStandsWhereTheBoatIsHeld(GameTestHelper helper) {
+		KrakenScene.run(helper, POOL, sea -> {
+			for (double drift : new double[] {0.7, 1.9}) {
+				AbstractBoat boat = sea.boatWithPlayer();
+				ServerPlayer second = sea.scene.join(sea.scene.start.add(0, 0, 1), 1);
+				sea.board(second, boat);
+				sea.riseToTheSurface(C);
+				Vec3 away = boat.position().subtract(sea.tentacles().getFirst().position()).multiply(1, 0, 1).normalize();
+				for (int i = 0; i < 5; i++) {
+					boat.setPos(boat.position().add(away.scale(drift / 5)));
+					sea.tick();
+				}
+				sea.pass(20);
+				helper.assertValueEqual(sea.tentacles().size(), C.krakenTentacles(), "tentacles");
+				for (KrakenTentacleEntity tentacle : sea.tentacles()) {
+					double off = tentacle.position().subtract(boat.position()).horizontalDistance();
+					helper.assertTrue(Math.abs(off - C.krakenRingRadius()) < 0.01, "one is " + off + " from the boat");
+					for (ServerPlayer striker : List.of(sea.player, second)) {
+						double reach = Math.sqrt(tentacle.getBoundingBox().inflate(tentacle.getPickRadius())
+								.distanceToSqr(striker.getEyePosition()));
+						helper.assertTrue(reach > 0 && reach < striker.entityInteractionRange(), "one is " + reach + " off");
+					}
+				}
+				KrakenDirector.end(sea.attack());
+				boat.discard();
+				sea.pass(30);
+			}
+		});
+	}
+
+	/** One that the drift of the boat would carry into the shore stays in the water. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void noTentacleDriftsIntoTheShore(GameTestHelper helper) {
+		KrakenScene.run(helper, POOL, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			sea.riseToTheSurface(C);
+			KrakenTentacleEntity tentacle = sea.tentacles().getFirst();
+			Vec3 way = tentacle.position().subtract(boat.position()).multiply(1, 0, 1).normalize();
+			BlockPos shore = BlockPos.containing(tentacle.position().add(way.scale(1.5))
+					.subtract(sea.scene.start).add(0.5, 0, 0.5));
+			sea.fill(shore.getX(), SURFACE - 2, shore.getZ(), shore.getX(), SURFACE + 1, shore.getZ(), Blocks.STONE);
+			for (int i = 0; i < 5; i++) {
+				boat.setPos(boat.position().add(way.scale(0.35)));
+				sea.tick();
+				Vec3 at = tentacle.position();
+				helper.assertTrue(sea.level.getBlockState(BlockPos.containing(at.x, at.y - 0.5, at.z)).is(Blocks.WATER),
+						"it should stay in the water");
+			}
+		});
+	}
+
 	/** How far off the tentacle is, at the worst place in the ring, for a client that points at it. */
 	private static double farthestInTheRing(AbstractBoat boat, KrakenTentacleEntity tentacle, double surface,
 			ServerPlayer striker) {
@@ -930,20 +1002,22 @@ public class KrakenGameTest {
 	}
 
 	/**
-	 * With the settings as they are, and blows as fast as they come at full strength. It should be close: one who is
-	 * a second late has about a second left, and one who is three seconds late loses the boat.
+	 * With the settings as they are, and blows as fast as they come at full strength. It should be close for one who
+	 * is four seconds late, and too late after five.
 	 */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void anIronSwordJustFreesTheBoat(GameTestHelper helper) {
 		KrakenScene.run(helper, DEEP, sea -> {
-			KrakenAttack attack = fight(sea, Items.IRON_SWORD, 1);
-			helper.assertTrue(attack.state().end() == End.ALL_CUT, "it should end with all cut, not " + attack.state().end());
-			// By the end there is only the last to grip the boat.
-			double left = DEFAULTS.krakenCrushSeconds() - attack.state().crush();
-			helper.assertTrue(left > 0.5 && left < 2, left + " seconds were left");
-
-			helper.assertTrue(fight(sea, Items.DIAMOND_SWORD, 1).state().end() == End.ALL_CUT, "a diamond one does too");
-			helper.assertTrue(fight(sea, Items.IRON_SWORD, 3).state().end() == End.CRUSHED, "three seconds is too late");
+			for (int late = 1; late <= 4; late++) {
+				KrakenAttack attack = fight(sea, Items.IRON_SWORD, late);
+				helper.assertTrue(attack.state().end() == End.ALL_CUT, late + " seconds late should do");
+				// By the end there is only the last to grip the boat.
+				double left = DEFAULTS.krakenCrushSeconds() - attack.state().crush();
+				helper.assertTrue(late < 4 ? left > 3 : left > 0.5 && left < 2,
+						left + " seconds were left when " + late + " late");
+			}
+			helper.assertTrue(fight(sea, Items.IRON_SWORD, 5).state().end() == End.CRUSHED, "five seconds is too late");
+			helper.assertTrue(fight(sea, Items.DIAMOND_SWORD, 4).state().end() == End.ALL_CUT, "a diamond one does too");
 			helper.assertTrue(fight(sea, Items.AIR, 0).state().end() == End.CRUSHED, "bare hands never do");
 		});
 	}
@@ -1043,7 +1117,6 @@ public class KrakenGameTest {
 			ServerPlayer player = sea.player;
 			TestPlayers.moveTo(player, sea.scene.start.add(0, SURFACE, 0));
 			assertRuns(sea, false, "for a swimmer");
-			helper.assertFalse(KrakenDirector.rise(player), "nor should it be called up under one");
 			AbstractBoat boat = sea.boatWithPlayer();
 			assertRuns(sea, true, "in a boat");
 
@@ -1113,7 +1186,7 @@ public class KrakenGameTest {
 		KrakenScene.run(helper, DEEP, sea -> {
 			String name = sea.player.getGameProfile().name();
 			helper.assertValueEqual(CommandGameTest.runForText(helper, "eldritch kraken rise " + name),
-					name + " is not in a boat on deep water", "reply on land");
+					name + " is not on deep water", "reply on land");
 			helper.assertValueEqual(CommandGameTest.runForText(helper, "eldritch kraken end " + name),
 					"There is no kraken near " + name, "reply with none");
 			sea.boatWithPlayer();
@@ -1133,6 +1206,13 @@ public class KrakenGameTest {
 			inPeaceful(sea, () -> helper.assertValueEqual(
 					CommandGameTest.runForText(helper, "eldritch kraken rise " + name),
 					"The kraken cannot rise for " + name + " now", "reply on Peaceful"));
+			sea.player.stopRiding();
+			sea.swim(sea.player, 3, 3);
+			helper.assertValueEqual(CommandGameTest.runForText(helper, "eldritch kraken rise " + name),
+					"The kraken rises under " + name, "reply for a swimmer");
+			helper.assertTrue(sea.grab().swimmer() == sea.player, "it should be for the swimmer");
+			helper.assertValueEqual(CommandGameTest.runForText(helper, "eldritch kraken end " + name),
+					"The kraken sinks away", "reply to ending that");
 		});
 	}
 }

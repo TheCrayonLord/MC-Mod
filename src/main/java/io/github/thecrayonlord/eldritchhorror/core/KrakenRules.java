@@ -1,12 +1,12 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
-/** When the kraken may come for a boat. It is not held back by stage. */
+/** When the kraken may come for a boat or for a swimmer. It is not held back by stage. */
 public final class KrakenRules {
 	private KrakenRules() {
 	}
 
 	/**
-	 * Whether an encounter may begin for this player.
+	 * Whether an encounter may begin for the boat of this player.
 	 *
 	 * @param depthBelow blocks of water under the boat
 	 * @param inGrace whether the player is still being left alone after the last encounter
@@ -16,5 +16,19 @@ public final class KrakenRules {
 			boolean inGrace, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful, HorrorConfig c) {
 		return inBoat && overworld && oceanBiome && depthBelow >= c.krakenMinDepth()
 				&& !inGrace && !encounterNear && !creativeOrSpectator && !peaceful;
+	}
+
+	/**
+	 * Whether it may come for this player as a swimmer. The waters are the same as for a boat.
+	 *
+	 * @param inOpenWater whether the player is in water with nothing but water between them and the open air
+	 * @param riding whether the player is in or on anything, or is carried off
+	 * @param depthBelowSurface blocks of water where the player is, below the one at the surface
+	 */
+	public static boolean mayTakeSwimmer(boolean inOpenWater, boolean riding, boolean overworld, boolean oceanBiome,
+			int depthBelowSurface, boolean inGrace, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful,
+			HorrorConfig c) {
+		return inOpenWater && !riding && mayCome(true, overworld, oceanBiome, depthBelowSurface, inGrace, encounterNear,
+				creativeOrSpectator, peaceful, c);
 	}
 }

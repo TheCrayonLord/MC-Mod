@@ -20,9 +20,11 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -35,8 +37,9 @@ import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One tentacle of the kraken, which stands where it rose and can be cut. It hurts nobody, and only players can
- * hurt it. What it does is decided by whoever runs the encounter, with {@link #tend}. Left alone, it sinks.
+ * One tentacle of the kraken, which stands where it rose, or goes down with a swimmer, and can be cut. It hurts nobody,
+ * and only players can hurt it. What it does is decided by whoever runs the encounter, with {@link #tend}. Left alone,
+ * it sinks.
  *
  * <p>It is no mob, so it has no mind, cannot be leashed, and does not despawn.
  */
@@ -80,6 +83,10 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	private static final EntityDataAccessor<Vector3fc> TO_BOAT = SynchedEntityData.defineId(KrakenTentacleEntity.class,
 			EntityDataSerializers.VECTOR3);
 
+	/** How high the part of it is that can be struck. */
+	private static final EntityDataAccessor<Float> HEIGHT = SynchedEntityData.defineId(KrakenTentacleEntity.class,
+			EntityDataSerializers.FLOAT);
+
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	private int ticksAlone;
 	private int ticksSinking;
@@ -114,6 +121,7 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		super.defineSynchedData(data);
 		data.define(STATE, State.RISING.ordinal());
 		data.define(TO_BOAT, new Vector3f());
+		data.define(HEIGHT, 0F);
 	}
 
 	/* What it does */
@@ -122,7 +130,7 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		return State.values()[entityData.get(STATE)];
 	}
 
-	/** Where the boat is that it goes for. */
+	/** Where the boat is that it goes for, or the swimmer. */
 	public Vec3 boatPosition() {
 		return position().add(new Vec3(entityData.get(TO_BOAT)));
 	}
@@ -140,6 +148,30 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		setYRot(yaw);
 		setYBodyRot(yaw);
 		setYHeadRot(yaw);
+	}
+
+	/**
+	 * Has it stand with its usual height above this place, or more if the surface is higher than that. So one that holds
+	 * a swimmer far down can also be struck from a boat above, by someone who looks down at it.
+	 */
+	public void stand(Vec3 place, double surface) {
+		setPos(place);
+		entityData.set(HEIGHT, (float) Math.max(0, surface - place.y));
+	}
+
+	@Override
+	protected EntityDimensions getDefaultDimensions(Pose pose) {
+		EntityDimensions usual = super.getDefaultDimensions(pose);
+		float height = entityData.get(HEIGHT);
+		return height > usual.height() ? EntityDimensions.fixed(usual.width(), height) : usual;
+	}
+
+	@Override
+	public void onSyncedDataUpdated(EntityDataAccessor<?> changed) {
+		super.onSyncedDataUpdated(changed);
+		if (HEIGHT.equals(changed)) {
+			refreshDimensions();
+		}
 	}
 
 	/** Has it go down and be gone. */

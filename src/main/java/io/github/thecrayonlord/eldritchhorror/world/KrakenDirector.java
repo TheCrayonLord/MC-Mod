@@ -8,10 +8,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,10 +25,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Decides when the kraken comes for the boat that a player is in, and keeps the encounters that are going on.
+ * Decides when the kraken comes for the boat that a player is in, or for a player who swims, and keeps the encounters
+ * that are going on.
  *
- * <p>The time afloat until a player's next encounter is saved with them, and so is the time for which they are left
- * alone after one. The encounters themselves are not.
+ * <p>The time until a player's next encounter is saved with them, in a boat and swimming each by itself, and so is the
+ * time for which they are left alone after one. The encounters themselves are not.
  */
 public final class KrakenDirector {
 	private static final int TICKS_PER_SECOND = 20;
@@ -35,13 +38,17 @@ public final class KrakenDirector {
 	private static final AttachmentType<Integer> COUNTDOWN = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_countdown"), builder -> builder.persistent(Codec.INT).copyOnDeath());
 
+	/** Ticks of swimming until it next comes for the player. Absent until it is first needed. */
+	private static final AttachmentType<Integer> SWIM_COUNTDOWN = AttachmentRegistry.create(
+			EldritchHorror.id("kraken_swim_countdown"), builder -> builder.persistent(Codec.INT).copyOnDeath());
+
 	/** Ticks for which the player is still left alone. Absent if they are not. */
 	private static final AttachmentType<Integer> GRACE = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_grace"), builder -> builder.persistent(Codec.INT).copyOnDeath());
 
 	/** The encounters in a dimension. Kept with it, so they go when it does. */
-	private static final AttachmentType<List<KrakenAttack>> ATTACKS = AttachmentRegistry.create(
-			EldritchHorror.id("kraken_attacks"));
+	private static final AttachmentType<List<KrakenVisit>> VISITS = AttachmentRegistry.create(
+			EldritchHorror.id("kraken_visits"));
 
 	private KrakenDirector() {
 	}
@@ -55,7 +62,7 @@ public final class KrakenDirector {
 			}
 		});
 		// Before they are saved. By the time the encounter is seen to have lost them, they have gone.
-		ServerPlayerEvents.LEAVE.register(p -> attacks(p.level()).forEach(attack -> attack.onLeave(p)));
+		ServerPlayerEvents.LEAVE.register(p -> visits(p.level()).forEach(visit -> visit.onLeave(p)));
 	}
 
 	private static void tickAll(MinecraftServer server) {
@@ -70,15 +77,21 @@ public final class KrakenDirector {
 	public static void tick(ServerPlayer p) {
 		HorrorConfig c = EldritchHorror.config();
 		tickGrace(p);
-		if (!mayCome(p, c)) {
-			return;
+		if (mayCome(p, c)) {
+			int left = ticksUntilNext(p) - 1;
+			if (left <= 0) {
+				begin(p, c);
+				left = untilNext(p.getRandom(), c);
+			}
+			setTicksUntilNext(p, left);
+		} else if (mayTake(p, graceLeft(p) > 0, c)) {
+			int left = ticksUntilTaken(p) - 1;
+			if (left <= 0) {
+				beginForSwimmer(p, c);
+				left = untilTaken(p.getRandom(), c);
+			}
+			setTicksUntilTaken(p, left);
 		}
-		int left = ticksUntilNext(p) - 1;
-		if (left <= 0) {
-			begin(p, c);
-			left = untilNext(p.getRandom(), c);
-		}
-		setTicksUntilNext(p, left);
 	}
 
 	/** The ticks afloat until the player's next encounter. Draws them if nothing is saved for this player. */
@@ -93,6 +106,20 @@ public final class KrakenDirector {
 	private static int untilNext(RandomSource random, HorrorConfig c) {
 		return random.nextIntBetweenInclusive(c.krakenMinSeconds() * TICKS_PER_SECOND,
 				c.krakenMaxSeconds() * TICKS_PER_SECOND);
+	}
+
+	/** The ticks of swimming until it next comes for the player. Draws them if nothing is saved for this player. */
+	public static int ticksUntilTaken(ServerPlayer p) {
+		return p.getAttachedOrCreate(SWIM_COUNTDOWN, () -> untilTaken(p.getRandom(), EldritchHorror.config()));
+	}
+
+	public static void setTicksUntilTaken(ServerPlayer p, int ticks) {
+		p.setAttached(SWIM_COUNTDOWN, ticks);
+	}
+
+	private static int untilTaken(RandomSource random, HorrorConfig c) {
+		return random.nextIntBetweenInclusive(c.krakenSwimMinSeconds() * TICKS_PER_SECOND,
+				c.krakenSwimMaxSeconds() * TICKS_PER_SECOND);
 	}
 
 	/* The grace after an encounter */
@@ -137,16 +164,42 @@ public final class KrakenDirector {
 				inGrace, encounterNear, creativeOrSpectator, peaceful, c);
 	}
 
-	/** Whether the player is in a boat where the kraken comes, whatever else may keep it from coming now. */
+	private static boolean mayTake(ServerPlayer p, boolean inGrace, HorrorConfig c) {
+		// Asked every tick for everyone, so what takes longest to find out comes last.
+		return !inGrace && !p.isPassenger() && p.isInWater() && p.isAlive()
+				&& mayTake(p, nearest(p.level(), p.position(), c).isPresent(), p.isCreative() || p.isSpectator(),
+						p.level().getDifficulty() == Difficulty.PEACEFUL, c);
+	}
+
+	private static boolean mayTake(ServerPlayer p, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful,
+			HorrorConfig c) {
+		ServerLevel level = p.level();
+		OptionalDouble surface = DeepWater.openSurfaceOver(level, p.position());
+		// Within the highest block of the water, where a boat would float.
+		double afloat = surface.orElse(p.getY()) - 0.01;
+		return KrakenRules.mayTakeSwimmer(surface.isPresent(), p.isPassenger(),
+				level.dimension() == Level.OVERWORLD,
+				DeepWater.isOcean(level, BlockPos.containing(p.getX(), afloat, p.getZ())),
+				DeepWater.depthBelow(level, p.getX(), afloat, p.getZ(), c.krakenMinDepth()),
+				false, encounterNear, creativeOrSpectator, peaceful, c);
+	}
+
+	static boolean isSwimmingOnItsWaters(ServerPlayer p, HorrorConfig c) {
+		return p.isAlive() && mayTake(p, false, false, false, c);
+	}
+
+	/** Whether the player is where the kraken comes, in a boat or swimming, whatever else may keep it away now. */
 	public static boolean isOnItsWaters(ServerPlayer p) {
-		return p.isAlive() && mayCome(p, false, false, false, false, EldritchHorror.config());
+		HorrorConfig c = EldritchHorror.config();
+		return p.isAlive() && mayCome(p, false, false, false, false, c) || isSwimmingOnItsWaters(p, c);
 	}
 
 	/* The encounters */
 
 	/**
-	 * Has the kraken come at once for the boat that this player is in, whoever they are and however lately it came.
-	 * False if they are in no boat on deep ocean, if there is an encounter near already, or in Peaceful.
+	 * Has the kraken come at once for the boat that this player is in, whoever they are, or for them if they swim,
+	 * however lately it came. False if they are not on deep ocean, if there is an encounter near already, or in
+	 * Peaceful. A swimmer in creative mode is left alone too, as it could not hold them.
 	 */
 	public static boolean rise(ServerPlayer p) {
 		return rise(p, EldritchHorror.config());
@@ -154,62 +207,83 @@ public final class KrakenDirector {
 
 	/** As {@link #rise(ServerPlayer)}, under other settings than those read at startup. */
 	public static boolean rise(ServerPlayer p, HorrorConfig c) {
-		if (!p.isAlive() || !mayCome(p, false, false, c)) {
-			return false;
+		if (p.isAlive() && mayCome(p, false, false, c)) {
+			begin(p, c);
+			return true;
 		}
-		begin(p, c);
-		return true;
+		if (mayTake(p, false, c)) {
+			beginForSwimmer(p, c);
+			return true;
+		}
+		return false;
 	}
 
 	private static void begin(ServerPlayer p, HorrorConfig c) {
-		p.level().getAttachedOrCreate(ATTACKS, ArrayList::new)
-				.add(new KrakenAttack(p.level(), (AbstractBoat) p.getVehicle(), c));
+		add(new KrakenAttack(p.level(), (AbstractBoat) p.getVehicle(), c));
+	}
+
+	private static void beginForSwimmer(ServerPlayer p, HorrorConfig c) {
+		add(new SwimmerAttack(p, c));
+	}
+
+	private static void add(KrakenVisit visit) {
+		visit.level().getAttachedOrCreate(VISITS, ArrayList::new).add(visit);
 	}
 
 	/** Ends the encounter that this player is in or, failing that, the nearest. False if there is none near them. */
 	public static boolean end(ServerPlayer p) {
-		Optional<KrakenAttack> attack = attacks(p.level()).stream()
-				.filter(going -> going.boat() == p.getVehicle()).findFirst()
+		Optional<KrakenVisit> visit = visits(p.level()).stream()
+				.filter(going -> going.isFor(p)).findFirst()
 				.or(() -> nearest(p.level(), p.position(), EldritchHorror.config()));
-		attack.ifPresent(KrakenDirector::end);
-		return attack.isPresent();
+		visit.ifPresent(KrakenDirector::end);
+		return visit.isPresent();
 	}
 
-	public static void end(KrakenAttack attack) {
-		attack.end();
-		forgetThoseOver(attack.level());
+	public static void end(KrakenVisit visit) {
+		visit.end();
+		forgetThoseOver(visit.level());
 	}
 
 	/** To be called as an operator teleports something, before it moves. Such a boat or rider is let go. */
 	public static void onTeleport(Entity entity) {
 		if (entity.level() instanceof ServerLevel level) {
-			attacks(level).forEach(attack -> attack.onTeleport(entity));
+			visits(level).forEach(visit -> visit.onTeleport(entity));
 		}
 	}
 
+	/** To be called as the server moves a player in any way, before it does. Such a swimmer is let go. */
+	public static void onMoved(ServerPlayer p) {
+		visits(p.level()).forEach(visit -> visit.onMoved(p));
+	}
+
 	/** Those going on in this dimension. */
+	public static List<KrakenVisit> visits(ServerLevel level) {
+		return List.copyOf(level.getAttachedOrElse(VISITS, List.of()));
+	}
+
+	/** Those of them that are for a boat. */
 	public static List<KrakenAttack> attacks(ServerLevel level) {
-		return List.copyOf(level.getAttachedOrElse(ATTACKS, List.of()));
+		return visits(level).stream().filter(KrakenAttack.class::isInstance).map(KrakenAttack.class::cast).toList();
 	}
 
 	/** Lets one tick pass for the encounters in this dimension. */
 	public static void tickAttacks(ServerLevel level) {
-		attacks(level).forEach(KrakenAttack::tick);
+		visits(level).forEach(KrakenVisit::tick);
 		forgetThoseOver(level);
 	}
 
 	private static void forgetThoseOver(ServerLevel level) {
-		level.getAttachedOrElse(ATTACKS, new ArrayList<>()).removeIf(KrakenAttack::isOver);
+		level.getAttachedOrElse(VISITS, new ArrayList<>()).removeIf(KrakenVisit::isOver);
 	}
 
 	/** The nearest encounter, if it is so near that no other may begin here. */
-	private static Optional<KrakenAttack> nearest(ServerLevel level, Vec3 place, HorrorConfig c) {
-		return attacks(level).stream()
-				.filter(attack -> distance(attack, place) < c.krakenSeparation())
-				.min(Comparator.comparingDouble(attack -> distance(attack, place)));
+	private static Optional<KrakenVisit> nearest(ServerLevel level, Vec3 place, HorrorConfig c) {
+		return visits(level).stream()
+				.filter(visit -> distance(visit, place) < c.krakenSeparation())
+				.min(Comparator.comparingDouble(visit -> distance(visit, place)));
 	}
 
-	private static double distance(KrakenAttack attack, Vec3 place) {
-		return attack.boat().position().subtract(place).horizontalDistance();
+	private static double distance(KrakenVisit visit, Vec3 place) {
+		return visit.place().subtract(place).horizontalDistance();
 	}
 }

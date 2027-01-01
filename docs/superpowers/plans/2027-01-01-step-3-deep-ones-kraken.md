@@ -20,7 +20,7 @@
 - The common source set references no client-only class. The mod must start on a dedicated server.
 - No creature added here breaks, places or changes a block, opens a door, or picks up items. A boat is an entity, not a block: the kraken may destroy the boat it has gripped, and whatever the boat carried (a chest boat's contents, leashed or riding animals) is released unharmed, never deleted.
 - A world query never loads or generates land; unloaded land counts as unsuitable.
-- The kraken's body cannot be hurt, targeted or killed, and the kraken never damages a player directly. It goes for the boat.
+- The kraken's body cannot be hurt, targeted or killed, and the kraken never damages a player directly. It goes for the boat, or pulls a swimmer down.
 - Deep Ones follow the lowest stage among players close together (`GroupStage.effectiveStage`). The kraken is not gated by stage.
 - On Peaceful, Deep Ones do not exist and the kraken does not come.
 - Dying only loses items. Night count, sanity and grudge survive death.
@@ -51,7 +51,7 @@ Each is a call made on Levi's behalf and goes into `docs/step-3-decisions.md` in
 - **The kraken needs deep, open water**: an ocean biome and at least a set depth under the boat. Rivers, lakes and the shallows are safe.
 - **The slowing is a warning that can be heeded.** Reaching shallow water before the tentacles rise ends the encounter.
 - **Cutting tentacles or losing the boat ends it.** If every tentacle is cut, or the boat gets a set distance away with none gripping, the kraken withdraws. If the boat is crushed, the riders are left swimming and unharmed; the boat is gone (no boat item), and its cargo floats.
-- **Swimmers are not attacked.** A player with no boat is beneath its notice.
+- **Swimmers are taken** (Levi's decision; at first they were to be safe). On the same waters as for boats, after 20 to 60 seconds of swimming and the same warning, one tentacle pulls the swimmer down 12 blocks and holds them for 15 seconds or until it is cut. It does no damage, but they have only their air. Whoever jumps out of a held boat is taken at once. A boat is the safe way across.
 - **Seeing either creature wears on the mind**: both count as seeing a horror for sanity, as the screecher does.
 - **Drops:** Deep Ones drop `deep_scale`; a cut tentacle drops `kraken_tendon`. Both are strange materials for the weapon in step 5. Deep Ones rarely drop a `sea_idol`, a small carving with one line of lore (draft lines for Levi's review). No new tool is made from them in this step.
 - **Sounds:** Deep Ones croak; the kraken has a low rumble when it passes and a rush of water when the tentacles rise. All placeholders.
@@ -206,12 +206,14 @@ docs/
   - `krakenTentacles` 4 (1..8), `krakenRingRadius` 4.0 (2..8), `krakenRiseSeconds` 2 (1..20), `krakenGripSeconds` 3 (1..30): how long a risen tentacle takes to take hold
   - `krakenReach` 6.0 (ring radius..16): how far from its place a tentacle can grip
   - `krakenTentacleHealth` 16.0 (1..1024)
-  - `krakenCrushSeconds` 12 (1..120): gripping time, counted per gripping tentacle, before the boat breaks
+  - `krakenCrushSeconds` 14 (1..120; 12 at first, which Levi found slightly too harsh): gripping time, counted per gripping tentacle, before the boat breaks
   - `krakenEscapeDistance` 24 (reach+2..96)
   - `krakenGraceSeconds` 900 (0..7200)
   - `krakenShadowDepth` 8 (3..32)
   - `krakenTendonMin` 0 (0..4), `krakenTendonMax` 1 (min..4)
   - `krakenHorrorDistance` 24 (0..64)
+  - `krakenSwimMinSeconds` 20 (5..600), `krakenSwimMaxSeconds` 60 (min..600): time swimming on deep ocean before it comes for the swimmer
+  - `krakenPullSpeed` 0.25 (0.05..1.0) blocks a tick, `krakenPullDepth` 12 (2..48), `krakenHoldSeconds` 15 (1..120)
 - `static boolean KrakenRules.mayCome(boolean inBoat, boolean overworld, boolean oceanBiome, int depthBelow, boolean inGrace, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful, HorrorConfig c)`
 - `enum KrakenEncounter.Phase { STIRRING, RISING, GRIPPING, ENDED }`, `enum KrakenEncounter.End { NONE, SHALLOWS, ALL_CUT, ESCAPED, CRUSHED, BOAT_GONE }`
 - `record KrakenEncounter.State(Phase phase, int ticksInPhase, double crush, End end)` and `static State KrakenEncounter.next(State s, boolean boatExists, boolean hasRider, int depthBelow, int tentaclesAlive, int tentaclesGripping, double distanceFromCentre, HorrorConfig c)`:
@@ -245,7 +247,7 @@ docs/
   - CRUSHED: the boat is destroyed without dropping a boat item; its riders are set afloat unharmed; a chest boat's contents and any animal aboard or on a lead are released. Then, and on every other end, all tentacles and the shadow sink and are removed, every rider's client is told the boat is free, and each rider's grace time starts.
   - Every player within `krakenHorrorDistance` who can see a risen tentacle is marked as seeing a horror.
   - The encounter also ends, as BOAT_GONE, when its last rider logs out, dies, changes dimension or is carried off, or the boat is removed for any reason; a rider who only steps out leaves the boat to be crushed.
-  - Commands (operator only): `/eldritch kraken rise <player>` replies `The kraken rises under <name>` or `<name> is not in a boat on deep water`; `/eldritch kraken end <player>` replies `The kraken sinks away` or `There is no kraken near <name>`; `/eldritch status` gains a line with the time afloat until the next encounter and any grace left.
+  - Commands (operator only): `/eldritch kraken rise <player>` replies `The kraken rises under <name>` or `<name> is not on deep water` (it also comes for one who swims there); `/eldritch kraken end <player>` replies `The kraken sinks away` or `There is no kraken near <name>`; `/eldritch status` gains a line with the time afloat until the next encounter and any grace left.
   - `BoatHoldPayload(int boatId, float factor)` to the riders; the client scales the local player's boat movement by the factor, and forgets it when the boat is gone, on leaving the world and on a factor of 1.
 
 - [ ] **Step 1:** Game tests (a deep pool built in the test, ocean biome set for it): the whole course with nobody acting ends in a crushed boat at the crush time with the rider afloat at full health; the boat is slowed in STIRRING (a boat pushed by the test each tick ends nearer than an unhindered one) and held while gripped; reaching shallow water during STIRRING ends it and no tentacle ever rises; cutting every tentacle ends it with the boat whole and tendons dropped within the limits; cutting the gripping ones and moving the escape distance ends it; after any end the same player's countdown does not start for the grace time; a rider who logs out, dies or is teleported to another dimension mid-encounter leaves no tentacle, no shadow and a free boat; a chest boat's contents and a pig in the second seat survive a crushing; two boats 10 blocks apart get one encounter; a passenger is marked and graced as the rider is; the shadow and tentacles cannot be saved, ridden or leashed, and a hit on the shadow does nothing; no block within the pool changes; on Peaceful nothing comes; in a river (not an ocean) and over shallow ocean nothing comes; a swimmer with no boat is never approached. Unit tests for `BoatHold` (set, replace, clear on factor 1, clear on leaving).

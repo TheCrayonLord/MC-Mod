@@ -19,6 +19,10 @@ hand.
 stands in the water. Its hitbox is 1.8 blocks wide and 4 high, and can be struck from up to 1 block outside that.
 The end of the tentacle lies about 2.8 blocks outside the hitbox, nearer to the player than the part that counts.
 
+**With a swimmer it is the other way about.** The tentacle that holds one goes down with them, and is drawn beside them
+far under the surface. What can be hit reaches from there up to the surface, higher than what is drawn, so that someone
+who looks down at it from a boat can strike it.
+
 `KrakenAssetsTest` checks how far what is above the water stands out from its hitbox, in blocks at most:
 
 | While it | To the sides and back | Towards the boat | Above |

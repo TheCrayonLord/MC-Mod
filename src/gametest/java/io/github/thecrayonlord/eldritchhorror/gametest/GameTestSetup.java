@@ -36,6 +36,7 @@ public class GameTestSetup implements ModInitializer {
 				GauntDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
 				DeepOneDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
 				KrakenDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
+				KrakenDirector.setTicksUntilTaken(connection.getPlayer(), Integer.MAX_VALUE);
 			}
 		});
 	}

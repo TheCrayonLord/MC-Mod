@@ -28,6 +28,7 @@
 			"io.github.thecrayonlord.eldritchhorror.gametest.DeepOneDirectorGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.DeepWaterGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.KrakenGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.KrakenSwimGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.KrakenUnloadGameTest"
 		]
 	},

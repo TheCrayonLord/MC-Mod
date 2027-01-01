@@ -32,6 +32,28 @@ class KrakenRulesTest {
 	}
 
 	@Test
+	void comesForASwimmerOnDeepOcean() {
+		assertTrue(KrakenRules.mayTakeSwimmer(true, false, true, true, 20, false, false, false, false, C));
+		assertFalse(KrakenRules.mayTakeSwimmer(true, false, true, true, 19, false, false, false, false, C));
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"false, false, true, true, false, false, false, false",
+			"true, true, true, true, false, false, false, false",
+			"true, false, false, true, false, false, false, false",
+			"true, false, true, false, false, false, false, false",
+			"true, false, true, true, true, false, false, false",
+			"true, false, true, true, false, true, false, false",
+			"true, false, true, true, false, false, true, false",
+			"true, false, true, true, false, false, false, true"})
+	void anyOneThingKeepsItFromASwimmer(boolean inOpenWater, boolean riding, boolean overworld, boolean oceanBiome,
+			boolean inGrace, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful) {
+		assertFalse(KrakenRules.mayTakeSwimmer(inOpenWater, riding, overworld, oceanBiome, 20, inGrace, encounterNear,
+				creativeOrSpectator, peaceful, C));
+	}
+
+	@Test
 	void needsTheWholeDepth() {
 		assertFalse(KrakenRules.mayCome(true, true, true, 19, false, false, false, false, C));
 		HorrorConfig shallow = TestConfigs.with("krakenMinDepth", 6);

@@ -231,7 +231,7 @@ public record HorrorConfig(
 		double krakenReach,
 		double krakenTentacleHealth,
 		/* How long the boat bears being gripped, counted for each tentacle that grips, before it breaks.
-		   As it is, an iron sword frees it only if its bearer is quick. */
+		   As it is, an iron sword frees it if its bearer starts within four seconds. */
 		int krakenCrushSeconds,
 		/* How far off, in blocks, a boat that none holds has got away at once. */
 		int krakenEscapeDistance,
@@ -247,7 +247,15 @@ public record HorrorConfig(
 		/* No encounter begins this near to another, in blocks. */
 		int krakenSeparation,
 		/* How long a boat must be out of reach of every tentacle to be rid of them, wherever it is. */
-		int krakenLoseSeconds) {
+		int krakenLoseSeconds,
+		/* Time swimming on deep water until the kraken comes for one player. Short, as a boat is the safe way across. */
+		int krakenSwimMinSeconds,
+		int krakenSwimMaxSeconds,
+		/* How fast it pulls a swimmer down, in blocks a tick, and to how far under the surface. */
+		double krakenPullSpeed,
+		int krakenPullDepth,
+		/* How long it holds a swimmer, from when it starts to pull, before it lets go by itself. */
+		int krakenHoldSeconds) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -292,6 +300,7 @@ public record HorrorConfig(
 	private static final double MAX_DEEP_ONE_GRUDGE_HASTE = 0.2;
 
 	private static final int MAX_KRAKEN_SECONDS = 2 * 60 * 60;
+	private static final int MAX_KRAKEN_SWIM_SECONDS = 600;
 	/* A ring that is narrower than this would stand in the boat. */
 	private static final double MIN_KRAKEN_RING_RADIUS = 2;
 	private static final double MAX_KRAKEN_REACH = 16;
@@ -328,7 +337,8 @@ public record HorrorConfig(
 				0, 2, 12, 8,
 				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 20, 20, 40, 200, 5, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
 				1, 4, 0.15, 16, 30, 10,
-				240, 900, 20, 8, 0.4, 4, 4.0, 2, 3, 6.0, 16.0, 6, 24, 900, 8, 0, 1, 24, 64, 10);
+				240, 900, 20, 8, 0.4, 4, 4.0, 2, 3, 6.0, 16.0, 14, 24, 900, 8, 0, 1, 24, 64, 10,
+				20, 60, 0.25, 12, 15);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -512,6 +522,12 @@ public record HorrorConfig(
 		if (krakenMin > krakenMax) {
 			krakenMin = d.krakenMinSeconds;
 			krakenMax = d.krakenMaxSeconds;
+		}
+		int swimMin = between(krakenSwimMinSeconds, 5, MAX_KRAKEN_SWIM_SECONDS, d.krakenSwimMinSeconds);
+		int swimMax = between(krakenSwimMaxSeconds, 5, MAX_KRAKEN_SWIM_SECONDS, d.krakenSwimMaxSeconds);
+		if (swimMin > swimMax) {
+			swimMin = d.krakenSwimMinSeconds;
+			swimMax = d.krakenSwimMaxSeconds;
 		}
 		double ringRadius = between(krakenRingRadius, MIN_KRAKEN_RING_RADIUS, 8, d.krakenRingRadius);
 		double reach = between(krakenReach, MIN_KRAKEN_RING_RADIUS, MAX_KRAKEN_REACH, d.krakenReach);
@@ -699,7 +715,12 @@ public record HorrorConfig(
 				tendonMax,
 				between(krakenHorrorDistance, 0, 64, d.krakenHorrorDistance),
 				between(krakenSeparation, 16, 256, d.krakenSeparation),
-				between(krakenLoseSeconds, 1, 120, d.krakenLoseSeconds));
+				between(krakenLoseSeconds, 1, 120, d.krakenLoseSeconds),
+				swimMin,
+				swimMax,
+				between(krakenPullSpeed, 0.05, 1, d.krakenPullSpeed),
+				between(krakenPullDepth, 2, 48, d.krakenPullDepth),
+				between(krakenHoldSeconds, 1, 120, d.krakenHoldSeconds));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {

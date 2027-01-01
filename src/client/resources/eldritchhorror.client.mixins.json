@@ -4,7 +4,8 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"AvatarRendererMixin",
-		"BoatControlMixin"
+		"BoatControlMixin",
+		"PlayerTravelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

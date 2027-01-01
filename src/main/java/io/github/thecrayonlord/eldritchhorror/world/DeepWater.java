@@ -8,7 +8,9 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -56,7 +58,7 @@ public final class DeepWater {
 		}
 		for (int i = 0; i < 3; i++, pos.move(0, -1, 0)) {
 			BlockState state = chunk.getBlockState(pos);
-			if (state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(chunk, pos).isEmpty()) {
+			if (isWater(chunk, pos)) {
 				BlockState above = chunk.getBlockState(pos.above());
 				return above.getFluidState().isEmpty() && above.getCollisionShape(chunk, pos.above()).isEmpty()
 						? OptionalDouble.of(pos.getY() + state.getFluidState().getHeight(chunk, pos))
@@ -64,6 +66,41 @@ public final class DeepWater {
 			}
 		}
 		return OptionalDouble.empty();
+	}
+
+	/**
+	 * How high the surface is over one whose feet are here. Empty if they are not in water, or if there is anything
+	 * but water between them and the open sky, as there is in a flooded cave.
+	 */
+	public static OptionalDouble openSurfaceOver(ServerLevel level, Vec3 feet) {
+		BlockPos.MutableBlockPos pos = BlockPos.containing(feet).mutable();
+		LevelChunk chunk = loadedChunk(level, pos);
+		if (chunk == null) {
+			return OptionalDouble.empty();
+		}
+		int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
+		if (top < pos.getY()) {
+			return OptionalDouble.empty();
+		}
+		while (isWater(chunk, pos)) {
+			if (pos.getY() == top) {
+				return OptionalDouble.of(top + chunk.getFluidState(pos).getHeight(chunk, pos));
+			}
+			pos.move(0, 1, 0);
+		}
+		return OptionalDouble.empty();
+	}
+
+	/** Whether there is water here that one can be in. */
+	public static boolean isWater(ServerLevel level, Vec3 place) {
+		BlockPos pos = BlockPos.containing(place);
+		LevelChunk chunk = loadedChunk(level, pos);
+		return chunk != null && isWater(chunk, pos);
+	}
+
+	private static boolean isWater(LevelChunk chunk, BlockPos pos) {
+		BlockState state = chunk.getBlockState(pos);
+		return state.getFluidState().is(FluidTags.WATER) && state.getCollisionShape(chunk, pos).isEmpty();
 	}
 
 	private static boolean isFullOfWater(LevelChunk chunk, BlockPos pos) {
