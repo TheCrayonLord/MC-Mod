@@ -103,10 +103,10 @@ docs/
   - `deepOneMinSeconds` 300 (10..7200), `deepOneMaxSeconds` 900 (min..7200): time between raids on one player, counted only while a raid could come
   - `deepOneGroupMin` 3 (1..12), `deepOneGroupMax` 4 (min..12); `deepOneRaidMin` 6 (1..16), `deepOneRaidMax` 8 (min..16)
   - `deepOneMaxNearPlayer` 12 (1..32), `deepOneCapRadius` 64 (16..256)
-  - `deepOneShoreDistance` 32 (8..96): how near suitable water a player must be to be raided
+  - `deepOneShoreDistance` 20 (8..96, not above `deepOneLandRange`): how near suitable water a player must be to be raided
   - `deepOneSpawnMinDistance` 20 (8..64), `deepOneSpawnMaxDistance` 40 (min+4..96)
-  - `deepOneMinWaterSize` 64 (16..1024): surface blocks a body of water needs to count as a coast or river
-  - `deepOneLandRange` 24 (4..96): how far from its water one goes
+  - `deepOneMinWaterSize` 200 (16..1024): surface blocks a body of water needs to count as a coast or river; `deepOneMinWaterWidth` 5 (1..16): the place they come out sits in a square of open water this wide
+  - `deepOneLandRange` 24 (8..96): how far one goes from the water it last left; `deepOnePatienceSeconds` 30: how long one with no target stays
   - `deepOneHealth` 24.0 (1..1024), `deepOneDamage` 5.0 (0..100), `deepOneLandSpeed` 0.23 (0.05..1), `deepOneSwimSpeed` 1.6 (0.1..5), `deepOneFollowRange` 32 (8..96)
   - `deepOnePull` 0.5 (0..2): speed given to a struck player toward the water, blocks per tick
   - `deepOneAirDrainSeconds` 4 (0..15): air taken by one hit
