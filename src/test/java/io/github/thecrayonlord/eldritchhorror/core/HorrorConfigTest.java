@@ -31,13 +31,13 @@ class HorrorConfigTest {
 		assertEquals(70, c.tier1Below());
 		assertEquals(40, c.tier2Below());
 		assertEquals(20, c.tier3Below());
-		assertEquals(0.6, c.drainNightOutdoors());
-		assertEquals(0.4, c.drainDarkUnderground());
+		assertEquals(1.5, c.drainNightOutdoors());
+		assertEquals(1.0, c.drainDarkUnderground());
 		assertEquals(6.0, c.drainSeeingHorror());
-		assertEquals(1.0, c.restoreDaylight());
+		assertEquals(0.6, c.restoreDaylight());
 		assertEquals(0.5, c.restoreFirelight());
 		assertEquals(35, c.restoreSleep());
-		assertEquals(4, c.darkLightLevel());
+		assertEquals(7, c.darkLightLevel());
 		assertEquals(12, c.fireLightLevel());
 		assertEquals(60, c.falseSoundMinSeconds());
 		assertEquals(180, c.falseSoundMaxSeconds());
@@ -99,8 +99,8 @@ class HorrorConfigTest {
 		assertEquals(128, sanitizedWith("{\"groupRadius\": -5}").groupRadius());
 		assertEquals(32, sanitizedWith("{\"omenRadius\": 0}").omenRadius());
 		assertEquals(100, sanitizedWith("{\"sanityMax\": 0}").sanityMax());
-		assertEquals(0.6, sanitizedWith("{\"drainNightOutdoors\": -1}").drainNightOutdoors());
-		assertEquals(4, sanitizedWith("{\"darkLightLevel\": 16}").darkLightLevel());
+		assertEquals(1.5, sanitizedWith("{\"drainNightOutdoors\": -1}").drainNightOutdoors());
+		assertEquals(7, sanitizedWith("{\"darkLightLevel\": 16}").darkLightLevel());
 		assertEquals(60, sanitizedWith("{\"falseSoundMinSeconds\": 0}").falseSoundMinSeconds());
 		assertEquals(8, sanitizedWith("{\"falseSoundDistance\": 0}").falseSoundDistance());
 		assertEquals(600, sanitizedWith("{\"falseScreechMaxSeconds\": -1}").falseScreechMaxSeconds());

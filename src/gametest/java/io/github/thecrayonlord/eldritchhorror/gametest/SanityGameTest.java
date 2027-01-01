@@ -190,19 +190,19 @@ public class SanityGameTest {
 			atTime(helper, NOON, () -> {
 				setSanity(player, 50);
 				SanityTicker.tick(player);
-				assertClose(helper, 50 + 1.0 / 60, sanity(player), "sanity by day");
+				assertClose(helper, 50 + 0.6 / 60, sanity(player), "sanity by day");
 
 				helper.setTime(MIDNIGHT);
 				setSanity(player, 50);
 				SanityTicker.tick(player);
-				assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity by night");
+				assertClose(helper, 50 - 1.5 / 60, sanity(player), "sanity by night");
 
 				// Deep in the ground, the only place below sea level in the test world.
 				BlockPos eyes = helper.absolutePos(BlockPos.ZERO).atY(helper.getLevel().getMinY());
 				TestPlayers.moveTo(player, Vec3.atCenterOf(eyes).subtract(0, player.getEyeHeight(), 0));
 				setSanity(player, 50);
 				SanityTicker.tick(player);
-				assertClose(helper, 50 - 0.4 / 60, sanity(player), "sanity in the dark underground");
+				assertClose(helper, 50 - 1.0 / 60, sanity(player), "sanity in the dark underground");
 
 				// The same spot at the bottom of open water is outdoors.
 				for (BlockPos pos : BlockPos.betweenClosed(eyes, helper.absolutePos(new BlockPos(0, -3, 0)))) {
@@ -211,7 +211,7 @@ public class SanityGameTest {
 				}
 				setSanity(player, 50);
 				SanityTicker.tick(player);
-				assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity under open water by night");
+				assertClose(helper, 50 - 1.5 / 60, sanity(player), "sanity under open water by night");
 			});
 		} finally {
 			TestPlayers.leave(player);
@@ -227,10 +227,10 @@ public class SanityGameTest {
 				setSanity(player, 50);
 				SanityTicker.markSeeingHorror(player);
 				SanityTicker.tick(player);
-				assertClose(helper, 50 - 6.6 / 60, sanity(player), "sanity when seeing a horror");
+				assertClose(helper, 50 - 7.5 / 60, sanity(player), "sanity when seeing a horror");
 				setSanity(player, 50);
 				SanityTicker.tick(player);
-				assertClose(helper, 50 - 0.6 / 60, sanity(player), "sanity once it is out of sight");
+				assertClose(helper, 50 - 1.5 / 60, sanity(player), "sanity once it is out of sight");
 			});
 		} finally {
 			TestPlayers.leave(player);
