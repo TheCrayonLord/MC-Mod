@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the mod's placeholder textures. Needs nothing but Python.
+"""Writes the mod's placeholder item textures. Needs nothing but Python.
 
 Run from anywhere; it overwrites the files in
 src/main/resources/assets/eldritchhorror/textures.
@@ -41,4 +41,23 @@ def strange_sinew():
     return pixels
 
 
+def torn_page():
+    """A yellowed sheet with lines of writing, torn along the bottom and stained at one corner."""
+    edge, paper, stain, ink = (134, 110, 74, 255), (214, 196, 152, 255), (184, 158, 110, 255), (74, 58, 44, 255)
+    left, right, top = 3, 12, 1
+    bottoms = [13, 14, 14, 13, 12, 13, 12, 11, 12, 10]
+    line_ends = {4: 10, 6: 11, 8: 9, 10: 8}
+    pixels = [[CLEAR] * SIZE for _ in range(SIZE)]
+    for x, bottom in zip(range(left, right + 1), bottoms):
+        for y in range(top, bottom + 1):
+            if x in (left, right) or y in (top, bottom):
+                pixels[y][x] = edge
+            elif left + 2 <= x <= line_ends.get(y, 0) and (x * 5 + y) % 7:
+                pixels[y][x] = ink
+            else:
+                pixels[y][x] = stain if x + y <= 6 or x - y >= 8 else paper
+    return pixels
+
+
 write_png(OUT / "item/strange_sinew.png", strange_sinew())
+write_png(OUT / "item/torn_page.png", torn_page())

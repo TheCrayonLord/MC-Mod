@@ -6,6 +6,7 @@ import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
+import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -197,14 +198,16 @@ public class CommandGameTest {
 	public void statusShowsTheHiddenState(GameTestHelper helper) {
 		withPlayer(helper, (player, name) -> {
 			PlayerHorror.set(player, state(12.25, 3, true, 41.5));
+			StrangerDirector.setTicksUntilNext(player, 61 * 20 + 1);
 			Replies replies = new Replies();
 			CommandSourceStack self = player.createCommandSourceStack()
 					.withSource(replies)
 					.withPermission(LevelBasedPermissionSet.GAMEMASTER);
 			helper.assertTrue(accepts(self, "eldritch status"), "status of oneself");
 			helper.assertTrue(accepts(self, "eldritch status " + name), "status by name");
-			helper.assertValueEqual(replies.received.size(), 2, "replies");
-			for (TranslatableContents reply : replies.received) {
+			helper.assertValueEqual(replies.received.size(), 4, "lines of reply");
+			for (int i = 0; i < 4; i += 2) {
+				TranslatableContents reply = replies.received.get(i);
 				helper.assertValueEqual(reply.getKey(), "commands.eldritchhorror.status", "reply");
 				Object[] args = reply.getArgs();
 				helper.assertValueEqual(args[1], "12.25", "count");
@@ -212,7 +215,22 @@ public class CommandGameTest {
 				helper.assertValueEqual(((TranslatableContents) ((Component) args[3]).getContents()).getKey(),
 						"gui.yes", "omen pending");
 				helper.assertValueEqual(args[4], "41.50", "sanity");
+
+				TranslatableContents stranger = replies.received.get(i + 1);
+				helper.assertValueEqual(stranger.getKey(), "commands.eldritchhorror.status.stranger", "second line");
+				helper.assertValueEqual(stranger.getArgs()[1], 62, "seconds until the next sighting");
 			}
+		});
+	}
+
+	@GameTest
+	public void strangerNeedsCover(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			// In solid rock, in the lowest layer of the world, from where nothing can be seen.
+			TestPlayers.moveTo(player, new Vec3(player.getX(), helper.getLevel().getMinY() - 1, player.getZ()));
+			helper.assertValueEqual(run(helper, "eldritch stranger appear " + name),
+					"commands.eldritchhorror.stranger.no_cover", "reply with no cover about");
+			helper.assertFalse(StrangerDirector.hasSighting(player), "nothing should appear");
 		});
 	}
 
@@ -226,7 +244,7 @@ public class CommandGameTest {
 					"eldritch count set " + name + " 12", "eldritch stage set " + name + " 3",
 					"eldritch sanity set " + name + " 50", "eldritch omen " + name,
 					"eldritch screecher summon " + name, "eldritch screecher visit " + name,
-					"eldritch screecher dismiss");
+					"eldritch screecher dismiss", "eldritch stranger appear " + name);
 			Replies replies = new Replies();
 			// The player as they are, and one permission level short.
 			List<CommandSourceStack> sources = List.of(

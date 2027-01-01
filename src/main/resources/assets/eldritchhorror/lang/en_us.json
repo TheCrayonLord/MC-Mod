@@ -1,12 +1,20 @@
 {
 	"entity.eldritchhorror.screecher": "Screecher",
 	"item.eldritchhorror.strange_sinew": "Strange Sinew",
+	"item.eldritchhorror.torn_page": "Torn Page",
+	"item.eldritchhorror.torn_page.line.1": "We counted the nights at first. Then we stopped wanting to know.",
+	"item.eldritchhorror.torn_page.line.2": "It is not coming. It was always here. We are only now loud enough to wake it.",
+	"item.eldritchhorror.torn_page.line.3": "Aldous says the tall one in the field is a scarecrow. We have no scarecrow.",
+	"item.eldritchhorror.torn_page.line.4": "Do not go to look. It wants you to go and look.",
+	"item.eldritchhorror.torn_page.line.5": "The sound came from the hills again. The dogs would not come out from under the house.",
+	"item.eldritchhorror.torn_page.line.6": "If you are reading this, someone stood where you are standing, and watched you, and left it.",
 	"subtitles.eldritchhorror.whisper": "Something whispers",
 	"subtitles.eldritchhorror.false_footsteps": "Footsteps",
 	"subtitles.eldritchhorror.screech_far": "A distant screech",
 	"subtitles.eldritchhorror.screech_near": "Something screeches",
 	"subtitles.eldritchhorror.omen_drone": "A low drone",
 	"commands.eldritchhorror.status": "%s: night count %s, stage %s, omen pending: %s, sanity %s",
+	"commands.eldritchhorror.status.stranger": "%s: next sighting of the stranger in %s seconds",
 	"commands.eldritchhorror.count.set": "Set the night count of %s to %s",
 	"commands.eldritchhorror.stage.set": "Set the stage of %s to %s",
 	"commands.eldritchhorror.sanity.set": "Set the sanity of %s to %s",
@@ -21,5 +29,7 @@
 	"commands.eldritchhorror.screecher.bad_target": "%s must be alive, in the Overworld and not a spectator",
 	"commands.eldritchhorror.screecher.day": "The screecher only comes at night",
 	"commands.eldritchhorror.screecher.peaceful": "The screecher does not come in Peaceful difficulty",
-	"commands.eldritchhorror.screecher.no_room": "There is no room for the screecher near %s"
+	"commands.eldritchhorror.screecher.no_room": "There is no room for the screecher near %s",
+	"commands.eldritchhorror.stranger.watching": "The stranger is watching %s",
+	"commands.eldritchhorror.stranger.no_cover": "No cover near %s"
 }

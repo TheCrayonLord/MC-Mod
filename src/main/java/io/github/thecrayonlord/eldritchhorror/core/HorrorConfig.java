@@ -101,6 +101,8 @@ public record HorrorConfig(
 		int strangerSearchTries,
 		/* The sanity tier from which it takes its tall pale form by day. */
 		int strangerLowSanityTier,
+		/* How long the start of the night counts as dusk, when it looks almost like a villager. */
+		int strangerDuskTicks,
 		/* How near a village, in blocks, it looks almost like a villager. */
 		int strangerVillageDistance,
 		/* The chance, from 0 to 1, that it comes to a window, and how far from the player the window may be. */
@@ -131,6 +133,8 @@ public record HorrorConfig(
 	/* For each of the stranger's times that is counted in seconds. */
 	private static final int MAX_STRANGER_SECONDS = 600;
 	private static final int MAX_STRANGER_MIN_DISTANCE = 96;
+	/* About half of the night. */
+	private static final int MAX_DUSK_TICKS = 6000;
 	private static final int MAX_SANITY_TIER = 3;
 
 	public HorrorConfig {
@@ -156,7 +160,7 @@ public record HorrorConfig(
 				48,
 				4.5, 9.0, 0.5, 5, 1.0, 0.36,
 				10, 1, 2,
-				20, 45, 30, 24, 48, 18, 30, 90, 70, 24, 2, 48, 0.5, 10, 5, 40, 0.25);
+				20, 45, 30, 24, 48, 18, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 5, 40, 0.25);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -341,6 +345,7 @@ public record HorrorConfig(
 				between(strangerViewAngle, 10, 180, d.strangerViewAngle),
 				between(strangerSearchTries, 1, 200, d.strangerSearchTries),
 				between(strangerLowSanityTier, 1, MAX_SANITY_TIER, d.strangerLowSanityTier),
+				between(strangerDuskTicks, 0, MAX_DUSK_TICKS, d.strangerDuskTicks),
 				between(strangerVillageDistance, 8, MAX_RANGE, d.strangerVillageDistance),
 				notNegative(strangerWindowChance, 1, d.strangerWindowChance),
 				windowReach,

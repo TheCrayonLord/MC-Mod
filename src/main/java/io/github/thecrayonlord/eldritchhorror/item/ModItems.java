@@ -1,15 +1,34 @@
 package io.github.thecrayonlord.eldritchhorror.item;
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import java.util.function.Function;
 import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public final class ModItems {
+	/** How many torn pages there are words for. */
+	public static final int TORN_PAGES = 6;
+
+	/** Which of the torn pages one is, from 1. */
+	public static final DataComponentType<Integer> PAGE_NUMBER = Registry.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE, EldritchHorror.id("page_number"),
+			DataComponentType.<Integer>builder()
+					.persistent(ExtraCodecs.intRange(1, TORN_PAGES))
+					.networkSynchronized(ByteBufCodecs.VAR_INT)
+					.build());
+
 	/** What the screecher leaves behind when it is driven off. It has no use yet. */
-	public static final Item STRANGE_SINEW = create("strange_sinew");
+	public static final Item STRANGE_SINEW = create("strange_sinew", Item::new, new Item.Properties());
+
+	/** What the stranger sometimes leaves where it stood. */
+	public static final Item TORN_PAGE = create("torn_page", TornPageItem::new, new Item.Properties().stacksTo(1));
 
 	private ModItems() {
 	}
@@ -18,8 +37,15 @@ public final class ModItems {
 		// Loading this class registers the items.
 	}
 
-	private static Item create(String name) {
+	/** The torn page with this number, from 1 to {@link #TORN_PAGES}. */
+	public static ItemStack tornPage(int number) {
+		ItemStack page = new ItemStack(TORN_PAGE);
+		page.set(PAGE_NUMBER, number);
+		return page;
+	}
+
+	private static Item create(String name, Function<Item.Properties, Item> constructor, Item.Properties properties) {
 		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, EldritchHorror.id(name));
-		return Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key)));
+		return Registry.register(BuiltInRegistries.ITEM, key, constructor.apply(properties.setId(key)));
 	}
 }

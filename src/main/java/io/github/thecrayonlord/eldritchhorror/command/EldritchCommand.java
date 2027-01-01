@@ -10,6 +10,7 @@ import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
+import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import java.util.Locale;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -26,6 +27,7 @@ import net.minecraft.server.level.ServerPlayer;
  * Replies go only to whoever ran the command, and are not passed on to other operators.
  */
 public final class EldritchCommand {
+	private static final int TICKS_PER_SECOND = 20;
 	private static final String PLAYER = "player";
 	private static final String VALUE = "value";
 	private static final String KEY = "commands." + EldritchHorror.MOD_ID + ".";
@@ -64,7 +66,8 @@ public final class EldritchCommand {
 				.then(Commands.literal("omen")
 						.then(Commands.argument(PLAYER, EntityArgument.player())
 								.executes(c -> omen(c.getSource(), player(c)))))
-				.then(screecher());
+				.then(screecher())
+				.then(stranger());
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> screecher() {
@@ -77,6 +80,19 @@ public final class EldritchCommand {
 								.executes(c -> startScreecherVisit(c.getSource(), player(c)))))
 				.then(Commands.literal("dismiss")
 						.executes(c -> dismissScreecher(c.getSource())));
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> stranger() {
+		return Commands.literal("stranger")
+				.then(Commands.literal("appear")
+						.then(Commands.argument(PLAYER, EntityArgument.player())
+								.executes(c -> showStranger(c.getSource(), player(c)))));
+	}
+
+	private static int showStranger(CommandSourceStack source, ServerPlayer p) {
+		return StrangerDirector.appear(p)
+				? reply(source, Component.translatable(KEY + "stranger.watching", p.getDisplayName()))
+				: fail(source, Component.translatable(KEY + "stranger.no_cover", p.getDisplayName()));
 	}
 
 	private static int summonScreecher(CommandSourceStack source, ServerPlayer p) {
@@ -108,9 +124,11 @@ public final class EldritchCommand {
 
 	private static int status(CommandSourceStack source, ServerPlayer p) {
 		PlayerHorror state = PlayerHorror.get(p);
-		return reply(source, Component.translatable(KEY + "status", p.getDisplayName(), number(state.nightCount()),
+		reply(source, Component.translatable(KEY + "status", p.getDisplayName(), number(state.nightCount()),
 				state.stage(), Component.translatable(state.omenPending() ? "gui.yes" : "gui.no"),
 				number(state.sanity())));
+		return reply(source, Component.translatable(KEY + "status.stranger", p.getDisplayName(),
+				Math.ceilDiv(StrangerDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
 	}
 
 	/** Also drops any pending omen, which would otherwise move them up a stage at the next dusk. */

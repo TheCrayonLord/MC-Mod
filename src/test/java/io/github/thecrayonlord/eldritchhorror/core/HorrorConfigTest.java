@@ -94,6 +94,7 @@ class HorrorConfigTest {
 		assertEquals(70, c.strangerViewAngle());
 		assertEquals(24, c.strangerSearchTries());
 		assertEquals(2, c.strangerLowSanityTier());
+		assertEquals(1200, c.strangerDuskTicks());
 		assertEquals(48, c.strangerVillageDistance());
 		assertEquals(0.5, c.strangerWindowChance());
 		assertEquals(10, c.strangerWindowReach());
@@ -161,7 +162,7 @@ class HorrorConfigTest {
 			"strangerMaxDistance, 128", "strangerSlipTicks, 200", "strangerLifetimeSeconds, 600",
 			"strangerViewAngle, 180", "strangerSearchTries, 200", "strangerLowSanityTier, 3",
 			"strangerVillageDistance, 128", "strangerWindowChance, 1", "strangerWindowReach, 32",
-			"strangerWindowLifetimeSeconds, 600", "strangerLeaveChance, 1"})
+			"strangerWindowLifetimeSeconds, 600", "strangerLeaveChance, 1", "strangerDuskTicks, 6000"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -292,7 +293,7 @@ class HorrorConfigTest {
 			"strangerLifetimeSeconds, 5", "strangerViewAngle, 10", "strangerSearchTries, 1",
 			"strangerLowSanityTier, 1", "strangerVillageDistance, 8", "strangerWindowChance, 0",
 			"strangerWindowReach, 3", "strangerWindowVanishDistance, 1", "strangerWindowLifetimeSeconds, 5",
-			"strangerLeaveChance, 0"})
+			"strangerLeaveChance, 0", "strangerDuskTicks, 0"})
 	void sanitizedReplacesStrangerValuesBelowTheirLimit(String field, int limit) {
 		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
 		String others = "{\"strangerMinMinutes\": 1, \"strangerMinDistance\": 8, \"strangerMaxDistance\": 48, "

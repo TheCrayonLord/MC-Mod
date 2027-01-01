@@ -65,6 +65,12 @@ public final class NightTracker {
 		return timeOfDay >= NIGHT_START && timeOfDay < NIGHT_END;
 	}
 
+	/** Whether the night began no more than this many ticks ago. */
+	static boolean isDusk(ServerLevel level, int duskTicks) {
+		long timeOfDay = Math.floorMod(level.getOverworldClockTime(), DAY_LENGTH);
+		return timeOfDay >= NIGHT_START && timeOfDay < NIGHT_START + duskTicks;
+	}
+
 	/** The day number of the current or most recent dusk; -1 before the world's first. */
 	public static long nightIndex(ServerLevel level) {
 		return Math.floorDiv(level.getOverworldClockTime() - NIGHT_START, DAY_LENGTH);

@@ -6,12 +6,14 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
+import io.github.thecrayonlord.eldritchhorror.net.StrangerPayload;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
+import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
@@ -41,11 +43,13 @@ public class EldritchHorror implements ModInitializer {
 		ModItems.register();
 		ModEntities.register();
 		PhantomPayload.register();
+		StrangerPayload.register();
 		NightTracker.register();
 		Omens.register();
 		SanityTicker.register();
 		// After the night tracker, so that a stage that begins at dusk counts for that night's visit.
 		ScreecherDirector.register();
+		StrangerDirector.register();
 		EldritchCommand.register();
 		LOG.info("Eldritch Horror initialised");
 	}

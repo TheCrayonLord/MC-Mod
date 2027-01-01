@@ -2,6 +2,7 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import com.mojang.authlib.GameProfile;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
+import io.github.thecrayonlord.eldritchhorror.net.StrangerPayload;
 import io.netty.channel.embedded.EmbeddedChannel;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,6 +14,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -101,10 +103,19 @@ final class TestPlayers {
 
 	/** The phantoms sent down this player's connection since any packets were last asked for. */
 	static List<PhantomPayload> takePhantomsSentTo(ServerPlayer player) {
+		return takePayloadsSentTo(player, PhantomPayload.class);
+	}
+
+	/** What was sent of the stranger down this player's connection since any packets were last asked for. */
+	static List<StrangerPayload> takeStrangersSentTo(ServerPlayer player) {
+		return takePayloadsSentTo(player, StrangerPayload.class);
+	}
+
+	private static <T extends CustomPacketPayload> List<T> takePayloadsSentTo(ServerPlayer player, Class<T> type) {
 		return takePacketsSentTo(player, ClientboundCustomPayloadPacket.class).stream()
 				.map(ClientboundCustomPayloadPacket::payload)
-				.filter(PhantomPayload.class::isInstance)
-				.map(PhantomPayload.class::cast)
+				.filter(type::isInstance)
+				.map(type::cast)
 				.toList();
 	}
 

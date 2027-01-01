@@ -1,12 +1,18 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
+import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import io.github.thecrayonlord.eldritchhorror.world.WorldHorror;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 
 /**
- * Prepares the game test world. The mod's director runs there during every test, so the next visit
- * is put out of reach: only tests of visits bring it near, and they put it back.
+ * Prepares the game test world. The mod's directors run there during every test, so the next visit
+ * and each player's next sighting of the stranger are put out of reach: only tests of visits bring
+ * a visit near, and they put it back, and only tests of the stranger bring a sighting near.
  */
 public class GameTestSetup implements ModInitializer {
 	@Override
@@ -17,6 +23,13 @@ public class GameTestSetup implements ModInitializer {
 			world.setVisitActive(false);
 			world.setVisitDodgeable(false);
 			world.setNightsUntilVisit(Integer.MAX_VALUE);
+		});
+		Set<UUID> joinedBefore = new HashSet<>();
+		ServerPlayConnectionEvents.JOIN.register((connection, sender, server) -> {
+			// A player who rejoins should have the countdown that was saved with them.
+			if (joinedBefore.add(connection.getPlayer().getUUID())) {
+				StrangerDirector.setTicksUntilNext(connection.getPlayer(), Integer.MAX_VALUE);
+			}
 		});
 	}
 }
