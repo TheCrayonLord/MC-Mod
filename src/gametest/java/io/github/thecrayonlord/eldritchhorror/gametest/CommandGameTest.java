@@ -3,6 +3,7 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
@@ -202,14 +203,15 @@ public class CommandGameTest {
 		withPlayer(helper, (player, name) -> {
 			PlayerHorror.set(player, state(12.25, 3, true, 41.5));
 			StrangerDirector.setTicksUntilNext(player, 61 * 20 + 1);
+			GauntDirector.setTicksUntilNext(player, 90 * 20 + 1);
 			Replies replies = new Replies();
 			CommandSourceStack self = player.createCommandSourceStack()
 					.withSource(replies)
 					.withPermission(LevelBasedPermissionSet.GAMEMASTER);
 			helper.assertTrue(accepts(self, "eldritch status"), "status of oneself");
 			helper.assertTrue(accepts(self, "eldritch status " + name), "status by name");
-			helper.assertValueEqual(replies.received.size(), 4, "lines of reply");
-			for (int i = 0; i < 4; i += 2) {
+			helper.assertValueEqual(replies.received.size(), 6, "lines of reply");
+			for (int i = 0; i < 6; i += 3) {
 				TranslatableContents reply = replies.received.get(i);
 				helper.assertValueEqual(reply.getKey(), "commands.eldritchhorror.status", "reply");
 				Object[] args = reply.getArgs();
@@ -222,6 +224,10 @@ public class CommandGameTest {
 				TranslatableContents stranger = replies.received.get(i + 1);
 				helper.assertValueEqual(stranger.getKey(), "commands.eldritchhorror.status.stranger", "second line");
 				helper.assertValueEqual(stranger.getArgs()[1], 62, "seconds until the next sighting");
+
+				TranslatableContents gaunt = replies.received.get(i + 2);
+				helper.assertValueEqual(gaunt.getKey(), "commands.eldritchhorror.status.gaunt", "third line");
+				helper.assertValueEqual(gaunt.getArgs()[1], 91, "seconds until the next night-gaunt");
 			}
 		});
 	}
@@ -279,7 +285,7 @@ public class CommandGameTest {
 					"eldritch sanity set " + name + " 50", "eldritch omen " + name,
 					"eldritch screecher summon " + name, "eldritch screecher visit " + name,
 					"eldritch screecher dismiss", "eldritch stranger appear " + name,
-					"eldritch stranger window " + name);
+					"eldritch stranger window " + name, "eldritch gaunt summon " + name);
 			Replies replies = new Replies();
 			// The player as they are, and one permission level short.
 			List<CommandSourceStack> sources = List.of(

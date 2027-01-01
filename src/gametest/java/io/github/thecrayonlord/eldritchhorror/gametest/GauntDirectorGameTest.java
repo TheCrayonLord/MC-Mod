@@ -181,4 +181,17 @@ public class GauntDirectorGameTest {
 				"ticks left when asked again");
 		helper.succeed();
 	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void commandSummonsOne(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> {
+			String command = "eldritch gaunt summon " + scene.player.getGameProfile().name();
+			helper.assertValueEqual(CommandGameTest.run(helper, command), "commands.eldritchhorror.gaunt.summoned", "reply");
+			helper.assertValueEqual(scene.gaunts().size(), 1, "night-gaunts about");
+			helper.setTime(GauntScene.DAWN);
+			helper.assertValueEqual(CommandGameTest.run(helper, command), "commands.eldritchhorror.gaunt.not_now",
+					"reply by day");
+			helper.assertValueEqual(scene.gaunts().size(), 1, "night-gaunts about by day");
+		});
+	}
 }

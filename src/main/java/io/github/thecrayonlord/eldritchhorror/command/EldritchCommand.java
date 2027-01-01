@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.StageRules;
+import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
@@ -67,7 +68,8 @@ public final class EldritchCommand {
 						.then(Commands.argument(PLAYER, EntityArgument.player())
 								.executes(c -> omen(c.getSource(), player(c)))))
 				.then(screecher())
-				.then(stranger());
+				.then(stranger())
+				.then(gaunt());
 	}
 
 	private static LiteralArgumentBuilder<CommandSourceStack> screecher() {
@@ -90,6 +92,19 @@ public final class EldritchCommand {
 				.then(Commands.literal("window")
 						.then(Commands.argument(PLAYER, EntityArgument.player())
 								.executes(c -> showStrangerAtWindow(c.getSource(), player(c)))));
+	}
+
+	private static LiteralArgumentBuilder<CommandSourceStack> gaunt() {
+		return Commands.literal("gaunt")
+				.then(Commands.literal("summon")
+						.then(Commands.argument(PLAYER, EntityArgument.player())
+								.executes(c -> summonGaunt(c.getSource(), player(c)))));
+	}
+
+	private static int summonGaunt(CommandSourceStack source, ServerPlayer p) {
+		return GauntDirector.summon(p) != null
+				? reply(source, Component.translatable(KEY + "gaunt.summoned", p.getDisplayName()))
+				: fail(source, Component.translatable(KEY + "gaunt.not_now", p.getDisplayName()));
 	}
 
 	private static int showStranger(CommandSourceStack source, ServerPlayer p) {
@@ -142,8 +157,10 @@ public final class EldritchCommand {
 		reply(source, Component.translatable(KEY + "status", p.getDisplayName(), number(state.nightCount()),
 				state.stage(), Component.translatable(state.omenPending() ? "gui.yes" : "gui.no"),
 				number(state.sanity())));
-		return reply(source, Component.translatable(KEY + "status.stranger", p.getDisplayName(),
+		reply(source, Component.translatable(KEY + "status.stranger", p.getDisplayName(),
 				Math.ceilDiv(StrangerDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
+		return reply(source, Component.translatable(KEY + "status.gaunt", p.getDisplayName(),
+				Math.ceilDiv(GauntDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
 	}
 
 	/** Also drops any pending omen, which would otherwise move them up a stage at the next dusk. */

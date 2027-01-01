@@ -18,6 +18,7 @@
 	"subtitles.eldritchhorror.omen_drone": "A low drone",
 	"commands.eldritchhorror.status": "%s: night count %s, stage %s, omen pending: %s, sanity %s",
 	"commands.eldritchhorror.status.stranger": "%s: next sighting of the stranger in %s seconds",
+	"commands.eldritchhorror.status.gaunt": "%s: next night-gaunt in %s seconds",
 	"commands.eldritchhorror.count.set": "Set the night count of %s to %s",
 	"commands.eldritchhorror.stage.set": "Set the stage of %s to %s",
 	"commands.eldritchhorror.sanity.set": "Set the sanity of %s to %s",
@@ -38,5 +39,7 @@
 	"commands.eldritchhorror.stranger.at_window": "The stranger is at %s's window",
 	"commands.eldritchhorror.stranger.no_window": "No window near %s",
 	"commands.eldritchhorror.stranger.already_watching": "The stranger is already watching %s",
-	"commands.eldritchhorror.stranger.not_now": "The stranger will not come to %s now"
+	"commands.eldritchhorror.stranger.not_now": "The stranger will not come to %s now",
+	"commands.eldritchhorror.gaunt.summoned": "A night-gaunt is coming for %s",
+	"commands.eldritchhorror.gaunt.not_now": "No night-gaunt can come for %s now"
 }
