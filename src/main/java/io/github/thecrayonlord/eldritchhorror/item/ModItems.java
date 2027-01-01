@@ -1,6 +1,7 @@
 package io.github.thecrayonlord.eldritchhorror.item;
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.block.ModBlocks;
 import java.util.function.Function;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
@@ -9,6 +10,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -32,6 +34,11 @@ public final class ModItems {
 
 	/** What a night-gaunt leaves when a player kills it. */
 	public static final Item GAUNT_HIDE = create("gaunt_hide", Item::new, new Item.Properties());
+
+	/** Placed, it holds night-gaunts back. In the hand it does nothing. */
+	public static final Item WARDING_LANTERN = create("warding_lantern",
+			properties -> new BlockItem(ModBlocks.WARDING_LANTERN, properties),
+			new Item.Properties().useBlockDescriptionPrefix());
 
 	private ModItems() {
 	}

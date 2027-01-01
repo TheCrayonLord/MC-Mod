@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror;
 
+import io.github.thecrayonlord.eldritchhorror.block.ModBlocks;
 import io.github.thecrayonlord.eldritchhorror.command.EldritchCommand;
 import io.github.thecrayonlord.eldritchhorror.core.ConfigIO;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
@@ -15,6 +16,7 @@ import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
+import io.github.thecrayonlord.eldritchhorror.world.WardingLanterns;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
@@ -41,7 +43,9 @@ public class EldritchHorror implements ModInitializer {
 		config = ConfigIO.load(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"));
 		PlayerHorror.register();
 		ModSounds.register();
+		ModBlocks.register();
 		ModItems.register();
+		WardingLanterns.register();
 		ModEntities.register();
 		PhantomPayload.register();
 		StrangerPayload.register();

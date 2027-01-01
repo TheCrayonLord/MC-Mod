@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the mod's placeholder item textures. Needs nothing but Python.
+"""Writes the mod's placeholder item and block textures. Needs nothing but Python.
 
 Run from anywhere; it overwrites the files in
 src/main/resources/assets/eldritchhorror/textures.
@@ -77,6 +77,66 @@ def gaunt_hide():
     return pixels
 
 
+# The warding lantern: frame and its worn edges, hide and the sheen on it, and the light from its rim to its heart.
+LANTERN_COLORS = {
+    ".": CLEAR,
+    "f": (17, 16, 20, 255), "e": (48, 46, 54, 255),
+    "h": (28, 30, 41, 255), "s": (78, 86, 112, 255),
+    "1": (128, 168, 222, 255), "2": (186, 216, 246, 255), "3": (240, 249, 255, 255),
+}
+
+
+def drawn(rows):
+    """A lantern texture from a picture in letters, which may leave out clear pixels on the right and at the bottom."""
+    rows = [row.ljust(SIZE, ".") for row in rows + [""] * (SIZE - len(rows))]
+    return [[LANTERN_COLORS[letter] for letter in row] for row in rows]
+
+
+def warding_lantern_block():
+    """Laid out as the game's lantern model wants it: the cap, a side and the top on the left, the chain on the right."""
+    return drawn([
+        ".effe",
+        ".hssh......hhs",
+        "effffe.....h.h",
+        "f123hh.....s.h",
+        "f23hsf.....hhs",
+        "f3hs1f",
+        "fhs32f.....hss",
+        "hh321f.....h.h",
+        "effffe.....hsh",
+        "effffe",
+        "feeeef.....s.h",
+        "fehsef.....hhh",
+        "feshef",
+        "feeeef",
+        "effffe",
+    ])
+
+
+def warding_lantern_item():
+    """A squat black lantern on a loop of hide, with more hide wound across its light and hanging loose."""
+    return drawn([
+        "......hss",
+        ".....h...h",
+        ".....s...h",
+        "......hhs",
+        ".....effe",
+        "....hssssh",
+        "...effffffe",
+        "...f1123shf",
+        "...f123shhf",
+        "...f23shh1f",
+        "...f3shh21f",
+        "...fshh321f",
+        "...shh3211f",
+        "...effffffe",
+        "....h.....",
+        "....s",
+    ])
+
+
 write_png(OUT / "item/strange_sinew.png", strange_sinew())
 write_png(OUT / "item/torn_page.png", torn_page())
 write_png(OUT / "item/gaunt_hide.png", gaunt_hide())
+write_png(OUT / "item/warding_lantern.png", warding_lantern_item())
+write_png(OUT / "block/warding_lantern.png", warding_lantern_block())
