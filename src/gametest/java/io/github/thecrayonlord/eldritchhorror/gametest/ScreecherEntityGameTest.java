@@ -1,0 +1,553 @@
+package io.github.thecrayonlord.eldritchhorror.gametest;
+
+import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
+import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
+import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
+import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
+import io.github.thecrayonlord.eldritchhorror.item.ModItems;
+import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
+import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageSources;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+/** Tests of the screecher itself. They run at night, as it leaves by day. */
+public class ScreecherEntityGameTest {
+	private static final String NIGHT = "eldritchhorror-gametest:screecher_night";
+	private static final long DAWN = 24000;
+	private static final int SIZE = 8;
+	private static final int FLOOR = 1;
+	private static final Vec3 PLAYER_SPOT = new Vec3(4.5, FLOOR + 1, 4.5);
+	private static final Vec3 SCREECHER_SPOT = new Vec3(1, FLOOR + 1, 1);
+
+	private static final List<ScreecherEntity> ENDED = new ArrayList<>();
+
+	static {
+		ScreecherEntity.VISIT_ENDED.register(ENDED::add);
+	}
+
+	private static void floor(GameTestHelper helper) {
+		for (BlockPos pos : BlockPos.betweenClosed(0, FLOOR, 0, SIZE - 1, FLOOR, SIZE - 1)) {
+			helper.setBlock(pos, Blocks.STONE);
+		}
+	}
+
+	/** Joins a player whom the screecher can hurt, on a stone floor. */
+	private static ServerPlayer joinPrey(GameTestHelper helper) {
+		floor(helper);
+		ServerPlayer player = TestPlayers.join(helper);
+		TestPlayers.leaveBeforeTimeout(helper, player);
+		player.setGameMode(GameType.SURVIVAL);
+		player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
+		TestPlayers.moveTo(player, helper.absoluteVec(PLAYER_SPOT));
+		return player;
+	}
+
+	private static ScreecherEntity hunt(GameTestHelper helper, ServerPlayer prey, Vec3 spot, Adaptations a) {
+		ScreecherEntity screecher = helper.spawn(ModEntities.SCREECHER, spot);
+		screecher.beginVisit(prey, a);
+		return screecher;
+	}
+
+	/** One that is on a visit but does not move or strike. */
+	private static ScreecherEntity still(GameTestHelper helper, ServerPlayer prey) {
+		ScreecherEntity screecher = hunt(helper, prey, SCREECHER_SPOT, Adaptations.none());
+		screecher.setNoAi(true);
+		return screecher;
+	}
+
+	/** Hits it without waiting for the moment after each hit in which the game ignores the next. */
+	private static void hit(ScreecherEntity screecher, DamageSource source, float damage) {
+		screecher.damageCooldownTime = 0;
+		screecher.hurtServer((ServerLevel) screecher.level(), source, damage);
+	}
+
+	private static int sinewsNear(GameTestHelper helper, Entity entity) {
+		return helper.getLevel().getEntitiesOfClass(ItemEntity.class, entity.getBoundingBox().inflate(3)).stream()
+				.peek(item -> helper.assertTrue(item.getItem().is(ModItems.STRANGE_SINEW), "only sinew should drop"))
+				.mapToInt(item -> item.getItem().getCount()).sum();
+	}
+
+	private static void finish(GameTestHelper helper, ScreecherEntity screecher, ServerPlayer player) {
+		screecher.discard();
+		TestPlayers.leave(player);
+		helper.succeed();
+	}
+
+	/** Runs a test that is over within one tick. */
+	private static void withScreecher(GameTestHelper helper, Body body) {
+		ServerPlayer player = joinPrey(helper);
+		TestPlayers.step(() -> {
+			ScreecherEntity screecher = still(helper, player);
+			body.run(screecher, player);
+			finish(helper, screecher, player);
+		}, player).run();
+	}
+
+	private interface Body {
+		void run(ScreecherEntity screecher, ServerPlayer player);
+	}
+
+	/** Walls the player in with a stone box, 3 blocks wide, and returns where its blocks are. */
+	private static List<BlockPos> box(GameTestHelper helper) {
+		List<BlockPos> box = new ArrayList<>();
+		for (BlockPos pos : BlockPos.betweenClosed(3, FLOOR + 1, 3, 5, FLOOR + 3, 5)) {
+			boolean inside = pos.getX() == 4 && pos.getZ() == 4 && pos.getY() < FLOOR + 3;
+			if (!inside) {
+				helper.setBlock(pos, Blocks.STONE);
+				box.add(pos.immutable());
+			}
+		}
+		return box;
+	}
+
+	@GameTest(environment = NIGHT)
+	public void cannotBeKilled(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			float health = screecher.getHealth();
+			for (int i = 0; i < 200; i++) {
+				hit(screecher, player.damageSources().playerAttack(player), 50);
+				helper.assertTrue(screecher.isAlive() && screecher.getHealth() == health, "it should be unharmed");
+			}
+			helper.assertTrue(screecher.isDrivenOff(), "it should have been driven off");
+			int sinews = sinewsNear(helper, screecher);
+			helper.assertTrue(sinews >= 1 && sinews <= 2, "it should drop its sinew once: " + sinews);
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void theWorldCannotHurtIt(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			DamageSources sources = player.damageSources();
+			screecher.kill(helper.getLevel());
+			for (DamageSource source : List.of(sources.genericKill(), sources.fellOutOfWorld(), sources.fall(),
+					sources.drown(), sources.inWall(), sources.lava(), sources.onFire(), sources.generic(),
+					sources.explosion(null, null), sources.mobAttack(screecher))) {
+				hit(screecher, source, Float.MAX_VALUE);
+				helper.assertTrue(screecher.isAlive(), "it should survive " + source.getMsgId());
+			}
+			screecher.setHealth(0);
+			helper.assertTrue(screecher.isAlive() && screecher.getHealth() == 1, "its health should stop at 1");
+			helper.assertFalse(screecher.isLeaving(), "it should not leave");
+			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(), "damage counted");
+
+			hit(screecher, sources.genericKill(), Float.MAX_VALUE);
+			hit(screecher, new DamageSource(sources.genericKill().typeHolder(), player), Float.MAX_VALUE);
+			helper.assertTrue(screecher.isAlive() && screecher.isDrivenOff(), "a player can at most drive it off");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void theVoidRemovesItWithoutDrops(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			screecher.setPos(screecher.getX(), helper.getLevel().getMinY() - 100, screecher.getZ());
+			screecher.tick();
+			helper.assertValueEqual(screecher.getRemovalReason(), Entity.RemovalReason.DISCARDED, "removal reason");
+			helper.assertValueEqual(sinewsNear(helper, screecher), 0, "sinews dropped");
+			helper.assertFalse(screecher.isDrivenOff(), "it was not driven off");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void driveOffAt150(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			DamageSource melee = player.damageSources().playerAttack(player);
+			TestPlayers.takeSoundsSentTo(player);
+			hit(screecher, melee, 149);
+			helper.assertFalse(screecher.isDrivenOff() || screecher.isLeaving(), "149 damage should not be enough");
+			helper.assertValueEqual(sinewsNear(helper, screecher), 0, "sinews dropped so far");
+
+			hit(screecher, melee, 1);
+			helper.assertTrue(screecher.isDrivenOff() && screecher.isLeaving(), "150 damage should be enough");
+			int sinews = sinewsNear(helper, screecher);
+			helper.assertTrue(sinews >= 1 && sinews <= 2, "wrong number of sinews: " + sinews);
+			helper.assertTrue(TestPlayers.takeSoundsSentTo(player).stream().anyMatch(packet -> packet.getSound().value()
+					.location().equals(EldritchHorror.id("screech_near"))), "it should screech");
+			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(DamageKind.MELEE, 150.0), "damage counted");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void adaptationHalvesDamage(GameTestHelper helper) {
+		ServerPlayer player = joinPrey(helper);
+		TestPlayers.step(() -> {
+			ScreecherEntity screecher = hunt(helper, player, SCREECHER_SPOT,
+					new Adaptations(Map.of(DamageKind.MELEE, 1), 2));
+			hit(screecher, player.damageSources().playerAttack(player), 100);
+			hit(screecher, player.damageSources().thrown(player, player), 10);
+			helper.assertValueEqual(screecher.damageThisVisit(),
+					Map.of(DamageKind.MELEE, 50.0, DamageKind.PROJECTILE, 10.0), "damage counted");
+			double speed = screecher.getAttributeValue(Attributes.MOVEMENT_SPEED);
+			helper.assertTrue(Math.abs(speed - 0.36 * 1.1) < 1e-6, "two returns should make it faster: " + speed);
+			finish(helper, screecher, player);
+		}, player).run();
+	}
+
+	@GameTest(environment = NIGHT)
+	public void petsCountForTheirOwner(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			Wolf wolf = helper.spawn(EntityTypes.WOLF, new BlockPos(6, FLOOR + 1, 6));
+			hit(screecher, wolf.damageSources().mobAttack(wolf), 10);
+			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(), "damage from a wild wolf");
+			wolf.tame(player);
+			hit(screecher, wolf.damageSources().mobAttack(wolf), 10);
+			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(DamageKind.MELEE, 10.0), "damage from a pet");
+			wolf.discard();
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void sortsDamageByKind(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			DamageSources sources = player.damageSources();
+			Map<DamageSource, DamageKind> expected = new HashMap<>();
+			expected.put(sources.playerAttack(player), DamageKind.MELEE);
+			expected.put(sources.mace(player), DamageKind.MELEE);
+			expected.put(sources.mobAttack(player), DamageKind.MELEE);
+			expected.put(sources.trident(screecher, player), DamageKind.PROJECTILE);
+			expected.put(sources.thrown(screecher, player), DamageKind.PROJECTILE);
+			expected.put(sources.windCharge(screecher, player), DamageKind.PROJECTILE);
+			expected.put(sources.onFire(), DamageKind.FIRE);
+			expected.put(sources.lava(), DamageKind.FIRE);
+			expected.put(sources.explosion(screecher, player), DamageKind.EXPLOSION);
+			expected.put(sources.indirectMagic(screecher, player), DamageKind.MAGIC);
+			expected.put(sources.magic(), DamageKind.MAGIC);
+			expected.put(sources.fall(), DamageKind.OTHER);
+			expected.put(sources.generic(), DamageKind.OTHER);
+			expected.forEach((source, kind) ->
+					helper.assertValueEqual(ScreecherEntity.kindOf(source), kind, "kind of " + source.getMsgId()));
+			helper.assertValueEqual(ScreecherEntity.kindOf(new DamageSource(helper.getLevel().registryAccess()
+					.getOrThrow(DamageTypes.FIREBALL), screecher, player)),
+					DamageKind.FIRE, "kind of a fireball");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void leavesAtDawn(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			screecher.tick();
+			helper.assertFalse(screecher.isLeaving(), "it should stay for the night");
+			long before = helper.getLevel().getOverworldClockTime();
+			helper.setTime(DAWN);
+			try {
+				screecher.tick();
+			} finally {
+				helper.setTime(before);
+			}
+			helper.assertTrue(screecher.isLeaving(), "it should leave at dawn");
+			helper.assertFalse(screecher.isDrivenOff(), "it was not driven off");
+			helper.assertFalse(screecher.isRemoved(), "it should not vanish in plain sight");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void leavesWhenTargetDies(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			player.hurtServer(helper.getLevel(), player.damageSources().genericKill(), Float.MAX_VALUE);
+			helper.assertTrue(player.isDeadOrDying(), "the player should be dead");
+			screecher.tick();
+			helper.assertTrue(screecher.isLeaving() && !screecher.isDrivenOff(), "it should leave");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void leavesWhenTargetLogsOut(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			TestPlayers.leave(player);
+			screecher.tick();
+			helper.assertTrue(screecher.isLeaving() && !screecher.isDrivenOff(), "it should leave");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void vanishesOnceUnseenAndReportsItsVisit(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			hit(screecher, player.damageSources().playerAttack(player), 150);
+			screecher.tick();
+			helper.assertFalse(screecher.isRemoved() || ENDED.contains(screecher), "it should still be in sight");
+
+			// Shut it in, out of everyone's sight.
+			for (BlockPos pos : BlockPos.betweenClosed(-1, FLOOR, -1, 2, FLOOR + 6, 2)) {
+				boolean inside = pos.getX() >= 0 && pos.getX() < 2 && pos.getZ() >= 0 && pos.getZ() < 2
+						&& pos.getY() > FLOOR && pos.getY() < FLOOR + 6;
+				if (!inside) {
+					helper.setBlock(pos, Blocks.STONE);
+				}
+			}
+			screecher.tick();
+			helper.assertTrue(screecher.isRemoved(), "it should vanish once out of sight");
+			helper.assertValueEqual(ENDED.stream().filter(ended -> ended == screecher).count(), 1L, "visits ended");
+			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(DamageKind.MELEE, 150.0), "damage after the end");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void vanishesAfterTenSecondsInPlainSight(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			screecher.leave(false);
+			for (int i = 0; i < 200; i++) {
+				screecher.tick();
+				helper.assertFalse(screecher.isRemoved(), "it vanished early, after ticks: " + i);
+			}
+			screecher.tick();
+			helper.assertTrue(screecher.isRemoved(), "it should be gone after 10 seconds");
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 100)
+	public void fleesFromPlayers(GameTestHelper helper) {
+		ServerPlayer player = joinPrey(helper);
+		// The test is fenced in, so start them both in one corner.
+		TestPlayers.moveTo(player, helper.absoluteVec(SCREECHER_SPOT));
+		ScreecherEntity screecher = hunt(helper, player, SCREECHER_SPOT.add(2, 0, 2), Adaptations.none());
+		double before = screecher.distanceTo(player);
+		screecher.leave(true);
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(screecher.distanceTo(player) > before + 3, "it should run away"))
+				.thenExecute(() -> finish(helper, screecher, player));
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 700)
+	public void neverBreaksBlocks(GameTestHelper helper) {
+		ServerPlayer player = joinPrey(helper);
+		List<BlockPos> box = box(helper);
+		ScreecherEntity screecher = hunt(helper, player, SCREECHER_SPOT, Adaptations.none());
+		helper.startSequence()
+				.thenExecuteFor(600, TestPlayers.step(() -> {
+					box.forEach(pos -> helper.assertBlockPresent(Blocks.STONE, pos));
+					helper.assertFalse(screecher.isLeaving() || screecher.isRemoved(), "it should wait");
+				}, player))
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertValueEqual(player.getHealth(), player.getMaxHealth(), "health of the sealed-in player");
+					helper.assertTrue(screecher.distanceTo(player) < 6, "it should wait close by");
+					finish(helper, screecher, player);
+				}, player));
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 100)
+	public void sparesBlocksUnderfoot(GameTestHelper helper) {
+		ServerPlayer player = joinPrey(helper);
+		BlockState farmland = Blocks.FARMLAND.defaultBlockState().setValue(FarmlandBlock.MOISTURE, 7);
+		for (BlockPos pos : BlockPos.betweenClosed(0, FLOOR, 0, 1, FLOOR, 1)) {
+			helper.setBlock(pos, farmland);
+		}
+		ScreecherEntity screecher = hunt(helper, player, SCREECHER_SPOT.add(0, 4, 0), Adaptations.none());
+		screecher.removeFreeWill();
+
+		BlockPos egg = new BlockPos(7, FLOOR + 1, 0);
+		BlockPos ice = new BlockPos(7, FLOOR + 1, 2);
+		helper.setBlock(egg, Blocks.TURTLE_EGG);
+		helper.setBlock(ice, Blocks.BRITTLE_ICE);
+		BlockState iceBefore = helper.getBlockState(ice);
+		for (int i = 0; i < 2000; i++) {
+			stepOn(helper, egg, screecher);
+			stepOn(helper, ice, screecher);
+		}
+		helper.assertBlockPresent(Blocks.TURTLE_EGG, egg);
+		helper.assertBlockState(ice, iceBefore);
+		helper.assertFalse(helper.getLevel().getBlockTicks().hasScheduledTick(helper.absolutePos(ice), Blocks.BRITTLE_ICE),
+				"the ice should not be cracking");
+
+		helper.startSequence()
+				.thenIdle(30)
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertTrue(screecher.onGround(), "it should have landed");
+					for (BlockPos pos : BlockPos.betweenClosed(0, FLOOR, 0, 1, FLOOR, 1)) {
+						helper.assertBlockPresent(Blocks.FARMLAND, pos);
+					}
+					finish(helper, screecher, player);
+				}, player));
+	}
+
+	private static void stepOn(GameTestHelper helper, BlockPos pos, Entity entity) {
+		BlockState state = helper.getBlockState(pos);
+		state.getBlock().stepOn(helper.getLevel(), helper.absolutePos(pos), state, entity);
+	}
+
+	/** The rule behind the next test: it reaches through a gap, but not through a wall or too far. */
+	@GameTest(environment = NIGHT)
+	public void strikesOnlyThroughOpeningsInReach(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			double reach = EldritchHorror.config().screecherReach() + player.getBbWidth() / 2;
+			TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(4.5, FLOOR + 1, 7)));
+			screecher.setPos(player.position().subtract(0, 0, reach - 0.1));
+			helper.assertTrue(screecher.canStrike(player), "the player should be just in reach");
+			screecher.setPos(player.position().subtract(0, 0, reach + 0.1));
+			helper.assertFalse(screecher.canStrike(player), "the player should be just out of reach");
+
+			TestPlayers.moveTo(player, helper.absoluteVec(PLAYER_SPOT));
+			screecher.setPos(helper.absoluteVec(new Vec3(4.5, FLOOR + 1, 1)));
+			helper.assertTrue(screecher.canStrike(player), "nothing is in the way");
+			box(helper);
+			helper.assertFalse(screecher.canStrike(player), "the wall should be in the way");
+			helper.setBlock(new BlockPos(4, FLOOR + 2, 3), Blocks.AIR);
+			helper.assertTrue(screecher.canStrike(player), "the gap should let it through");
+		});
+	}
+
+	/** It starts on the far side of the box from the gap, so it has to find it. */
+	@GameTest(environment = NIGHT, maxTicks = 400)
+	public void reachesThroughGap(GameTestHelper helper) {
+		ServerPlayer player = joinPrey(helper);
+		box(helper);
+		helper.setBlock(new BlockPos(5, FLOOR + 2, 4), Blocks.AIR);
+		ScreecherEntity screecher = hunt(helper, player, SCREECHER_SPOT, Adaptations.none());
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(player.getHealth() < player.getMaxHealth(), "the player should be hurt"))
+				.thenExecute(() -> finish(helper, screecher, player));
+	}
+
+	@GameTest(environment = NIGHT)
+	public void huntsBySightAndSound(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			screecher.tick();
+			helper.assertTrue(screecher.isAggressive(), "it should see the player");
+			box(helper);
+			screecher.tick();
+			helper.assertFalse(screecher.isAggressive(), "a hidden player who keeps still goes unnoticed");
+			TestPlayers.moveTo(player, player.position().add(0.1, 0, 0));
+			screecher.tick();
+			helper.assertTrue(screecher.isAggressive(), "it should hear the player move");
+			player.setShiftKeyDown(true);
+			TestPlayers.moveTo(player, player.position().subtract(0.1, 0, 0));
+			screecher.tick();
+			helper.assertFalse(screecher.isAggressive(), "a hidden player who sneaks goes unnoticed");
+		});
+	}
+
+	@GameTest(environment = NIGHT)
+	public void seeingItDrainsSanity(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			helper.assertTrue(drainOverOneSecond(screecher, player) > 0.05, "seeing it should drain sanity");
+			box(helper);
+			helper.assertTrue(drainOverOneSecond(screecher, player) < 0.05, "it should not drain sanity unseen");
+		});
+	}
+
+	private static double drainOverOneSecond(ScreecherEntity screecher, ServerPlayer player) {
+		HorrorConfig c = EldritchHorror.config();
+		PlayerHorror.set(player, PlayerHorror.get(player).withSanity(c.sanityMax() / 2));
+		SanityTicker.tick(player);
+		for (int i = 0; i < 20; i++) {
+			screecher.tick();
+		}
+		double before = PlayerHorror.get(player).sanity();
+		SanityTicker.tick(player);
+		return before - PlayerHorror.get(player).sanity();
+	}
+
+	@GameTest(environment = NIGHT)
+	public void waterDoesNotSlowIt(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			double onLand = distanceMoved(screecher, helper.absoluteVec(new Vec3(2, FLOOR + 1, 2)));
+			for (BlockPos pos : BlockPos.betweenClosed(0, FLOOR + 1, 0, SIZE - 1, FLOOR + 7, SIZE - 1)) {
+				boolean wall = pos.getX() == 0 || pos.getX() == SIZE - 1 || pos.getZ() == 0 || pos.getZ() == SIZE - 1;
+				helper.setBlock(pos, wall ? Blocks.STONE : Blocks.WATER);
+			}
+			double afloat = distanceMoved(screecher, helper.absoluteVec(new Vec3(2, FLOOR + 3, 2)));
+			helper.assertTrue(screecher.isInWater(), "it should be in the water");
+			helper.assertTrue(onLand > 1 && afloat > 0.95 * onLand, "it moved " + afloat + " in water, " + onLand + " on land");
+		});
+	}
+
+	private static double distanceMoved(ScreecherEntity screecher, Vec3 from) {
+		float speed = (float) screecher.getAttributeValue(Attributes.MOVEMENT_SPEED);
+		screecher.setNoAi(false);
+		screecher.setPos(from);
+		screecher.setDeltaMovement(Vec3.ZERO);
+		screecher.setOnGround(true);
+		for (int i = 0; i < 8; i++) {
+			screecher.baseTick();
+			screecher.setSpeed(speed);
+			screecher.travel(new Vec3(0, 0, speed));
+		}
+		return screecher.position().subtract(from).horizontalDistance();
+	}
+
+	@GameTest(environment = NIGHT)
+	public void hasItsAnimationControllers(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			var controllers = screecher.getAnimatableInstanceCache().getManagerForId(screecher.getId())
+					.getAnimationControllers();
+			helper.assertValueEqual(controllers.keySet().stream().sorted().toList(), List.of("action", "movement"),
+					"animation controllers");
+		});
+	}
+
+	/** Unloads and reloads a distant chunk with a screecher in it, and a cow to show that it was saved. */
+	@GameTest(environment = NIGHT, maxTicks = 1200)
+	public void notPersisted(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ServerPlayer player = joinPrey(helper);
+		ChunkPos chunk = new ChunkPos(player.chunkPosition().x() + 100, player.chunkPosition().z());
+		BlockPos spot = chunk.getMiddleBlockPosition(100);
+		level.setChunkForced(chunk.x(), chunk.z(), true);
+		Entity[] spawned = new Entity[2];
+		UUID[] ids = new UUID[2];
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(level.isPositionEntityTicking(spot), "the chunk should load"))
+				.thenExecute(TestPlayers.step(() -> {
+					level.setBlock(spot.below(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+					ScreecherEntity screecher = ModEntities.SCREECHER.create(level, EntitySpawnReason.EVENT);
+					Cow cow = EntityTypes.COW.create(level, EntitySpawnReason.EVENT);
+					int i = 0;
+					for (Mob entity : List.of(screecher, cow)) {
+						entity.snapTo(Vec3.atBottomCenterOf(spot));
+						entity.setNoAi(true);
+						helper.assertTrue(level.addFreshEntity(entity), "it should spawn");
+						spawned[i] = entity;
+						ids[i++] = entity.getUUID();
+					}
+					screecher.beginVisit(player, Adaptations.none());
+				}, player))
+				.thenIdle(5)
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertTrue(level.getEntity(ids[0]) == spawned[0], "it should be there before the chunk unloads");
+					level.setChunkForced(chunk.x(), chunk.z(), false);
+				}, player))
+				.thenWaitUntil(() -> helper.assertTrue(spawned[1].isRemoved(), "the chunk should unload"))
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertTrue(spawned[0].isRemoved(), "it should go with its chunk");
+					helper.assertTrue(ENDED.contains(spawned[0]), "its visit should be over");
+					helper.assertFalse(((ScreecherEntity) spawned[0]).isDrivenOff(), "it was not driven off");
+					level.setChunkForced(chunk.x(), chunk.z(), true);
+				}, player))
+				.thenWaitUntil(() -> helper.assertTrue(level.getEntity(ids[1]) != null, "the cow should be back"))
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertTrue(level.getEntity(ids[0]) == null && level.getEntities(ModEntities.SCREECHER,
+							spawned[0].getBoundingBox().inflate(32), entity -> true).isEmpty(), "it should not be back");
+					level.getEntity(ids[1]).discard();
+					level.setChunkForced(chunk.x(), chunk.z(), false);
+					TestPlayers.leave(player);
+				}, player))
+				.thenSucceed();
+	}
+}

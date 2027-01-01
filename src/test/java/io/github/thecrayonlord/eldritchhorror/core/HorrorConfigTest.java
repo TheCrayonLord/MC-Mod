@@ -60,6 +60,13 @@ class HorrorConfigTest {
 		assertEquals(0.05, c.screecherSpeedPerReturn());
 		assertEquals(0.3, c.screecherMaxSpeedBonus());
 		assertEquals(48, c.screecherSightRange());
+		assertEquals(4.5, c.screecherReach());
+		assertEquals(9.0, c.screecherAttackDamage());
+		assertEquals(1.0, c.screecherAttackSeconds());
+		assertEquals(0.36, c.screecherBaseSpeed());
+		assertEquals(10, c.screecherLeaveSeconds());
+		assertEquals(1, c.screecherSinewMin());
+		assertEquals(2, c.screecherSinewMax());
 	}
 
 	@Test
@@ -89,6 +96,11 @@ class HorrorConfigTest {
 		assertEquals(0.5, sanitizedWith("{\"screecherAdaptResist\": 1.5}").screecherAdaptResist());
 		assertEquals(0.5, sanitizedWith("{\"screecherDodgedFactor\": 0}").screecherDodgedFactor());
 		assertEquals(150, sanitizedWith("{\"screecherDriveOffDamage\": 1e999}").screecherDriveOffDamage());
+		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 0}").screecherReach());
+		assertEquals(9.0, sanitizedWith("{\"screecherAttackDamage\": -1}").screecherAttackDamage());
+		assertEquals(1.0, sanitizedWith("{\"screecherAttackSeconds\": 0}").screecherAttackSeconds());
+		assertEquals(0.36, sanitizedWith("{\"screecherBaseSpeed\": 1e999}").screecherBaseSpeed());
+		assertEquals(10, sanitizedWith("{\"screecherLeaveSeconds\": 0}").screecherLeaveSeconds());
 	}
 
 	@Test
@@ -146,6 +158,17 @@ class HorrorConfigTest {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		assertEquals(8, sanitizedWith("{\"screecherMinNightsFloor\": 8}").screecherMinNightsFloor());
+	}
+
+	@Test
+	void sanitizedResetsSinewRangeWhenUnusable() {
+		for (String bad : List.of("{\"screecherSinewMin\": 3}", "{\"screecherSinewMax\": 0}",
+				"{\"screecherSinewMin\": -1}", "{\"screecherSinewMax\": 65}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
+		HorrorConfig none = sanitizedWith("{\"screecherSinewMin\": 0, \"screecherSinewMax\": 0}");
+		assertEquals(0, none.screecherSinewMin());
+		assertEquals(0, none.screecherSinewMax());
 	}
 
 	@Test

@@ -50,10 +50,22 @@ public record HorrorConfig(
 		int screecherMaxAdaptations,
 		double screecherSpeedPerReturn,
 		double screecherMaxSpeedBonus,
-		int screecherSightRange) {
+		/* How far it can see and hear, and be seen, in blocks. */
+		int screecherSightRange,
+		/* How far it can strike, in blocks, and the time between strikes. */
+		double screecherReach,
+		double screecherAttackDamage,
+		double screecherAttackSeconds,
+		double screecherBaseSpeed,
+		/* The longest it stays in sight once it has begun to leave. */
+		int screecherLeaveSeconds,
+		/* How many strange sinews it drops when driven off. */
+		int screecherSinewMin,
+		int screecherSinewMax) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
+	private static final int MAX_STACK = 64;
 
 	public HorrorConfig {
 		if (stageThresholds != null) {
@@ -74,7 +86,9 @@ public record HorrorConfig(
 				0, 75, 150,
 				48, 64,
 				150, 0.5, 4, 0.05, 0.3,
-				48);
+				48,
+				4.5, 9.0, 1.0, 0.36,
+				10, 1, 2);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -119,6 +133,13 @@ public record HorrorConfig(
 		if (screechMin > screechMax) {
 			screechMin = d.falseScreechMinSeconds;
 			screechMax = d.falseScreechMaxSeconds;
+		}
+
+		int sinewMin = notNegative(screecherSinewMin, d.screecherSinewMin);
+		int sinewMax = notNegative(screecherSinewMax, d.screecherSinewMax);
+		if (sinewMin > sinewMax || sinewMax > MAX_STACK) {
+			sinewMin = d.screecherSinewMin;
+			sinewMax = d.screecherSinewMax;
 		}
 
 		double max = positive(sanityMax, d.sanityMax);
@@ -167,7 +188,14 @@ public record HorrorConfig(
 				notNegative(screecherMaxAdaptations, d.screecherMaxAdaptations),
 				notNegative(screecherSpeedPerReturn, d.screecherSpeedPerReturn),
 				notNegative(screecherMaxSpeedBonus, d.screecherMaxSpeedBonus),
-				positive(screecherSightRange, d.screecherSightRange));
+				positive(screecherSightRange, d.screecherSightRange),
+				positive(screecherReach, d.screecherReach),
+				positive(screecherAttackDamage, d.screecherAttackDamage),
+				positive(screecherAttackSeconds, d.screecherAttackSeconds),
+				positive(screecherBaseSpeed, d.screecherBaseSpeed),
+				positive(screecherLeaveSeconds, d.screecherLeaveSeconds),
+				sinewMin,
+				sinewMax);
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {

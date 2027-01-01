@@ -3,6 +3,8 @@ package io.github.thecrayonlord.eldritchhorror;
 import io.github.thecrayonlord.eldritchhorror.command.EldritchCommand;
 import io.github.thecrayonlord.eldritchhorror.core.ConfigIO;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
+import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
@@ -34,6 +36,8 @@ public class EldritchHorror implements ModInitializer {
 		config = ConfigIO.load(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"));
 		PlayerHorror.register();
 		ModSounds.register();
+		ModItems.register();
+		ModEntities.register();
 		NightTracker.register();
 		Omens.register();
 		SanityTicker.register();

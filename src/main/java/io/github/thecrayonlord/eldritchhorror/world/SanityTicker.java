@@ -46,7 +46,7 @@ public final class SanityTicker {
 		ServerTickEvents.END_SERVER_TICK.register(SanityTicker::tickAll);
 	}
 
-	/** To be called by a horror on every tick that this player can see it. */
+	/** To be called by a horror at least once a second while this player can see it. */
 	public static void markSeeingHorror(ServerPlayer p) {
 		p.setAttached(SEEING_HORROR, true);
 	}

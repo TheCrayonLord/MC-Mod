@@ -6,12 +6,13 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
-/** The mod's sounds, and how to play one to a single player. */
+/** The mod's sounds, and how to play one to a single player or to all around. */
 public final class ModSounds {
 	public static final Holder<SoundEvent> WHISPER = create("whisper");
 	public static final Holder<SoundEvent> FALSE_FOOTSTEPS = create("false_footsteps");
@@ -38,6 +39,13 @@ public final class ModSounds {
 		float volume = (float) Math.max(1, distance * RANGE_PER_DISTANCE / RANGE_PER_VOLUME);
 		p.connection.send(new ClientboundSoundPacket(sound, source, pos.x, pos.y, pos.z, volume, 1,
 				p.getRandom().nextLong()));
+	}
+
+	/** Plays a sound at a place to everyone within this many blocks of it. */
+	public static void playAround(ServerLevel level, Holder<SoundEvent> sound, SoundSource source, Vec3 pos,
+			double range) {
+		float volume = (float) Math.max(1, range / RANGE_PER_VOLUME);
+		level.playSound(null, pos.x, pos.y, pos.z, sound, source, volume, 1);
 	}
 
 	private static Holder<SoundEvent> create(String name) {
