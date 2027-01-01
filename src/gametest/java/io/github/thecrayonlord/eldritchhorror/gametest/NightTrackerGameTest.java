@@ -276,6 +276,98 @@ public class NightTrackerGameTest {
 		});
 	}
 
+	/** Inside the solid ground at the bottom of the world, the only part below sea level here. */
+	private static void goUnderground(GameTestHelper helper, ServerPlayer player) {
+		BlockPos eyes = helper.absolutePos(new BlockPos(1, 0, 1)).atY(helper.getLevel().getMinY());
+		TestPlayers.moveTo(player, Vec3.atCenterOf(eyes).subtract(0, player.getEyeHeight(), 0));
+	}
+
+	private static void surface(GameTestHelper helper, ServerPlayer player) {
+		TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(0.5, 40, 0.5)));
+	}
+
+	@GameTest
+	public void surfacingBringsTheDuskThatWasMissed(GameTestHelper helper) {
+		withPlayer(helper, player -> {
+			PlayerHorror.set(player, state(5, 1, false, 100));
+			goUnderground(helper, player);
+			at(helper, player, DUSK);
+			assertStage(helper, 1, false, player);
+
+			// What is still to come is not lost by dying or logging out.
+			ServerPlayer respawned = player.level().getServer().getPlayerList()
+					.respawn(player, false, Entity.RemovalReason.KILLED);
+			goUnderground(helper, respawned);
+			NightTracker.sample(respawned);
+			assertStage(helper, 1, false, respawned);
+			TestPlayers.leave(respawned);
+			ServerPlayer rejoined = TestPlayers.join(helper, player.getGameProfile());
+			at(helper, rejoined, DUSK + 3000);
+			NightTracker.sample(rejoined);
+			assertStage(helper, 1, false, rejoined);
+
+			surface(helper, rejoined);
+			NightTracker.sample(rejoined);
+			assertStage(helper, 1, true, rejoined);
+			helper.assertTrue(Omens.isActive(rejoined), "the omen should come that same night");
+
+			// Only once: a second would bring the new stage in the night of its own omen.
+			goUnderground(helper, rejoined);
+			NightTracker.sample(rejoined);
+			surface(helper, rejoined);
+			NightTracker.sample(rejoined);
+			assertStage(helper, 1, true, rejoined);
+			ServerPlayer again = player.level().getServer().getPlayerList()
+					.respawn(rejoined, false, Entity.RemovalReason.KILLED);
+			surface(helper, again);
+			at(helper, again, DUSK + 6000);
+			NightTracker.sample(again);
+			assertStage(helper, 1, true, again);
+
+			at(helper, again, DAWN);
+			goUnderground(helper, again);
+			at(helper, again, DAY + DUSK);
+			assertStage(helper, 1, true, again);
+			surface(helper, again);
+			NightTracker.sample(again);
+			assertStage(helper, 2, false, again);
+			NightTracker.sample(again);
+			assertStage(helper, 2, false, again);
+		});
+	}
+
+	@GameTest
+	public void surfacingByDayBringsNothing(GameTestHelper helper) {
+		withPlayer(helper, player -> {
+			PlayerHorror.set(player, state(5, 1, false, 100));
+			goUnderground(helper, player);
+			at(helper, player, DUSK);
+			NightTracker.sample(player);
+			at(helper, player, DAWN);
+			surface(helper, player);
+			NightTracker.sample(player);
+			at(helper, player, DAWN + 100);
+			assertStage(helper, 1, false, player);
+			helper.assertFalse(Omens.isActive(player), "no omen after a night underground");
+		});
+	}
+
+	@GameTest
+	public void comingBackFromTheNetherBringsTheDuskThatWasMissed(GameTestHelper helper) {
+		withPlayer(helper, player -> {
+			PlayerHorror.set(player, state(5, 1, false, 100));
+			ServerLevel nether = helper.getLevel().getServer().getLevel(Level.NETHER);
+			player.teleportTo(nether, 0.5, 64, 0.5, Set.of(), 0, 0, true);
+			at(helper, player, DUSK);
+			NightTracker.sample(player);
+			assertStage(helper, 1, false, player);
+			Vec3 back = helper.absoluteVec(new Vec3(0.5, 40, 0.5));
+			player.teleportTo(helper.getLevel(), back.x, back.y, back.z, Set.of(), 0, 0, true);
+			NightTracker.sample(player);
+			assertStage(helper, 1, true, player);
+		});
+	}
+
 	@GameTest
 	public void roofedHouseCountsAsSurface(GameTestHelper helper) {
 		// The ground itself is the roof: here it stands far above sea level.

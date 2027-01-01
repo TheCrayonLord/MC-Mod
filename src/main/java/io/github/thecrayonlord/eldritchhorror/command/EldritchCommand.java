@@ -141,6 +141,7 @@ public final class EldritchCommand {
 		}
 		// A dusk they have not had yet would take the omen below as already seen.
 		NightTracker.tick(p);
+		NightTracker.forgoDusk(p);
 		PlayerHorror state = PlayerHorror.get(p);
 		if (state.stage() >= EldritchHorror.config().lastStage()) {
 			return fail(source, Component.translatable(KEY + "omen.last_stage", p.getDisplayName()));

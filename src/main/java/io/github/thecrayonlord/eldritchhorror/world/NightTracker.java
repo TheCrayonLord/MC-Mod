@@ -26,7 +26,8 @@ import net.minecraft.world.level.block.state.BlockState;
  *
  * <p>Each player carries the night they are in the middle of, so a night starts and ends once
  * for them however the time changes, and through death, dimension change and logging out. A
- * player who was away at dusk has it when they arrive.
+ * player who was away at dusk has it when they arrive. What dusk brings waits for a player who is not
+ * on the surface until they are, but not past dawn.
  */
 public final class NightTracker {
 	/** The dark part of Minecraft's day, as times of day. */
@@ -39,6 +40,10 @@ public final class NightTracker {
 	/** The index of the night the player is in the middle of. Absent by day. */
 	private static final AttachmentType<Long> CURRENT_NIGHT = AttachmentRegistry.create(
 			EldritchHorror.id("current_night"), builder -> builder.persistent(Codec.LONG).copyOnDeath());
+
+	/** Present while the dusk of the player's current night has yet to move them through the stages. */
+	private static final AttachmentType<Boolean> DUSK_TO_COME = AttachmentRegistry.create(
+			EldritchHorror.id("dusk_to_come"), builder -> builder.persistent(Codec.BOOL).copyOnDeath());
 
 	private NightTracker() {
 	}
@@ -95,7 +100,10 @@ public final class NightTracker {
 		}
 	}
 
-	/** Records where the player is spending the night they are in the middle of, if any. */
+	/**
+	 * Records where the player is spending the night they are in the middle of, if any. The first time
+	 * that is on the surface, dusk does its work.
+	 */
 	public static void sample(ServerPlayer p) {
 		if (!p.hasAttached(CURRENT_NIGHT)) {
 			return;
@@ -104,6 +112,11 @@ public final class NightTracker {
 		if (p.level().dimension() != Level.OVERWORLD) {
 			state = state.withTicksAdded(0, 0, SAMPLE_INTERVAL);
 		} else if (isOnSurface(p)) {
+			if (p.hasAttached(DUSK_TO_COME)) {
+				p.removeAttached(DUSK_TO_COME);
+				applyDusk(p);
+				state = PlayerHorror.get(p);
+			}
 			state = state.withTicksAdded(SAMPLE_INTERVAL, 0, 0);
 		} else {
 			state = state.withTicksAdded(0, SAMPLE_INTERVAL, 0);
@@ -144,18 +157,24 @@ public final class NightTracker {
 
 	private static void startNight(ServerPlayer p, long index) {
 		p.setAttached(CURRENT_NIGHT, index);
-		applyDusk(p);
-		// So that a night cut short at once still counts for where it was spent.
+		p.setAttached(DUSK_TO_COME, true);
+		// At once, so that a night cut short still counts for where it was spent.
 		sample(p);
 	}
 
+	/** Gives up what the dusk of the player's current night has yet to bring them, if anything. */
+	public static void forgoDusk(ServerPlayer p) {
+		p.removeAttached(DUSK_TO_COME);
+	}
+
+	/** To be called for a player on the surface. */
 	private static void applyDusk(ServerPlayer p) {
 		HorrorConfig config = EldritchHorror.config();
 		PlayerHorror state = PlayerHorror.get(p);
 		int lastStage = config.lastStage();
 
 		StageRules.Advance advance = StageRules.atDusk(state.stage(), state.omenPending(), state.nightCount(),
-				isOnSurface(p), config);
+				true, config);
 		if (advance.stage() >= lastStage) {
 			advance = new StageRules.Advance(lastStage, false);
 		}
@@ -171,6 +190,7 @@ public final class NightTracker {
 				state.sleptThisNight(), EldritchHorror.config());
 		PlayerHorror.set(p, state.withNightCounted(index, weight));
 		p.removeAttached(CURRENT_NIGHT);
+		p.removeAttached(DUSK_TO_COME);
 	}
 
 	/** Anywhere in the Overworld that is not underground, indoors included. */

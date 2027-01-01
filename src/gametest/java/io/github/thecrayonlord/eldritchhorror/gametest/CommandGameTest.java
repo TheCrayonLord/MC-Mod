@@ -165,6 +165,23 @@ public class CommandGameTest {
 		});
 	}
 
+	/** Otherwise surfacing would take the omen as already seen, and begin the next stage the same night. */
+	@GameTest
+	public void omenCommandStandsInForTheDuskStillToCome(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			Vec3 surface = player.position();
+			TestPlayers.moveTo(player, new Vec3(surface.x, helper.getLevel().getMinY() - 1, surface.z));
+			PlayerHorror.set(player, state(5, 1, false, 30));
+			helper.setTime(DUSK);
+			run(helper, "eldritch omen " + name);
+			helper.assertTrue(PlayerHorror.get(player).omenPending(), "omen pending");
+			TestPlayers.moveTo(player, surface);
+			NightTracker.sample(player);
+			helper.assertValueEqual(PlayerHorror.get(player).stage(), 1, "stage after surfacing");
+			helper.assertTrue(PlayerHorror.get(player).omenPending(), "omen still pending");
+		});
+	}
+
 	@GameTest
 	public void omenRefusedByDay(GameTestHelper helper) {
 		withPlayer(helper, (player, name) -> {
