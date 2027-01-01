@@ -70,6 +70,12 @@ public class StrangerGameTest {
 			wall().forEach(pos -> level.setBlockAndUpdate(pos, block.defaultBlockState()));
 		}
 
+		/** Changes the highest layer of the wall, and leaves the two below it. */
+		void topOfWall(Block block) {
+			wall().stream().filter(pos -> pos.getY() == BlockPos.containing(start).getY() + WALL_HEIGHT - 1)
+					.forEach(pos -> level.setBlockAndUpdate(pos, block.defaultBlockState()));
+		}
+
 		/** Has the stranger appear, and returns what was sent. */
 		StrangerPayload appear() {
 			TestPlayers.takeStrangersSentTo(player);
@@ -181,11 +187,7 @@ public class StrangerGameTest {
 		withWall(helper, scene -> {
 			for (int i = 0; i < 20; i++) {
 				StrangerPayload seen = scene.appear();
-				for (double height : new double[] {0.1, 0.9, HEAD}) {
-					helper.assertFalse(StrangerCover.canSee(scene.player, seen.hide(), height),
-							"the hiding spot should be out of sight at height " + height);
-				}
-				helper.assertTrue(StrangerCover.canSee(scene.player, seen.peek(), HEAD), "its head should be in sight");
+				assertHalfHidden(scene, seen, StrangerForm.HAT_AND_COAT);
 				double distance = seen.peek().distanceTo(scene.player.position());
 				helper.assertTrue(distance >= c.strangerMinDistance() && distance <= c.strangerMaxDistance(),
 						"wrong distance: " + distance);
@@ -229,6 +231,79 @@ public class StrangerGameTest {
 					+ scene.player.getGameProfile().name()), "commands.eldritchhorror.stranger.watching", "reply");
 			helper.assertTrue(StrangerDirector.hasSighting(scene.player), "the sighting should be on");
 		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void hidesBehindASingleTrunkFromAnyDirection(GameTestHelper helper) {
+		List<BlockPos> directions = List.of(new BlockPos(0, 0, 30), new BlockPos(30, 0, 0), new BlockPos(21, 0, 21),
+				new BlockPos(-21, 0, 21), new BlockPos(15, 0, 26), new BlockPos(-28, 0, -10));
+		withPlayer(helper, scene -> {
+			for (BlockPos direction : directions) {
+				BlockPos foot = BlockPos.containing(scene.start).offset(direction);
+				List<BlockPos> trunk = BlockPos.betweenClosedStream(foot, foot.above(3)).map(BlockPos::immutable).toList();
+				try {
+					trunk.forEach(pos -> scene.level.setBlockAndUpdate(pos, Blocks.OAK_LOG.defaultBlockState()));
+					scene.player.setYRot((float) Math.toDegrees(Math.atan2(-direction.getX(), direction.getZ())));
+					assertHalfHidden(scene, scene.appear(), StrangerForm.HAT_AND_COAT);
+					StrangerDirector.end(scene.player);
+				} finally {
+					trunk.forEach(pos -> scene.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+				}
+			}
+		});
+	}
+
+	private static void assertHalfHidden(Scene scene, StrangerPayload seen, StrangerForm form) {
+		double head = form.height() - 0.2;
+		scene.helper.assertValueEqual(StrangerForm.values()[seen.form()], form, "form");
+		for (double height : new double[] {0.1, form.height() / 2, head}) {
+			scene.helper.assertFalse(StrangerCover.canSee(scene.player, seen.hide(), height),
+					"the hiding spot should be out of sight at height " + height);
+		}
+		scene.helper.assertTrue(StrangerCover.canSee(scene.player, seen.peek(), head), "its head should be in sight");
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void coverMustBeAsTallAsTheForm(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		withWall(helper, scene -> {
+			setSanity(scene, c.tier2Below() - 1);
+			assertHalfHidden(scene, scene.appear(), StrangerForm.TALL_PALE);
+			scene.topOfWall(Blocks.AIR);
+			helper.assertValueEqual(scene.pass(1), List.of(StrangerPayload.GONE), "sent once the wall is too low");
+			assertNone(scene, "in its tall form behind a wall two blocks high");
+
+			setSanity(scene, c.sanityMax());
+			assertHalfHidden(scene, scene.appear(), StrangerForm.HAT_AND_COAT);
+			StrangerDirector.end(scene.player);
+			scene.topOfWall(Blocks.STONE);
+			assertHalfHidden(scene, scene.appear(), StrangerForm.HAT_AND_COAT);
+		});
+	}
+
+	/** The tall form needs a third block of air, where the others would fit under a low roof. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void spotsNeedRoomForTheForm(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		withWall(helper, scene -> {
+			// Leaves, as anything else would be taken for the top of the land.
+			BlockPos behind = BlockPos.containing(scene.start).offset(0, 2, WALL_DISTANCE + 1);
+			List<BlockPos> roof = BlockPos.betweenClosedStream(behind.offset(-2, 0, 0), behind.offset(3, 0, 1))
+					.map(BlockPos::immutable).toList();
+			try {
+				roof.forEach(pos -> scene.level.setBlockAndUpdate(pos, Blocks.OAK_LEAVES.defaultBlockState()));
+				setSanity(scene, c.tier2Below() - 1);
+				assertNone(scene, "in its tall form under leaves two blocks up");
+				setSanity(scene, c.sanityMax());
+				assertHalfHidden(scene, scene.appear(), StrangerForm.HAT_AND_COAT);
+			} finally {
+				roof.forEach(pos -> scene.level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+			}
+		});
+	}
+
+	private static void setSanity(Scene scene, double sanity) {
+		PlayerHorror.set(scene.player, PlayerHorror.get(scene.player).withSanity(sanity));
 	}
 
 	/** None appears while there is one already. */
@@ -514,7 +589,7 @@ public class StrangerGameTest {
 
 	private static void assertForm(Scene scene, long time, double sanity, StrangerForm form) {
 		scene.helper.setTime(time);
-		PlayerHorror.set(scene.player, PlayerHorror.get(scene.player).withSanity(sanity));
+		setSanity(scene, sanity);
 		scene.helper.assertValueEqual(StrangerForm.values()[scene.appear().form()], form,
 				"form at " + time + " with sanity " + sanity);
 		StrangerDirector.end(scene.player);
@@ -524,7 +599,7 @@ public class StrangerGameTest {
 	public void almostAVillagerNearAVillage(GameTestHelper helper) {
 		int distance = EldritchHorror.config().strangerVillageDistance();
 		withWall(helper, scene -> {
-			// Beyond the wall and to the side, so that it is near the stranger but not in the way.
+			// Beyond the wall and to the side, so that it is not in the way.
 			BlockPos lectern = BlockPos.containing(scene.start).offset(20, 0, WALL_DISTANCE + 10);
 			try {
 				scene.level.setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());

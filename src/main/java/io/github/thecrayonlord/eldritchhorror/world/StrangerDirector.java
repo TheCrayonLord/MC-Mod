@@ -14,7 +14,6 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -43,14 +42,12 @@ public final class StrangerDirector {
 
 	private static final class Sighting {
 		private final StrangerCover.Place place;
-		private final StrangerForm form;
 		private Phase phase = Phase.PEEKING;
 		private int ticksInPhase;
 		private int age;
 
-		private Sighting(StrangerCover.Place place, StrangerForm form) {
+		private Sighting(StrangerCover.Place place) {
 			this.place = place;
-			this.form = form;
 		}
 	}
 
@@ -116,9 +113,9 @@ public final class StrangerDirector {
 		if (hasSighting(p) || !ScreecherDirector.isGoodTarget(p) || ScreecherDirector.isVisitNear(p)) {
 			return false;
 		}
-		Optional<StrangerCover.Place> place = StrangerCover.findCover(p, c);
+		Optional<StrangerCover.Place> place = StrangerCover.findCover(p, form(p, c), c);
 		place.ifPresent(found -> {
-			Sighting sighting = new Sighting(found, form(p, found.peek(), c));
+			Sighting sighting = new Sighting(found);
 			p.setAttached(SIGHTING, sighting);
 			send(p, sighting, StrangerPayload.APPEAR, c);
 		});
@@ -137,12 +134,13 @@ public final class StrangerDirector {
 		}
 	}
 
-	private static StrangerForm form(ServerPlayer p, Vec3 pos, HorrorConfig c) {
+	/** Chosen before the place, as a taller form needs taller cover. So the village is one near the player. */
+	private static StrangerForm form(ServerPlayer p, HorrorConfig c) {
 		ServerLevel level = p.level();
 		// The start of the night, which would otherwise count as night and never as dusk.
 		boolean dusk = NightTracker.isDusk(level, c.strangerDuskTicks());
 		return StrangerForm.choose(NightTracker.isNight(level) && !dusk, dusk,
-				StrangerCover.nearVillage(level, BlockPos.containing(pos), c.strangerVillageDistance()),
+				StrangerCover.nearVillage(level, p.blockPosition(), c.strangerVillageDistance()),
 				SanityModel.tier(PlayerHorror.get(p).sanity(), c), c);
 	}
 
@@ -183,6 +181,6 @@ public final class StrangerDirector {
 
 	private static void send(ServerPlayer p, Sighting s, int action, HorrorConfig c) {
 		ServerPlayNetworking.send(p, new StrangerPayload(action, s.place.peek(), s.place.hide(),
-				s.place.spots().yawToViewer(), s.form.ordinal(), c.strangerSlipTicks()));
+				s.place.spots().yawToViewer(), s.place.form().ordinal(), c.strangerSlipTicks()));
 	}
 }

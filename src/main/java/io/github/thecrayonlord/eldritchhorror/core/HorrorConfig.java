@@ -103,7 +103,7 @@ public record HorrorConfig(
 		int strangerLowSanityTier,
 		/* How long the start of the night counts as dusk, when it looks almost like a villager. */
 		int strangerDuskTicks,
-		/* How near a village, in blocks, it looks almost like a villager. */
+		/* How near a village, in blocks, a player sees it almost like a villager. */
 		int strangerVillageDistance,
 		/* The chance, from 0 to 1, that it comes to a window, and how far from the player the window may be. */
 		double strangerWindowChance,

@@ -33,6 +33,13 @@ class StrangerFormTest {
 	}
 
 	@Test
+	void theTallPaleFormStandsAHeadAboveTheOthers() {
+		assertEquals(1.9, StrangerForm.HAT_AND_COAT.height());
+		assertEquals(1.9, StrangerForm.ALMOST_VILLAGER.height());
+		assertEquals(2.9, StrangerForm.TALL_PALE.height());
+	}
+
+	@Test
 	void theLowSanityTierIsASetting() {
 		JsonObject json = new Gson().toJsonTree(config).getAsJsonObject();
 		json.addProperty("strangerLowSanityTier", 1);

@@ -2,8 +2,10 @@ package io.github.thecrayonlord.eldritchhorror.world;
 
 import io.github.thecrayonlord.eldritchhorror.core.CoverGeometry;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.StrangerForm;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -21,18 +23,18 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** Finds places in the world for the stranger to watch from, and tells what a player can see of them. */
 public final class StrangerCover {
-	/** The heights above its feet, in blocks, that stand for the whole of it. */
+	/** How far above the ground its feet are looked for, and how far below its full height its head is, in blocks. */
 	private static final double FEET = 0.1;
-	private static final double WAIST = 0.9;
-	private static final double HEAD = 1.7;
+	private static final double HEAD_BELOW_TOP = 0.2;
 
 	/**
 	 * A place behind cover.
 	 *
-	 * @param cover the lower of the two blocks that hide it
+	 * @param form the form that it is a place for
+	 * @param cover the lowest of the blocks that hide it
 	 * @param y the height of its feet, in both spots
 	 */
-	public record Place(BlockPos cover, CoverGeometry.Spots spots, int y) {
+	public record Place(StrangerForm form, BlockPos cover, CoverGeometry.Spots spots, int y) {
 		public Vec3 peek() {
 			return new Vec3(spots.peekX(), y, spots.peekZ());
 		}
@@ -40,13 +42,17 @@ public final class StrangerCover {
 		public Vec3 hide() {
 			return new Vec3(spots.hideX(), y, spots.hideZ());
 		}
+
+		private double headHeight() {
+			return form.height() - HEAD_BELOW_TOP;
+		}
 	}
 
 	private StrangerCover() {
 	}
 
-	/** A random place, ahead of the player and at the right distance, where it is half hidden from them. */
-	public static Optional<Place> findCover(ServerPlayer player, HorrorConfig c) {
+	/** A random place, ahead of the player and at the right distance, where this form is half hidden from them. */
+	public static Optional<Place> findCover(ServerPlayer player, StrangerForm form, HorrorConfig c) {
 		RandomSource random = player.getRandom();
 		BlockPos center = player.blockPosition();
 		int reach = c.strangerMaxDistance();
@@ -54,7 +60,7 @@ public final class StrangerCover {
 		List<Place> candidates = Util.toShuffledList(
 				BlockPos.betweenClosedStream(center.offset(-reach, 0, -reach), center.offset(reach, 0, reach))
 						.filter(column -> isAhead(player, column, c))
-						.flatMap(column -> behind(player, column, random.nextBoolean()).stream()), random);
+						.flatMap(column -> behind(player, form, column, random.nextBoolean()).stream()), random);
 		return candidates.stream()
 				.limit(c.strangerSearchTries())
 				.flatMap(place -> List.of(place, otherSide(player, place)).stream())
@@ -73,8 +79,8 @@ public final class StrangerCover {
 		return Mth.degreesDifferenceAbs(player.getYRot(), yaw) <= c.strangerViewAngle();
 	}
 
-	/** The place behind this column, if the column stands as cover on the land there. */
-	private static Optional<Place> behind(ServerPlayer player, BlockPos column, boolean leftSide) {
+	/** The place behind this column, if the column stands as cover for this form on the land there. */
+	private static Optional<Place> behind(ServerPlayer player, StrangerForm form, BlockPos column, boolean leftSide) {
 		ServerLevel level = player.level();
 		CoverGeometry.Spots spots = spotsBehind(player, column, leftSide);
 		BlockPos hide = BlockPos.containing(spots.hideX(), column.getY(), spots.hideZ());
@@ -82,13 +88,14 @@ public final class StrangerCover {
 			return Optional.empty();
 		}
 		int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, hide.getX(), hide.getZ());
-		Place place = new Place(column.atY(y), spots, y);
+		Place place = new Place(form, column.atY(y), spots, y);
 		return coverStands(level, place) ? Optional.of(place) : Optional.empty();
 	}
 
 	private static Place otherSide(ServerPlayer player, Place place) {
-		Place left = new Place(place.cover, spotsBehind(player, place.cover, true), place.y);
-		return left.equals(place) ? new Place(place.cover, spotsBehind(player, place.cover, false), place.y) : left;
+		Place left = new Place(place.form, place.cover, spotsBehind(player, place.cover, true), place.y);
+		return left.equals(place)
+				? new Place(place.form, place.cover, spotsBehind(player, place.cover, false), place.y) : left;
 	}
 
 	private static CoverGeometry.Spots spotsBehind(ServerPlayer player, BlockPos column, boolean leftSide) {
@@ -98,24 +105,28 @@ public final class StrangerCover {
 	private static boolean isHalfHidden(ServerPlayer player, Place place, HorrorConfig c) {
 		ServerLevel level = player.level();
 		return place.peek().closerThan(player.position(), c.strangerMaxDistance())
-				&& canStand(level, place.hide())
-				&& canStand(level, place.peek())
-				&& canSee(player, place.peek(), HEAD)
+				&& canStand(level, place.form, place.hide())
+				&& canStand(level, place.form, place.peek())
+				&& canSee(player, place.peek(), place.headHeight())
 				&& !canSeeHidingSpot(player, place);
 	}
 
-	private static boolean canStand(ServerLevel level, Vec3 feet) {
+	/** How many whole blocks this form is tall: the cover and the air that it needs. */
+	private static int blocksTall(StrangerForm form) {
+		return (int) Math.ceil(form.height());
+	}
+
+	private static boolean canStand(ServerLevel level, StrangerForm form, Vec3 feet) {
 		BlockPos spot = BlockPos.containing(feet);
 		BlockPos floor = spot.below();
 		return level.isLoaded(spot)
 				&& level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)
-				&& level.getBlockState(spot).isAir()
-				&& level.getBlockState(spot.above()).isAir();
+				&& IntStream.range(0, blocksTall(form)).allMatch(up -> level.getBlockState(spot.above(up)).isAir());
 	}
 
-	/** Whether both blocks of the cover are there, whole and not to be seen through. */
+	/** Whether cover as tall as the stranger is there, each block whole and not to be seen through. */
 	static boolean coverStands(ServerLevel level, Place place) {
-		return blocksSight(level, place.cover) && blocksSight(level, place.cover.above());
+		return IntStream.range(0, blocksTall(place.form)).allMatch(up -> blocksSight(level, place.cover.above(up)));
 	}
 
 	private static boolean blocksSight(ServerLevel level, BlockPos pos) {
@@ -125,7 +136,9 @@ public final class StrangerCover {
 	/** Whether the player could see any of it in its hiding spot. */
 	static boolean canSeeHidingSpot(ServerPlayer player, Place place) {
 		Vec3 hide = place.hide();
-		return canSee(player, hide, HEAD) || canSee(player, hide, WAIST) || canSee(player, hide, FEET);
+		return canSee(player, hide, place.headHeight())
+				|| canSee(player, hide, place.form.height() / 2)
+				|| canSee(player, hide, FEET);
 	}
 
 	/**
