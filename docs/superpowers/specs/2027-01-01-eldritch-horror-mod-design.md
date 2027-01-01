@@ -235,9 +235,9 @@ So this step begins with a test in a real world. If the bosses do not cooperate,
 - Sounds and textures must be easy to swap without code changes.
 - Audio: royalty-free, CC0 preferred, altered (slowed, layered, pitch-shifted) so sources are not recognisable. A credits file lists every source and licence.
 
-### 5.10 Rules added after a reviewer's read (all Proposed, none yet seen by Levi)
+### 5.10 Rules added after a reviewer's read
 
-A reviewer read this document as a builder would and found gaps. These are the proposed answers. The ones that change what gets built are repeated under Open questions.
+A reviewer read this document as a builder would and found gaps. Levi has since settled the main ones; what remains Proposed is marked.
 
 - **Sleeping through danger.** Settled by Levi, see the screecher in 5.3. Proposed detail: "nearby" is a set distance in the settings file, and a visit dodged by sleeping comes back sooner.
 - **Whose screecher.** Settled by Levi for now: one, shared. Proposed detail: each visit picks one player to hunt, and anyone nearby sees it and can fight it.
@@ -250,7 +250,7 @@ A reviewer read this document as a builder would and found gaps. These are the p
 
 ## 6. Build order
 
-Each step ends with something playable. Steps 1 to 4 were agreed early; the rest is Proposed, to fit the content added since.
+Each step ends with something playable. Steps 1 to 3 were agreed early; the order from step 4 on is Proposed, to fit the content added since.
 
 1. Night count, stages, omens, hidden sanity, the screecher.
 2. The stranger (all three forms, hiding behind cover, at the window) and night-gaunts.
