@@ -1,0 +1,238 @@
+package io.github.thecrayonlord.eldritchhorror.gametest;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
+import io.github.thecrayonlord.eldritchhorror.world.Omens;
+import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.world.phys.Vec3;
+
+/** Tests of {@code /eldritch}. Any that moves the clock puts it back within the same tick. */
+public class CommandGameTest {
+	private static final long NOON = 6000;
+	private static final long DUSK = 13000;
+
+	/** Collects the replies to a command, as translation keys and their arguments. */
+	private static final class Replies implements CommandSource {
+		private final List<TranslatableContents> received = new ArrayList<>();
+
+		@Override
+		public void sendSystemMessage(Component message) {
+			// A failure arrives wrapped in an empty component that colours it.
+			Component inner = message.getSiblings().isEmpty() ? message : message.getSiblings().getFirst();
+			// The line that points at a mistake in a command is plain text.
+			if (inner.getContents() instanceof TranslatableContents contents) {
+				received.add(contents);
+			}
+		}
+
+		@Override
+		public boolean acceptsSuccess() {
+			return true;
+		}
+
+		@Override
+		public boolean acceptsFailure() {
+			return true;
+		}
+
+		@Override
+		public boolean shouldInformAdmins() {
+			return true;
+		}
+	}
+
+	/** Runs the body for a player on the surface with a name of their own, and for an operator's replies. */
+	private static void withPlayer(GameTestHelper helper, BiConsumer<ServerPlayer, String> body) {
+		String name = "cmd" + UUID.randomUUID().toString().substring(0, 8);
+		ServerPlayer player = TestPlayers.join(helper, new GameProfile(UUID.randomUUID(), name));
+		long before = helper.getLevel().getOverworldClockTime();
+		try {
+			TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(0.5, 40, 0.5)));
+			body.accept(player, name);
+		} finally {
+			helper.setTime(before);
+			TestPlayers.leave(player);
+		}
+		helper.succeed();
+	}
+
+	private static CommandSourceStack source(GameTestHelper helper, Replies replies, PermissionSet permissions) {
+		return helper.getLevel().getServer().createCommandSourceStack()
+				.withSource(replies)
+				.withPermission(permissions);
+	}
+
+	/** Runs the command; false if the game would not accept it from this source. */
+	private static boolean accepts(CommandSourceStack source, String command) {
+		List<Integer> results = new ArrayList<>();
+		// Only a command that gets as far as running reports a result.
+		source.getServer().getCommands().performPrefixedCommand(
+				source.withCallback((success, result) -> results.add(result)), command);
+		return !results.isEmpty();
+	}
+
+	/** Runs the command as an operator and returns the key of its one reply. */
+	private static String run(GameTestHelper helper, String command) {
+		Replies replies = new Replies();
+		helper.assertTrue(accepts(source(helper, replies, LevelBasedPermissionSet.GAMEMASTER), command),
+				"an operator should be able to run " + command);
+		helper.assertValueEqual(replies.received.size(), 1, "replies to " + command);
+		return replies.received.getFirst().getKey();
+	}
+
+	private static void refused(GameTestHelper helper, String command) {
+		helper.assertFalse(accepts(source(helper, new Replies(), LevelBasedPermissionSet.GAMEMASTER), command),
+				command + " should be refused");
+	}
+
+	private static PlayerHorror state(double count, int stage, boolean omenPending, double sanity) {
+		return new PlayerHorror(count, stage, omenPending, sanity, -1, 0, 0, 0, false);
+	}
+
+	@GameTest
+	public void setCountDoesNotSkipOmen(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			helper.setTime(NOON);
+			PlayerHorror.set(player, state(5, 1, true, 30));
+			run(helper, "eldritch count set " + name + " 12");
+			helper.assertValueEqual(PlayerHorror.get(player), state(12, 1, false, 30), "state after count set");
+
+			helper.setTime(DUSK);
+			NightTracker.tick(player);
+			helper.assertValueEqual(PlayerHorror.get(player).stage(), 1, "stage at the next dusk");
+			helper.assertTrue(PlayerHorror.get(player).omenPending(), "that dusk should bring the omen");
+			refused(helper, "eldritch count set " + name + " -1");
+		});
+	}
+
+	@GameTest
+	public void setStageClearsTheOmen(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			int last = EldritchHorror.config().stageThresholds().size() + 1;
+			PlayerHorror.set(player, state(5, 1, true, 30));
+			run(helper, "eldritch stage set " + name + " " + last);
+			helper.assertValueEqual(PlayerHorror.get(player), state(5, last, false, 30), "state after stage set");
+			refused(helper, "eldritch stage set " + name + " 0");
+			refused(helper, "eldritch stage set " + name + " " + (last + 1));
+		});
+	}
+
+	@GameTest
+	public void setSanityStaysInRange(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			double max = EldritchHorror.config().sanityMax();
+			PlayerHorror.set(player, state(5, 1, true, 30));
+			run(helper, "eldritch sanity set " + name + " 0");
+			helper.assertValueEqual(PlayerHorror.get(player), state(5, 1, true, 0), "state after sanity set");
+			run(helper, "eldritch sanity set " + name + " " + max);
+			helper.assertValueEqual(PlayerHorror.get(player).sanity(), max, "sanity");
+			refused(helper, "eldritch sanity set " + name + " -1");
+			refused(helper, "eldritch sanity set " + name + " " + (max + 1));
+		});
+	}
+
+	@GameTest
+	public void omenCommandBringsTheOmen(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			helper.setTime(DUSK);
+			NightTracker.tick(player);
+			helper.assertFalse(Omens.isActive(player), "no omen yet");
+			run(helper, "eldritch omen " + name);
+			helper.assertTrue(PlayerHorror.get(player).omenPending(), "omen pending");
+			helper.assertTrue(Omens.isActive(player), "omen night");
+			helper.assertValueEqual(PlayerHorror.get(player).stage(), 1, "stage");
+
+			int last = EldritchHorror.config().stageThresholds().size() + 1;
+			PlayerHorror.set(player, state(100, last, false, 30));
+			helper.assertValueEqual(run(helper, "eldritch omen " + name),
+					"commands.eldritchhorror.omen.last_stage", "reply at the last stage");
+			helper.assertFalse(PlayerHorror.get(player).omenPending(), "nothing further to foretell");
+		});
+	}
+
+	@GameTest
+	public void omenRefusedByDay(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			helper.setTime(NOON);
+			PlayerHorror.set(player, state(0, 1, false, 30));
+			helper.assertValueEqual(run(helper, "eldritch omen " + name),
+					"commands.eldritchhorror.omen.day", "reply by day");
+			helper.assertFalse(PlayerHorror.get(player).omenPending(), "a stage must not follow without an omen night");
+		});
+	}
+
+	@GameTest
+	public void statusShowsTheHiddenState(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			PlayerHorror.set(player, state(12.25, 3, true, 41.5));
+			Replies replies = new Replies();
+			CommandSourceStack self = player.createCommandSourceStack()
+					.withSource(replies)
+					.withPermission(LevelBasedPermissionSet.GAMEMASTER);
+			helper.assertTrue(accepts(self, "eldritch status"), "status of oneself");
+			helper.assertTrue(accepts(self, "eldritch status " + name), "status by name");
+			helper.assertValueEqual(replies.received.size(), 2, "replies");
+			for (TranslatableContents reply : replies.received) {
+				helper.assertValueEqual(reply.getKey(), "commands.eldritchhorror.status", "reply");
+				Object[] args = reply.getArgs();
+				helper.assertValueEqual(args[1], "12.25", "count");
+				helper.assertValueEqual(args[2], 3, "stage");
+				helper.assertValueEqual(((TranslatableContents) ((Component) args[3]).getContents()).getKey(),
+						"gui.yes", "omen pending");
+				helper.assertValueEqual(args[4], "41.50", "sanity");
+			}
+		});
+	}
+
+	@GameTest
+	public void screecherNotAvailableYet(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			for (String command : List.of("summon " + name, "visit " + name, "dismiss")) {
+				helper.assertValueEqual(run(helper, "eldritch screecher " + command),
+						"commands.eldritchhorror.screecher.unavailable", "reply to " + command);
+			}
+		});
+	}
+
+	@GameTest
+	public void nonOperatorRefused(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			PlayerHorror before = state(5, 1, false, 30);
+			PlayerHorror.set(player, before);
+			List<String> commands = List.of(
+					"eldritch status", "eldritch status " + name,
+					"eldritch count set " + name + " 12", "eldritch stage set " + name + " 3",
+					"eldritch sanity set " + name + " 50", "eldritch omen " + name,
+					"eldritch screecher summon " + name, "eldritch screecher visit " + name,
+					"eldritch screecher dismiss");
+			Replies replies = new Replies();
+			// The player as they are, and one permission level short.
+			List<CommandSourceStack> sources = List.of(
+					player.createCommandSourceStack().withSource(replies),
+					source(helper, replies, LevelBasedPermissionSet.MODERATOR));
+			for (CommandSourceStack source : sources) {
+				for (String command : commands) {
+					helper.assertFalse(accepts(source, command), command + " should be refused");
+				}
+			}
+			helper.assertValueEqual(PlayerHorror.get(player), before, "state");
+			helper.assertTrue(replies.received.stream().noneMatch(reply -> reply.getKey().contains(EldritchHorror.MOD_ID)),
+					"nothing from the mod should be said to them");
+		});
+	}
+}

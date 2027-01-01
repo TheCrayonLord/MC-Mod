@@ -77,6 +77,11 @@ public record HorrorConfig(
 				48);
 	}
 
+	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
+	public int lastStage() {
+		return stageThresholds.size() + 1;
+	}
+
 	/** This config with every unusable value replaced by its default. */
 	public HorrorConfig sanitized() {
 		HorrorConfig d = defaults();

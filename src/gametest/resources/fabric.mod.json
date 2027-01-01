@@ -8,7 +8,8 @@
 		"fabric-gametest": [
 			"io.github.thecrayonlord.eldritchhorror.gametest.LoadGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.NightTrackerGameTest",
-			"io.github.thecrayonlord.eldritchhorror.gametest.SanityGameTest"
+			"io.github.thecrayonlord.eldritchhorror.gametest.SanityGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.CommandGameTest"
 		]
 	},
 	"depends": {

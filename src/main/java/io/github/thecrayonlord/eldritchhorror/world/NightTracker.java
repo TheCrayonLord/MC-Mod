@@ -149,7 +149,7 @@ public final class NightTracker {
 	private static void applyDusk(ServerPlayer p) {
 		HorrorConfig config = EldritchHorror.config();
 		PlayerHorror state = PlayerHorror.get(p);
-		int lastStage = config.stageThresholds().size() + 1;
+		int lastStage = config.lastStage();
 
 		StageRules.Advance advance = StageRules.atDusk(state.stage(), state.omenPending(), state.nightCount(),
 				isOnSurface(p), config);

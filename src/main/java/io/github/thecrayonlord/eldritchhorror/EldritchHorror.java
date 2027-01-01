@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror;
 
+import io.github.thecrayonlord.eldritchhorror.command.EldritchCommand;
 import io.github.thecrayonlord.eldritchhorror.core.ConfigIO;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
@@ -36,6 +37,7 @@ public class EldritchHorror implements ModInitializer {
 		NightTracker.register();
 		Omens.register();
 		SanityTicker.register();
+		EldritchCommand.register();
 		LOG.info("Eldritch Horror initialised");
 	}
 }

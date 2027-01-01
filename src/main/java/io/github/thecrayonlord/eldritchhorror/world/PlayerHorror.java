@@ -59,8 +59,13 @@ public record PlayerHorror(
 		p.setAttached(ATTACHMENT, v);
 	}
 
-	PlayerHorror withAdvance(StageRules.Advance advance) {
+	public PlayerHorror withAdvance(StageRules.Advance advance) {
 		return new PlayerHorror(nightCount, advance.stage(), advance.omenPending(), sanity, lastCountedNight,
+				surfaceTicks, undergroundTicks, otherDimTicks, sleptThisNight);
+	}
+
+	public PlayerHorror withNightCount(double newCount) {
+		return new PlayerHorror(newCount, stage, omenPending, sanity, lastCountedNight,
 				surfaceTicks, undergroundTicks, otherDimTicks, sleptThisNight);
 	}
 
@@ -69,7 +74,7 @@ public record PlayerHorror(
 				surfaceTicks + surface, undergroundTicks + underground, otherDimTicks + otherDim, sleptThisNight);
 	}
 
-	PlayerHorror withSanity(double newSanity) {
+	public PlayerHorror withSanity(double newSanity) {
 		return new PlayerHorror(nightCount, stage, omenPending, newSanity, lastCountedNight,
 				surfaceTicks, undergroundTicks, otherDimTicks, sleptThisNight);
 	}
