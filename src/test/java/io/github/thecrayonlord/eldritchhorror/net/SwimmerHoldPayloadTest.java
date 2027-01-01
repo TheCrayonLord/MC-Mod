@@ -31,6 +31,11 @@ class SwimmerHoldPayloadTest {
 	}
 
 	@Test
+	void liftsNobody() {
+		assertEquals(0, HOLD.step(new Vec3(10, 48, 10)).y);
+	}
+
+	@Test
 	void freeHoldsNobody() {
 		assertTrue(HOLD.holds());
 		assertFalse(SwimmerHoldPayload.FREE.holds());

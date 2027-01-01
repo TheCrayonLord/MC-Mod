@@ -91,6 +91,17 @@ public final class DeepWater {
 		return OptionalDouble.empty();
 	}
 
+	/** Whether there is nothing but water that one can be in on the straight way between these places. */
+	public static boolean isWaterBetween(ServerLevel level, Vec3 from, Vec3 to) {
+		int steps = Math.max(1, (int) Math.ceil(from.distanceTo(to) / 0.25));
+		for (int i = 0; i <= steps; i++) {
+			if (!isWater(level, from.lerp(to, (double) i / steps))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** Whether there is water here that one can be in. */
 	public static boolean isWater(ServerLevel level, Vec3 place) {
 		BlockPos pos = BlockPos.containing(place);

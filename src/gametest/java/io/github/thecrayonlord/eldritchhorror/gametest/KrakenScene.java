@@ -29,6 +29,7 @@ import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
@@ -38,19 +39,24 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A stretch of deep ocean, for tests of the kraken: a {@link GauntScene} on land that no other test uses, with a
@@ -186,7 +192,12 @@ final class KrakenScene {
 
 	/** Has the player tread water here, in blocks from the middle, with their head out of it. */
 	void swim(ServerPlayer swimmer, double x, double z) {
-		TestPlayers.moveTo(swimmer, scene.start.add(x, TREADING, z));
+		dive(swimmer, x, TREADING, z);
+	}
+
+	/** Has the player swim with their feet here. */
+	void dive(ServerPlayer swimmer, double x, double y, double z) {
+		TestPlayers.moveTo(swimmer, scene.start.add(x, y, z));
 		swimmer.connection.resetPosition();
 		swimmer.connection.tick();
 		read(swimmer);
@@ -226,6 +237,41 @@ final class KrakenScene {
 		KrakenAttack attack = rise(c);
 		helper.assertTrue(passUntil(c.krakenStirSeconds() + 1, () -> !tentacles().isEmpty()), "tentacles should rise");
 		return attack;
+	}
+
+	/**
+	 * Has the player look straight at the nearest part of the tentacle and strike what the game finds there, as their
+	 * client does, if their weapon is ready. False if that is not the tentacle.
+	 */
+	boolean aimAndStrike(ServerPlayer striker, KrakenTentacleEntity tentacle) {
+		AABB box = tentacle.getBoundingBox();
+		Vec3 eye = striker.getEyePosition();
+		Vec3 way = new Vec3(tentacle.getX(), Math.clamp(eye.y, box.minY, box.maxY), tentacle.getZ()).subtract(eye);
+		striker.setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)));
+		striker.setYHeadRot(striker.getYRot());
+		striker.setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
+		EntityHitResult hit = pick(striker);
+		if (hit == null || hit.getEntity() != tentacle) {
+			return false;
+		}
+		if (striker.getAttackStrengthScale(0) >= 1) {
+			striker.connection.handleAttack(new ServerboundAttackPacket(hit.getEntity().getId()));
+		}
+		return true;
+	}
+
+	/** What the game's client does in its LocalPlayer.pick, which is not there on a server. */
+	private static @Nullable EntityHitResult pick(ServerPlayer striker) {
+		double range = Math.max(striker.blockInteractionRange(), striker.entityInteractionRange());
+		Vec3 from = striker.getEyePosition();
+		HitResult block = striker.pick(range, 1, false);
+		if (block.getType() != HitResult.Type.MISS) {
+			range = block.getLocation().distanceTo(from);
+		}
+		Vec3 way = striker.getViewVector(1).scale(range);
+		EntityHitResult hit = ProjectileUtil.getEntityHitResult(striker, from, from.add(way),
+				striker.getBoundingBox().expandTowards(way).inflate(1), EntitySelector.CAN_BE_PICKED, range * range);
+		return hit != null && hit.getLocation().closerThan(from, striker.entityInteractionRange()) ? hit : null;
 	}
 
 	KrakenAttack attack() {
@@ -349,6 +395,10 @@ final class KrakenScene {
 		Swimmer swimmer = new Swimmer(player, step, heedsTheServer, latency);
 		swimmers.add(swimmer);
 		return swimmer;
+	}
+
+	void stop(Swimmer swimmer) {
+		swimmers.remove(swimmer);
 	}
 
 	/** The client of a player in the water. */

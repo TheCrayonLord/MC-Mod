@@ -9,6 +9,9 @@ import com.geckolib.util.GeckoLibUtil;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -31,6 +34,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -73,6 +77,8 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	 * half its width and 3 blocks of reach leave 0.7. The rest is for a boat that drifted a little before it was held.
 	 */
 	private static final float PICK_RADIUS = 1;
+	/** More than one ever stands over its own place, with a swimmer as far down as the settings allow. */
+	private static final int TALLEST = 64;
 	/** How long it takes from one thing that it is seen to do to the next. */
 	private static final int BLEND_TICKS = 8;
 	private static final int BLEND_TICKS_WHEN_CUT = 2;
@@ -171,6 +177,15 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	public void stand(Vec3 place, double surface) {
 		setPos(place);
 		entityData.set(HEIGHT, (float) Math.max(0, surface - place.y));
+	}
+
+	/** Adds to what the game found in an area those that reach up into it from farther down than it looks. */
+	public static List<Entity> withTallOnes(List<Entity> found, Level level, @Nullable Entity except, AABB area,
+			Predicate<Entity> matching) {
+		List<KrakenTentacleEntity> tall = level.getEntitiesOfClass(KrakenTentacleEntity.class,
+				area.expandTowards(0, -TALLEST, 0), tentacle -> tentacle != except
+						&& tentacle.getBoundingBox().intersects(area) && matching.test(tentacle) && !found.contains(tentacle));
+		return tall.isEmpty() ? found : Stream.concat(found.stream(), tall.stream()).toList();
 	}
 
 	@Override

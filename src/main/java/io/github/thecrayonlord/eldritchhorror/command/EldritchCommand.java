@@ -219,6 +219,7 @@ public final class EldritchCommand {
 				DeepOneDirector.grudge(p), Math.ceilDiv(DeepOneDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
 		return reply(source, Component.translatable(KEY + "status.kraken", p.getDisplayName(),
 				Math.ceilDiv(KrakenDirector.ticksUntilNext(p), TICKS_PER_SECOND),
+				Math.ceilDiv(KrakenDirector.ticksUntilTaken(p), TICKS_PER_SECOND),
 				Math.ceilDiv(KrakenDirector.graceLeft(p), TICKS_PER_SECOND)));
 	}
 

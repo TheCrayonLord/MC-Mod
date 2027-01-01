@@ -33,8 +33,8 @@ class KrakenRulesTest {
 
 	@Test
 	void comesForASwimmerOnDeepOcean() {
-		assertTrue(KrakenRules.mayTakeSwimmer(true, false, true, true, 20, false, false, false, false, C));
-		assertFalse(KrakenRules.mayTakeSwimmer(true, false, true, true, 19, false, false, false, false, C));
+		assertTrue(KrakenRules.mayTakeSwimmer(true, false, true, true, 20, 1.5, false, false, false, false, C));
+		assertFalse(KrakenRules.mayTakeSwimmer(true, false, true, true, 19, 1.5, false, false, false, false, C));
 	}
 
 	@ParameterizedTest
@@ -49,8 +49,14 @@ class KrakenRulesTest {
 			"true, false, true, true, false, false, false, true"})
 	void anyOneThingKeepsItFromASwimmer(boolean inOpenWater, boolean riding, boolean overworld, boolean oceanBiome,
 			boolean inGrace, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful) {
-		assertFalse(KrakenRules.mayTakeSwimmer(inOpenWater, riding, overworld, oceanBiome, 20, inGrace, encounterNear,
+		assertFalse(KrakenRules.mayTakeSwimmer(inOpenWater, riding, overworld, oceanBiome, 20, 1.5, inGrace, encounterNear,
 				creativeOrSpectator, peaceful, C));
+	}
+
+	@Test
+	void leavesAloneThoseWhoAreFartherDownThanItPulls() {
+		assertTrue(KrakenRules.mayTakeSwimmer(true, false, true, true, 20, 12, false, false, false, false, C));
+		assertFalse(KrakenRules.mayTakeSwimmer(true, false, true, true, 20, 12.01, false, false, false, false, C));
 	}
 
 	@Test

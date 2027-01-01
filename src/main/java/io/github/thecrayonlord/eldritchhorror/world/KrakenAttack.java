@@ -4,6 +4,7 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.End;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenRules;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.net.BoatHoldPayload;
@@ -74,12 +75,7 @@ public final class KrakenAttack implements KrakenVisit {
 	/** Those whom something other than their own feet took out of the boat since the last tick. */
 	private final Set<UUID> takenAway = new HashSet<>();
 	private boolean boatTakenAway;
-	/** Those who got out of the boat while it was held, and have not been in the water since. */
-	private final Set<UUID> jumped = new HashSet<>();
-	/** Those of them who have been taken. Each lasts as long as it does, even if the boat is crushed before that. */
-	private final List<SwimmerAttack> swimmers = new ArrayList<>();
-	/** Everyone who was ever one of them, as nobody is taken twice. */
-	private final Set<UUID> taken = new HashSet<>();
+	private final KrakenJumpers jumpers;
 	/** What the client of each player in the boat was last told, unless that is that the boat is free. */
 	private final Map<UUID, Float> told = new HashMap<>();
 
@@ -184,6 +180,7 @@ public final class KrakenAttack implements KrakenVisit {
 		this.boat = boat;
 		this.c = c;
 		this.tether = new BoatTether(boat);
+		this.jumpers = new KrakenJumpers(level);
 		this.shade = new KrakenShade(level, boat.getYRot(), c);
 		this.ringAt = boat.position();
 		this.waterline = boat.getY();
@@ -197,7 +194,7 @@ public final class KrakenAttack implements KrakenVisit {
 
 	/** Those who jumped out of the boat and are held under water. */
 	public List<SwimmerAttack> swimmers() {
-		return List.copyOf(swimmers);
+		return jumpers.held();
 	}
 
 	@Override
@@ -212,7 +209,7 @@ public final class KrakenAttack implements KrakenVisit {
 
 	@Override
 	public boolean isFor(ServerPlayer p) {
-		return p.getVehicle() == boat || swimmers.stream().anyMatch(swimmer -> swimmer.isFor(p));
+		return p.getVehicle() == boat || swimmers().stream().anyMatch(swimmer -> swimmer.isFor(p));
 	}
 
 	public KrakenEncounter.State state() {
@@ -221,7 +218,7 @@ public final class KrakenAttack implements KrakenVisit {
 
 	@Override
 	public boolean isOver() {
-		return isBoatDone() && swimmers.isEmpty();
+		return isBoatDone() && swimmers().isEmpty();
 	}
 
 	private boolean isBoatDone() {
@@ -230,7 +227,7 @@ public final class KrakenAttack implements KrakenVisit {
 
 	@Override
 	public void onLeave(ServerPlayer p) {
-		swimmers.forEach(swimmer -> swimmer.onLeave(p));
+		swimmers().forEach(swimmer -> swimmer.onLeave(p));
 		if (riders.contains(p.getUUID()) || graced.contains(p.getUUID())) {
 			KrakenDirector.startGrace(p, c);
 		}
@@ -247,7 +244,13 @@ public final class KrakenAttack implements KrakenVisit {
 
 	@Override
 	public void onMoved(ServerPlayer p) {
-		swimmers.forEach(swimmer -> swimmer.onMoved(p));
+		swimmers().forEach(swimmer -> swimmer.onMoved(p));
+	}
+
+	/** The boat itself is no danger to anyone, and is held again once the game goes on. */
+	@Override
+	public void onFrozen() {
+		jumpers.end();
 	}
 
 	@Override
@@ -256,8 +259,7 @@ public final class KrakenAttack implements KrakenVisit {
 			end();
 			return;
 		}
-		swimmers.forEach(SwimmerAttack::tick);
-		swimmers.removeIf(SwimmerAttack::isOver);
+		jumpers.tick();
 		if (!isBoatDone()) {
 			tickBoat();
 		}
@@ -313,8 +315,7 @@ public final class KrakenAttack implements KrakenVisit {
 
 	@Override
 	public void end() {
-		swimmers.forEach(SwimmerAttack::end);
-		swimmers.clear();
+		jumpers.end();
 		if (!isBoatDone()) {
 			graced.addAll(riders);
 			state = escaped();
@@ -343,7 +344,7 @@ public final class KrakenAttack implements KrakenVisit {
 				.filter(id -> !now.contains(id) && (boat.isRemoved() || isLost(id))).toList();
 		graced.addAll(lost);
 		if (!boat.isRemoved()) {
-			riders.stream().filter(id -> !now.contains(id) && !lost.contains(id)).forEach(jumped::add);
+			riders.stream().filter(id -> !now.contains(id) && !lost.contains(id)).forEach(jumpers::add);
 		}
 		riders = now;
 		takenAway.clear();
@@ -398,34 +399,26 @@ public final class KrakenAttack implements KrakenVisit {
 
 	/* Those who jump out of it */
 
-	/** As soon as they are in the water. By then the boat is held, so there is no warning. */
 	private void takeThoseWhoJumped() {
 		if (state.phase() == Phase.STIRRING || holding() == 0) {
-			jumped.clear();
-			return;
+			jumpers.forgetThoseWhoJumped();
+		} else {
+			jumpers.takeThoseInTheWater(this::take);
 		}
-		jumped.removeIf(id -> {
-			ServerPlayer p = player(id);
-			return p == null || p.isPassenger() || !p.isAlive() || p.level() != level
-					|| taken.contains(id) || take(p);
-		});
 	}
 
-	/** False if they are not in the water yet, or no tentacle is near that holds nobody else. */
-	private boolean take(ServerPlayer p) {
+	/** By the nearest tentacle that holds nobody else. None if they are not in the water, or none can hold them. */
+	private Optional<SwimmerAttack> take(ServerPlayer p) {
 		OptionalDouble surface = DeepWater.openSurfaceOver(level, p.position());
-		if (surface.isEmpty() || p.isCreative() || p.isSpectator()) {
-			return false;
+		if (surface.isEmpty() || KrakenRules.isTooDeep(surface.getAsDouble() - p.getY(), c)) {
+			return Optional.empty();
 		}
-		Optional<Arm> nearest = arms.stream()
-				.filter(arm -> arm.isUp() && arm.swimmer == null && arm.distanceTo(p) <= c.krakenReach())
-				.min(Comparator.comparingDouble(arm -> arm.distanceTo(p)));
-		nearest.ifPresent(arm -> {
-			arm.swimmer = new SwimmerAttack(p, surface.getAsDouble(), arm.tentacle, c);
-			swimmers.add(arm.swimmer);
-			taken.add(p.getUUID());
-		});
-		return nearest.isPresent();
+		double top = surface.getAsDouble();
+		return arms.stream()
+				.filter(arm -> arm.isUp() && arm.swimmer == null && arm.distanceTo(p) <= c.krakenReach()
+						&& SwimmerAttack.canTake(p, top, arm.tentacle.position(), c))
+				.min(Comparator.comparingDouble(arm -> arm.distanceTo(p)))
+				.map(arm -> arm.swimmer = new SwimmerAttack(p, top, arm.tentacle, c));
 	}
 
 	/* The tentacles */

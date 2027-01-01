@@ -56,13 +56,19 @@ public final class KrakenDirector {
 	public static void register() {
 		ServerTickEvents.END_SERVER_TICK.register(KrakenDirector::tickAll);
 		// After the boats have moved, and before the game takes note of where each rider's vehicle is.
-		ServerTickEvents.END_LEVEL_TICK.register(level -> {
-			if (level.tickRateManager().runsNormally()) {
-				tickAttacks(level);
-			}
-		});
+		ServerTickEvents.END_LEVEL_TICK.register(KrakenDirector::tickLevel);
 		// Before they are saved. By the time the encounter is seen to have lost them, they have gone.
 		ServerPlayerEvents.LEAVE.register(p -> visits(p.level()).forEach(visit -> visit.onLeave(p)));
+	}
+
+	/** To be called every tick, also while the game is frozen. */
+	public static void tickLevel(ServerLevel level) {
+		if (level.tickRateManager().runsNormally()) {
+			tickAttacks(level);
+		} else {
+			visits(level).forEach(KrakenVisit::onFrozen);
+			forgetThoseOver(level);
+		}
 	}
 
 	private static void tickAll(MinecraftServer server) {
@@ -167,31 +173,32 @@ public final class KrakenDirector {
 	private static boolean mayTake(ServerPlayer p, boolean inGrace, HorrorConfig c) {
 		// Asked every tick for everyone, so what takes longest to find out comes last.
 		return !inGrace && !p.isPassenger() && p.isInWater() && p.isAlive()
-				&& mayTake(p, nearest(p.level(), p.position(), c).isPresent(), p.isCreative() || p.isSpectator(),
+				&& mayTake(p, false, nearest(p.level(), p.position(), c).isPresent(), p.isCreative() || p.isSpectator(),
 						p.level().getDifficulty() == Difficulty.PEACEFUL, c);
 	}
 
-	private static boolean mayTake(ServerPlayer p, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful,
-			HorrorConfig c) {
+	private static boolean mayTake(ServerPlayer p, boolean atAnyDepth, boolean encounterNear, boolean creativeOrSpectator,
+			boolean peaceful, HorrorConfig c) {
 		ServerLevel level = p.level();
 		OptionalDouble surface = DeepWater.openSurfaceOver(level, p.position());
 		// Within the highest block of the water, where a boat would float.
 		double afloat = surface.orElse(p.getY()) - 0.01;
+		double feetBelowSurface = atAnyDepth ? 0 : surface.orElse(p.getY()) - p.getY();
 		return KrakenRules.mayTakeSwimmer(surface.isPresent(), p.isPassenger(),
 				level.dimension() == Level.OVERWORLD,
 				DeepWater.isOcean(level, BlockPos.containing(p.getX(), afloat, p.getZ())),
 				DeepWater.depthBelow(level, p.getX(), afloat, p.getZ(), c.krakenMinDepth()),
-				false, encounterNear, creativeOrSpectator, peaceful, c);
+				feetBelowSurface, false, encounterNear, creativeOrSpectator, peaceful, c);
 	}
 
 	static boolean isSwimmingOnItsWaters(ServerPlayer p, HorrorConfig c) {
-		return p.isAlive() && mayTake(p, false, false, false, c);
+		return p.isAlive() && mayTake(p, false, false, false, false, c);
 	}
 
-	/** Whether the player is where the kraken comes, in a boat or swimming, whatever else may keep it away now. */
+	/** Whether the player is where the kraken comes, in a boat or swimming at any depth, whatever else may keep it away. */
 	public static boolean isOnItsWaters(ServerPlayer p) {
 		HorrorConfig c = EldritchHorror.config();
-		return p.isAlive() && mayCome(p, false, false, false, false, c) || isSwimmingOnItsWaters(p, c);
+		return p.isAlive() && mayCome(p, false, false, false, false, c) || p.isAlive() && mayTake(p, true, false, false, false, c);
 	}
 
 	/* The encounters */
@@ -199,7 +206,7 @@ public final class KrakenDirector {
 	/**
 	 * Has the kraken come at once for the boat that this player is in, whoever they are, or for them if they swim,
 	 * however lately it came. False if they are not on deep ocean, if there is an encounter near already, or in
-	 * Peaceful. A swimmer in creative mode is left alone too, as it could not hold them.
+	 * Peaceful. A swimmer in creative mode is left alone too, as it could not hold them, and so is one too far down.
 	 */
 	public static boolean rise(ServerPlayer p) {
 		return rise(p, EldritchHorror.config());

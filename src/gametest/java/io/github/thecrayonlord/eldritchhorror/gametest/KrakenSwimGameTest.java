@@ -26,6 +26,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.TickRateManager;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -115,12 +116,64 @@ public class KrakenSwimGameTest {
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void holdsForAsLongAsSet(GameTestHelper helper) {
 		KrakenScene.run(helper, POOL, sea -> {
+			breatheWater(sea.player);
 			SwimmerAttack grab = sea.pull(C);
+			sea.player.setAirSupply(10);
 			sea.pass(C.krakenHoldSeconds() * TICKS_PER_SECOND - 1);
 			helper.assertFalse(grab.isOver(), "it should not let go sooner");
 			sea.tick();
 			helper.assertValueEqual(grab.state().end(), End.LET_GO, "how it ended");
 		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void letsGoOfOneWhoHasNoAirLeft(GameTestHelper helper) {
+		KrakenScene.run(helper, POOL, sea -> {
+			SwimmerAttack grab = sea.pull(C);
+			sea.pass(20);
+			sea.player.setAirSupply(50);
+			sea.pass(40);
+			helper.assertFalse(grab.isOver(), "it should hold them while they have air");
+			helper.assertTrue(sea.passUntil(2, grab::isOver), "it should let go once they have none");
+			helper.assertValueEqual(grab.state().end(), End.LET_GO, "how it ended");
+			int air = sea.player.getAirSupply();
+			helper.assertTrue(air <= 0 && air >= -1, "it should be at once, and not with " + air);
+			helper.assertValueEqual(sea.player.getHealth(), sea.player.getMaxHealth(), "health");
+			assertGraceBegan(sea, sea.player);
+		});
+	}
+
+	/** Else the air of a held player would run down, and nothing could free them. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void letsGoWhileTheGameIsFrozen(GameTestHelper helper) {
+		KrakenScene.run(helper, POOL, sea -> {
+			sea.pull(C);
+			freezeForATick(sea);
+			helper.assertTrue(sea.isOver(), "it should be over");
+			sea.pass(1);
+			assertToldThatTheyAreFree(sea);
+			assertGraceBegan(sea, sea.player);
+			sea.assertNothingLeft("once frozen");
+
+			AbstractBoat boat = sea.boatWithPlayer();
+			KrakenAttack attack = sea.riseToTheSurface(C);
+			freezeForATick(sea);
+			helper.assertValueEqual(attack.state().phase(), Phase.RISING, "what becomes of one for a boat");
+			helper.assertFalse(boat.isRemoved(), "the boat should be there");
+		});
+	}
+
+	private static void freezeForATick(KrakenScene sea) {
+		TickRateManager rate = sea.level.tickRateManager();
+		rate.setFrozen(true);
+		// It heeds that from its own next tick on.
+		rate.tick();
+		try {
+			KrakenDirector.tickLevel(sea.level);
+		} finally {
+			rate.setFrozen(false);
+			rate.tick();
+		}
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
@@ -169,15 +222,7 @@ public class KrakenSwimGameTest {
 			sea.pass(70);
 			assertAt(sea, BOTTOM, "once pulled down");
 			KrakenTentacleEntity tentacle = sea.tentacles().getFirst();
-			double off = Math.sqrt(tentacle.getBoundingBox().inflate(tentacle.getPickRadius())
-					.distanceToSqr(sea.player.getEyePosition()));
-			helper.assertTrue(off > 0 && off < sea.player.entityInteractionRange(), "it is " + off + " off");
-			helper.assertTrue(sea.passUntil(6, () -> {
-				if (sea.player.getAttackStrengthScale(0) >= 1 && tentacle.isPickable()) {
-					sea.player.attack(tentacle);
-				}
-				return grab.isOver();
-			}), "they should cut themselves free in time");
+			strikeUntilCut(sea, sea.player, tentacle, grab);
 			helper.assertValueEqual(grab.state().end(), End.CUT, "how it ended");
 			assertAt(sea, BOTTOM, "when released");
 			assertGraceBegan(sea, sea.player);
@@ -192,28 +237,51 @@ public class KrakenSwimGameTest {
 		});
 	}
 
+	/** Aimed at as by a client, and not only once it is known that it is there. */
+	private static void strikeUntilCut(KrakenScene sea, ServerPlayer striker, KrakenTentacleEntity tentacle,
+			SwimmerAttack grab) {
+		sea.helper.assertTrue(sea.passUntil(6, () -> {
+			sea.helper.assertTrue(grab.isOver() || sea.aimAndStrike(striker, tentacle), "they should find it where they aim");
+			return grab.isOver();
+		}), "they should cut it in time");
+		sea.helper.assertValueEqual(grab.state().end(), End.CUT, "how it ended");
+	}
+
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void aFriendInABoatCanCutIt(GameTestHelper helper) {
-		KrakenScene.run(helper, DEEP, sea -> {
-			ServerPlayer friend = sea.scene.join(sea.scene.start.add(0, 0, 12), 1);
-			sea.pull(DEFAULTS);
+		cutByAFriend(helper, DEEP, DEFAULTS);
+	}
+
+	/** So deep that the game does not look for it from the surface by itself. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aFriendInABoatCanCutOneThatHoldsSomeoneFarDown(GameTestHelper helper) {
+		cutByAFriend(helper, 36, StrangerScene.configWith("""
+				{"krakenPullDepth": 32, "krakenPullSpeed": 1}"""));
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void oneHeldFarDownCanCutIt(GameTestHelper helper) {
+		KrakenScene.run(helper, 36, sea -> {
+			sea.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+			SwimmerAttack grab = sea.pull(StrangerScene.configWith("""
+					{"krakenPullDepth": 32, "krakenPullSpeed": 1}"""));
 			sea.pass(70);
-			assertAt(sea, BOTTOM, "once pulled down");
+			strikeUntilCut(sea, sea.player, sea.tentacles().getFirst(), grab);
+		});
+	}
+
+	private static void cutByAFriend(GameTestHelper helper, int depth, HorrorConfig c) {
+		KrakenScene.run(helper, depth, sea -> {
+			ServerPlayer friend = sea.scene.join(sea.scene.start.add(0, 0, 12), 1);
+			sea.pull(c);
+			sea.pass(70);
+			assertAt(sea, WATERLINE - c.krakenPullDepth(), "once pulled down");
 			KrakenTentacleEntity tentacle = sea.tentacles().getFirst();
 			Vec3 at = tentacle.position().subtract(sea.scene.start);
 			sea.board(friend, sea.boat(EntityTypes.OAK_BOAT, at.x * 0.6, at.z * 0.6));
-			double off = Math.sqrt(tentacle.getBoundingBox().inflate(tentacle.getPickRadius())
-					.distanceToSqr(friend.getEyePosition()));
-			helper.assertTrue(off < friend.entityInteractionRange(), "it is " + off + " from the one in the boat");
 			helper.assertValueEqual(KrakenDirector.visits(sea.level).size(), 1, "encounters");
 			friend.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_AXE));
-			SwimmerAttack grab = sea.grab();
-			helper.assertTrue(sea.passUntil(6, () -> {
-				if (friend.getAttackStrengthScale(0) >= 1 && tentacle.isPickable()) {
-					friend.attack(tentacle);
-				}
-				return grab.isOver();
-			}), "the friend should cut it");
+			strikeUntilCut(sea, friend, tentacle, sea.grab());
 			helper.assertValueEqual(KrakenDirector.graceLeft(friend), 0, "grace of the friend");
 		});
 	}
@@ -257,6 +325,114 @@ public class KrakenSwimGameTest {
 			sea.tick();
 			helper.assertValueEqual(grab.state().end(), End.LET_GO, "how it ended");
 		});
+	}
+
+	/* Where it takes them */
+
+	/** The kraken takes what swims at the top, and leaves those alone who look about on the sea bed. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void leavesDiversAlone(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			sea.dive(sea.player, 0, BOTTOM - 0.05, 0);
+			assertRuns(sea, false, "below the depth that it pulls to");
+			sea.dive(sea.player, 0, BOTTOM + 0.05, 0);
+			assertRuns(sea, true, "above it");
+
+			breatheWater(sea.player);
+			helper.assertTrue(KrakenDirector.rise(sea.player), "it should come");
+			SwimmerAttack grab = sea.grab();
+			sea.pass(40);
+			sea.dive(sea.player, 0, BOTTOM - 2, 0);
+			helper.assertTrue(sea.passUntil(2, grab::isOver), "diving in the warning should end it");
+			sea.assertNothingLeft("with the swimmer far down");
+		});
+	}
+
+	/** One who is on their way down goes on until their client hears of it, and is not brought back up. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void liftsNobody(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			for (double from : new double[] {TREADING, -4, BOTTOM + 0.3}) {
+				breatheWater(sea.player);
+				sea.dive(sea.player, 0, from, 0);
+				helper.assertTrue(KrakenDirector.rise(sea.player), "it should come");
+				SwimmerAttack grab = sea.grab();
+				sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND - 1);
+				KrakenScene.Swimmer client = sea.swimBy(sea.player, new Vec3(0, -0.15, 0), true, 5);
+				double before = height(sea);
+				for (int i = 0; i < 120; i++) {
+					sea.tick();
+					helper.assertTrue(height(sea) <= before + 1e-6, "they were lifted from " + before + " to " + height(sea));
+					before = height(sea);
+				}
+				helper.assertFalse(grab.isOver(), "it should hold them");
+				helper.assertValueEqual(client.corrections, 0, "corrections");
+				helper.assertTrue(before <= BOTTOM + 0.05, "they should be down, and are at " + before);
+				client.step = Vec3.ZERO;
+				KrakenDirector.end(grab);
+				sea.pass(40);
+				sea.stop(client);
+			}
+		});
+	}
+
+	/** With rock on three sides. Whichever way the tentacle comes, they must be able to strike it. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void comesWhereTheSwimmerCanStrikeIt(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			sea.fill(2, SURFACE - DEEP + 1, -8, 2, SURFACE - 4, 8, Blocks.STONE);
+			sea.fill(-8, SURFACE - DEEP + 1, -3, 1, SURFACE - 4, -3, Blocks.STONE);
+			sea.fill(-8, SURFACE - DEEP + 1, 3, 1, SURFACE - 4, 3, Blocks.STONE);
+			breatheWater(sea.player);
+			sea.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+			for (int i = 0; i < 5; i++) {
+				SwimmerAttack grab = sea.pull(DEFAULTS);
+				sea.pass(70);
+				assertAt(sea, BOTTOM, "once pulled down");
+				strikeUntilCut(sea, sea.player, sea.tentacles().getFirst(), grab);
+				sea.pass(50);
+				sea.stop(sea.client);
+			}
+		});
+	}
+
+	/** Above a shaft in a shallow bed, where the tentacle would have to go down through the rock. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void doesNotComeThroughRock(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			shaft(sea);
+			SwimmerAttack grab = sea.riseForSwimmer(DEFAULTS);
+			sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND + 1);
+			helper.assertTrue(grab.isOver(), "it has no way to come");
+			helper.assertValueEqual(sea.tentacles().size(), 0, "tentacles");
+			helper.assertValueEqual(KrakenDirector.graceLeft(sea.player), 0, "grace, as nothing came of it");
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void takesNobodyOutOfABoatThroughRock(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			shaft(sea);
+			AbstractBoat boat = sea.boatWithPlayer();
+			KrakenAttack attack = sea.riseToTheSurface(C);
+			sea.pass(60);
+			sea.player.stopRiding();
+			sea.swim(sea.player, 1, 1);
+			helper.assertTrue(sea.passUntil(20, () -> {
+				helper.assertValueEqual(attack.swimmers().size(), 0, "those who are taken");
+				return boat.isRemoved();
+			}), "the boat should be crushed all the same");
+		});
+	}
+
+	/** Leaves water of any depth only within 1 block of the middle, and 5 blocks of it elsewhere. */
+	private static void shaft(KrakenScene sea) {
+		int bottom = SURFACE - DEEP + 1;
+		int top = SURFACE - 5;
+		sea.fill(-8, bottom, -8, -2, top, 8, Blocks.STONE);
+		sea.fill(2, bottom, -8, 8, top, 8, Blocks.STONE);
+		sea.fill(-1, bottom, -8, 1, top, -2, Blocks.STONE);
+		sea.fill(-1, bottom, 2, 1, top, 8, Blocks.STONE);
 	}
 
 	/* Not into the floor */
@@ -526,14 +702,20 @@ public class KrakenSwimGameTest {
 			SwimmerAttack grab = sea.pull(C);
 			sea.pass(20);
 			helper.assertTrue(height(sea) < TREADING, "they should be on the way down");
+			helper.assertTrue(sea.client.hold.holds(), "their client should know that it holds them");
 			lose.accept(sea);
 			Vec3 there = sea.player.position();
 			sea.tick();
 			helper.assertValueEqual(grab.state().end(), End.SWIMMER_GONE, "how it ended");
 			assertGraceBegan(sea, sea.player);
 			helper.assertTrue(sea.player.position().closerThan(there, 0.3), "they should not be moved any more");
+			assertToldThatTheyAreFree(sea);
 			sea.assertNothingLeft("with the swimmer lost");
 		});
+	}
+
+	private static void assertToldThatTheyAreFree(KrakenScene sea) {
+		sea.helper.assertFalse(sea.client.hold.holds(), "their client should be told that they are free");
 	}
 
 	/* What is seen of it */

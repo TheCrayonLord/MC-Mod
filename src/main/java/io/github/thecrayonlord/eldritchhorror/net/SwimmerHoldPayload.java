@@ -32,11 +32,14 @@ public record SwimmerHoldPayload(Vec3 place, double speed) implements CustomPack
 		return speed > 0;
 	}
 
-	/** How one who is here moves in the next tick. To the side and down at once, so that neither holds up the other. */
+	/**
+	 * How one who is here moves in the next tick. To the side and down at once, so that neither holds up the other.
+	 * Never up: one who swam on down before they heard of it stays down.
+	 */
 	public Vec3 step(Vec3 from) {
 		Vec3 way = place.subtract(from);
 		double share = Math.min(1, speed / Math.max(way.horizontalDistance(), 1e-9));
-		return new Vec3(way.x * share, Math.clamp(way.y, -speed, speed), way.z * share);
+		return new Vec3(way.x * share, Math.clamp(way.y, -speed, 0), way.z * share);
 	}
 
 	@Override

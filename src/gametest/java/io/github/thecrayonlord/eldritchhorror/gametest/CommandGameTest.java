@@ -219,6 +219,7 @@ public class CommandGameTest {
 			DeepOneDirector.setTicksUntilNext(player, 100 * 20);
 			DeepOneDirector.setGrudge(player, 2);
 			KrakenDirector.setTicksUntilNext(player, 70 * 20 + 1);
+			KrakenDirector.setTicksUntilTaken(player, 30 * 20 + 1);
 			Replies replies = new Replies();
 			CommandSourceStack self = player.createCommandSourceStack()
 					.withSource(replies)
@@ -253,7 +254,8 @@ public class CommandGameTest {
 				TranslatableContents kraken = replies.received.get(i + 4);
 				helper.assertValueEqual(kraken.getKey(), "commands.eldritchhorror.status.kraken", "fifth line");
 				helper.assertValueEqual(kraken.getArgs()[1], 71, "seconds afloat until the next encounter");
-				helper.assertValueEqual(kraken.getArgs()[2], 0, "seconds of grace");
+				helper.assertValueEqual(kraken.getArgs()[2], 31, "seconds of swimming until it comes for them");
+				helper.assertValueEqual(kraken.getArgs()[3], 0, "seconds of grace");
 			}
 		});
 	}

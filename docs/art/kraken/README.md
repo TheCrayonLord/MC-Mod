@@ -25,7 +25,8 @@ The end of the tentacle lies about 2.8 blocks outside the hitbox, nearer to the 
 
 **With a swimmer** the tentacle goes down beside them, and is drawn out the longer. Its trunk runs up to the surface, it
 bends over there, and its end comes down to the swimmer. The whole trunk can be hit, from beside them up to the surface,
-so someone in a boat can strike it. Its bend stands a block or two out of the water, and what comes down to them cannot
+so someone in a boat can strike it. It only comes
+where the water is clear down to there, and never stands in rock. Its bend stands a block or two out of the water, and what comes down to them cannot
 be hit.
 
 `KrakenAssetsTest` checks how far what is above the water stands out from its hitbox, in blocks at most:

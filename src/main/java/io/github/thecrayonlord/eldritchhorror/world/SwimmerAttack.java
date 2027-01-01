@@ -7,13 +7,13 @@ import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab.End;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.net.SwimmerHoldPayload;
-import java.util.Comparator;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
@@ -121,6 +121,13 @@ public final class SwimmerAttack implements KrakenVisit {
 	}
 
 	@Override
+	public void onFrozen() {
+		if (tether != null) {
+			end();
+		}
+	}
+
+	@Override
 	public void tick() {
 		if (isOver()) {
 			return;
@@ -142,7 +149,7 @@ public final class SwimmerAttack implements KrakenVisit {
 		}
 		Phase before = state.phase();
 		state = KrakenGrab.next(state, there, before == Phase.STIRRING && there
-				&& KrakenDirector.isSwimmingOnItsWaters(swimmer, c), cut, c);
+				&& KrakenDirector.isSwimmingOnItsWaters(swimmer, c), cut, swimmer.getAirSupply() <= 0, c);
 		if (isOver()) {
 			finish();
 			startGrace();
@@ -172,24 +179,26 @@ public final class SwimmerAttack implements KrakenVisit {
 				&& !swimmer.isCreative() && !swimmer.isSpectator();
 	}
 
-	/** Comes up beside them, where the water is deepest. False if there is nowhere to come up. */
+	/** Comes up beside them, where it can go down with them. False if there is nowhere to come up. */
 	private boolean rise() {
 		OptionalDouble over = DeepWater.openSurfaceOver(level, swimmer.position());
 		if (over.isEmpty()) {
 			return false;
 		}
 		surface = over.getAsDouble();
+		tether = new SwimmerTether(swimmer, surface, c);
+		Vec3 end = tether.end();
 		double turn = level.getRandom().nextDouble() * 2 * Math.PI;
 		Optional<Vec3> place = IntStream.range(0, PLACES).mapToObj(i -> placeAt(turn + i * 2 * Math.PI / PLACES))
 				.flatMap(Optional::stream)
-				.max(Comparator.comparingInt(at -> DeepWater.depthBelow(level, at.x, at.y - 0.01, at.z, c.krakenPullDepth())));
+				.filter(at -> canHold(swimmer, end, surface, at, c))
+				.findFirst();
 		tentacle = place.isEmpty() ? null : ModEntities.KRAKEN_TENTACLE.create(level, EntitySpawnReason.EVENT);
 		if (tentacle == null) {
 			return false;
 		}
 		tentacle.prepare(c);
 		tentacle.snapTo(place.get());
-		tether = new SwimmerTether(swimmer, surface, c);
 		hold(tentacle);
 		level.addFreshEntity(tentacle);
 		KrakenAttack.playRise(level, tentacle.position());
@@ -204,12 +213,36 @@ public final class SwimmerAttack implements KrakenVisit {
 				? Optional.empty() : Optional.of(new Vec3(x, top.getAsDouble(), z));
 	}
 
+	/** Whether a tentacle that is up here could take this swimmer, and be struck by them once it has pulled them down. */
+	static boolean canTake(ServerPlayer swimmer, double surface, Vec3 tentacle, HorrorConfig c) {
+		return canHold(swimmer, new SwimmerTether(swimmer, surface, c).end(), surface, tentacle, c);
+	}
+
+	/**
+	 * Whether there is clear water from the surface down to where a tentacle from here would hold them, and from there to
+	 * their eyes. So it never stands in rock, or behind it.
+	 */
+	private static boolean canHold(ServerPlayer swimmer, Vec3 end, double surface, Vec3 from, HorrorConfig c) {
+		Vec3 foot = from.add(nearer(end, from, c)).with(Direction.Axis.Y, Math.min(surface, end.y + LINE_ABOVE_FEET));
+		Vec3 eyes = end.add(0, swimmer.getEyeHeight(), 0);
+		ServerLevel level = swimmer.level();
+		return DeepWater.isWaterBetween(level, foot.with(Direction.Axis.Y, surface - 0.01), foot.subtract(0, 0.01, 0))
+				&& DeepWater.isWaterBetween(level, eyes.with(Direction.Axis.Y, Math.min(eyes.y, surface - 0.01)),
+						foot.with(Direction.Axis.Y, Math.min(eyes.y, surface - 0.01)));
+	}
+
+	/** How far a tentacle here has to come, to stand as near to the swimmer as it would have risen. */
+	private static Vec3 nearer(Vec3 swimmer, Vec3 tentacle, HorrorConfig c) {
+		Vec3 way = swimmer.subtract(tentacle).multiply(1, 0, 1);
+		return way.normalize().scale(Math.max(0, way.length() - c.krakenRingRadius()));
+	}
+
 	/** Has it go down with them, lie on them, and come as near as it would have risen, so that they can strike it. */
 	private void hold(KrakenTentacleEntity tentacle) {
 		double line = Math.min(surface, swimmer.getY() + LINE_ABOVE_FEET);
-		Vec3 way = swimmer.position().subtract(tentacle.position()).multiply(1, 0, 1);
-		Vec3 away = way.normalize();
-		Vec3 nearer = away.scale(Math.clamp(way.length() - c.krakenRingRadius(), 0, c.krakenPullSpeed()));
+		Vec3 away = swimmer.position().subtract(tentacle.position()).multiply(1, 0, 1).normalize();
+		Vec3 nearer = nearer(swimmer.position(), tentacle.position(), c);
+		nearer = nearer.scale(Math.min(1, c.krakenPullSpeed() / Math.max(nearer.length(), 1e-9)));
 		tentacle.stand(new Vec3(tentacle.getX() + nearer.x, line, tentacle.getZ() + nearer.z), surface);
 		tentacle.tend(swimmer.position().add(away.scale(NEARER_THAN_A_BOAT)), state.phase() == Phase.GRIPPING
 				? KrakenTentacleEntity.State.GRIPPING : KrakenTentacleEntity.State.RISING);

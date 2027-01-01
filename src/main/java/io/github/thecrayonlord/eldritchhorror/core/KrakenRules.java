@@ -24,11 +24,18 @@ public final class KrakenRules {
 	 * @param inOpenWater whether the player is in water with nothing but water between them and the open air
 	 * @param riding whether the player is in or on anything, or is carried off
 	 * @param depthBelowSurface blocks of water where the player is, below the one at the surface
+	 * @param feetBelowSurface how far under the surface their feet are, in blocks
 	 */
 	public static boolean mayTakeSwimmer(boolean inOpenWater, boolean riding, boolean overworld, boolean oceanBiome,
-			int depthBelowSurface, boolean inGrace, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful,
-			HorrorConfig c) {
-		return inOpenWater && !riding && mayCome(true, overworld, oceanBiome, depthBelowSurface, inGrace, encounterNear,
-				creativeOrSpectator, peaceful, c);
+			int depthBelowSurface, double feetBelowSurface, boolean inGrace, boolean encounterNear,
+			boolean creativeOrSpectator, boolean peaceful, HorrorConfig c) {
+		return inOpenWater && !riding && !isTooDeep(feetBelowSurface, c)
+				&& mayCome(true, overworld, oceanBiome, depthBelowSurface, inGrace, encounterNear, creativeOrSpectator,
+						peaceful, c);
+	}
+
+	/** Whether a player is too far down for it. It takes what swims at the top, and no one who looks about on the sea bed. */
+	public static boolean isTooDeep(double feetBelowSurface, HorrorConfig c) {
+		return feetBelowSurface > c.krakenPullDepth();
 	}
 }

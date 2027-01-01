@@ -39,9 +39,12 @@ public final class KrakenGrab {
 	 * The state one tick on.
 	 *
 	 * @param swimmerThere false once they are dead, gone, or out of the water in some way not their own doing
-	 * @param inDeepWater whether they are in water that it comes to. Once it has hold of them this changes nothing
+	 * @param inDeepWater whether they swim where it comes, and not too far down. Once it has hold of them this changes
+	 *                    nothing
+	 * @param outOfAir whether their air has run out. It lets go then, before they begin to drown
 	 */
-	public static State next(State s, boolean swimmerThere, boolean inDeepWater, boolean tentacleCut, HorrorConfig c) {
+	public static State next(State s, boolean swimmerThere, boolean inDeepWater, boolean tentacleCut,
+			boolean outOfAir, HorrorConfig c) {
 		if (s.phase() == Phase.ENDED) {
 			return s;
 		}
@@ -60,6 +63,9 @@ public final class KrakenGrab {
 		}
 		if (tentacleCut) {
 			return ended(End.CUT);
+		}
+		if (outOfAir) {
+			return ended(End.LET_GO);
 		}
 		if (s.phase() == Phase.RISING) {
 			return ticks >= c.krakenRiseSeconds() * TICKS_PER_SECOND

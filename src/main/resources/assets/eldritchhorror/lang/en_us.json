@@ -37,7 +37,7 @@
 	"commands.eldritchhorror.status.stranger": "%s: next sighting of the stranger in %s seconds",
 	"commands.eldritchhorror.status.gaunt": "%s: next night-gaunt in %s seconds",
 	"commands.eldritchhorror.status.deepone": "%s: grudge of the Deep Ones %s, next raid in %s seconds",
-	"commands.eldritchhorror.status.kraken": "%s: next kraken after %s more seconds afloat on deep water, left alone for another %s seconds",
+	"commands.eldritchhorror.status.kraken": "%s: next kraken after %s more seconds afloat or %s more swimming on deep water, left alone for another %s seconds",
 	"commands.eldritchhorror.count.set": "Set the night count of %s to %s",
 	"commands.eldritchhorror.stage.set": "Set the stage of %s to %s",
 	"commands.eldritchhorror.sanity.set": "Set the sanity of %s to %s",

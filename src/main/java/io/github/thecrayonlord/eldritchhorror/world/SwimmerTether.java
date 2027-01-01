@@ -30,6 +30,8 @@ final class SwimmerTether {
 	private final double surface;
 	/** Where their feet were when it took hold of them. */
 	private final Vec3 start;
+	/** As far down as they have come by themselves since, as nobody is lifted. */
+	private double sunk;
 	/** How high they are, or as high as they may be if they claim to be higher. */
 	private double height;
 	private double bottom;
@@ -41,8 +43,14 @@ final class SwimmerTether {
 		this.c = c;
 		this.surface = surface;
 		this.start = p.position();
+		this.sunk = start.y;
 		this.height = start.y;
 		this.bottom = start.y;
+	}
+
+	/** Where it pulls them to. */
+	Vec3 end() {
+		return new Vec3(start.x, KrakenGrab.bottom(sunk, surface, floor(), c), start.z);
 	}
 
 	/** What their client is to be told now. */
@@ -55,11 +63,14 @@ final class SwimmerTether {
 		ticks++;
 		if (pulls) {
 			ticksPulled++;
-			bottom = KrakenGrab.bottom(start.y, surface, floor(), c);
 		}
+		Vec3 now = p.position();
+		if (ticks <= NOTICE_TICKS && now.y > start.y - c.krakenPullSpeed() * ticksPulled - RUN_ON) {
+			sunk = Math.min(sunk, now.y);
+		}
+		bottom = pulls ? end().y : sunk;
 		double highest = Math.max(bottom, start.y - c.krakenPullSpeed() * Math.max(0, ticksPulled - NOTICE_TICKS));
 		double slack = ticks > NOTICE_TICKS ? SLACK : RUN_ON;
-		Vec3 now = p.position();
 		if (now.subtract(start).horizontalDistance() > slack || now.y > highest + slack || now.y < bottom - slack) {
 			Vec3 place = new Vec3(start.x, Math.clamp(now.y, bottom, highest), start.z);
 			p.connection.teleport(new PositionMoveRotation(place, Vec3.ZERO, 0, 0), Relative.ROTATION);

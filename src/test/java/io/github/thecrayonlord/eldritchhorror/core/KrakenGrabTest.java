@@ -15,7 +15,7 @@ class KrakenGrabTest {
 	/** A swimmer who does nothing, in deep water or out of it. */
 	private static State ticks(State s, int ticks, boolean inDeepWater) {
 		for (int i = 0; i < ticks; i++) {
-			s = KrakenGrab.next(s, true, inDeepWater, false, C);
+			s = KrakenGrab.next(s, true, inDeepWater, false, false, C);
 		}
 		return s;
 	}
@@ -59,19 +59,27 @@ class KrakenGrabTest {
 	@EnumSource(value = Phase.class, names = {"RISING", "GRIPPING"})
 	void onceItHasHoldShallowWaterIsNoHelpButCuttingIs(Phase phase) {
 		assertEquals(phase, ticks(KrakenGrab.at(phase), 30, false).phase());
-		assertEquals(KrakenGrab.ended(End.CUT), KrakenGrab.next(KrakenGrab.at(phase), true, true, true, C));
+		assertEquals(KrakenGrab.ended(End.CUT), KrakenGrab.next(KrakenGrab.at(phase), true, true, true, true, C));
 	}
 
 	@ParameterizedTest
 	@EnumSource(value = Phase.class, names = {"STIRRING", "RISING", "GRIPPING"})
 	void endsWithTheSwimmerGone(Phase phase) {
-		assertEquals(KrakenGrab.ended(End.SWIMMER_GONE), KrakenGrab.next(KrakenGrab.at(phase), false, true, false, C));
+		assertEquals(KrakenGrab.ended(End.SWIMMER_GONE), KrakenGrab.next(KrakenGrab.at(phase), false, true, false, false, C));
+	}
+
+	@Test
+	void letsGoOfOneWhoHasNoAirLeftOnceItHasHold() {
+		for (Phase phase : new Phase[] {Phase.RISING, Phase.GRIPPING}) {
+			assertEquals(KrakenGrab.ended(End.LET_GO), KrakenGrab.next(KrakenGrab.at(phase), true, true, false, true, C));
+		}
+		assertEquals(Phase.STIRRING, KrakenGrab.next(KrakenGrab.at(Phase.STIRRING), true, true, false, true, C).phase());
 	}
 
 	@Test
 	void theEndIsTheEnd() {
 		State over = KrakenGrab.ended(End.CUT);
-		assertEquals(over, KrakenGrab.next(over, false, false, false, C));
+		assertEquals(over, KrakenGrab.next(over, false, false, false, true, C));
 	}
 
 	@Test
