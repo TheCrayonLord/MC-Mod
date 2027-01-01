@@ -163,7 +163,7 @@ Rough shape and scale mockups are in `mockups/`. They are throwaway sketches awa
 
 - A figure who appears by day, watches, and is gone when approached. Never attacks and never speaks. (Decided)
 - **How it is seen** (Decided, Levi's idea): from a distance it is half hidden behind a tree or a building. As the player gets closer it slips fully behind the cover, and when the player looks behind, nothing is there.
-- **Look** (Decided): all three mockup forms are used: hat and coat, tall and pale, almost a villager. Which one appears depends on sanity and time of day (Levi's idea). Proposed mapping: hat and coat by day at normal sanity; almost a villager near villages and at dusk; tall and pale at night or at low sanity.
+- **Look** (Decided): all three mockup forms are used: hat and coat, tall and pale, almost a villager. Which one appears depends on sanity and time of day (Levi's idea). Mapping (Decided): hat and coat by day at normal sanity; almost a villager near villages and at dusk; tall and pale at night or at low sanity.
 - **At the window** (Decided, Levi's idea): if the player's house has glass, the stranger can come and look in at them through it, and is gone when the player goes to investigate. Mockup: `stranger-at-the-window`.
 - Sometimes leaves something where they stood. (Decided)
 - Inspired by Nyarlathotep, but not named in the game. (Proposed)
@@ -250,14 +250,19 @@ A reviewer read this document as a builder would and found gaps. These are the p
 
 ## 6. Build order
 
-Each step ends with something playable. (Decided for steps 1 to 4; 5 and 6 agreed in conversation.)
+Each step ends with something playable. Steps 1 to 4 were agreed early; the rest is Proposed, to fit the content added since.
 
 1. Night count, stages, omens, hidden sanity, the screecher.
-2. The stranger and night-gaunts.
+2. The stranger (all three forms, hiding behind cover, at the window) and night-gaunts.
 3. Deep Ones and the kraken.
-4. The shoggoth, then balancing everything together.
-5. The dream place.
-6. The ArPhEx tie-in, if applicable.
+4. Ghouls and sleepwalkers, so inland players have a stage 2 threat.
+5. The shoggoth, its weapon, and the strange materials it is made from. Then balancing everything so far.
+6. The dream place.
+7. The tree that is not a tree, and the blight.
+8. The hounds, and the sleeper stirring.
+9. The ArPhEx tie-in, once that mod supports this Minecraft version.
+
+Each step gets its own plan when it is reached. Only step 1 is planned in detail first.
 
 Lore delivery (journal item, pages, carvings, dream messages) grows with each step rather than being its own step. (Proposed)
 
@@ -277,23 +282,22 @@ Later update, out of scope here: Cthulhu.
 
 Levi asked for more content and said yes to all four of the following. Details beyond the one-line idea are Proposed.
 
-- **Ghouls** (stage 2, inland, night). Pale, dog-faced packs that come up from below. **They must not destroy players' builds** (Decided). Proposed rule: ghouls tunnel only through natural ground such as dirt, grass, sand, gravel and stone, and the earth closes behind them exactly as it was. They never break or pass through anything a player crafted, such as planks, bricks, cobblestone or glass. So a properly floored house is safe from below, a dirt-floored hovel is not, and ghouls surface in the garden and prowl round the walls.
-- **The blight** (stage 5, around night 35). Something falls near the player's home. Around it the land turns ashen, trees die, crops wither and animals change. It spreads slowly. Proposed: it never alters blocks the player placed, only natural land, and it can be stopped at a cost. Mockup: `blight`.
+- **Ghouls** (stage 2, inland, night). Pale, dog-faced packs that come up from below. **They must not destroy players' builds** (Decided). Rule (Decided): ghouls tunnel only through natural ground such as dirt, grass, sand, gravel and stone, and the earth closes behind them exactly as it was. They never break or pass through anything a player crafted, such as planks, bricks, cobblestone or glass. So a properly floored house is safe from below, a dirt-floored hovel is not, and ghouls surface in the garden and prowl round the walls.
+- **The blight** (stage 5, around night 35). Something falls near the player's home. Around it the land turns ashen, trees die, crops wither and animals change. It spreads slowly. It never alters blocks the player placed, only natural land (Decided). Proposed: it can be stopped at a cost. Mockup: `blight`.
 - **The hounds** (stage 6, around night 50). They hunt players who have read too much of the lore, and arrive through the corners of rooms.
 - **The sleeper stirs** (stage 7, around night 75). Tremors, cracks of light in the ground, the stars rearranged, and a shape on the horizon. Leads into the later Cthulhu update. Mockup: `the-sleeper-stirring`.
 
-Not yet confirmed by Levi, offered as extra inland eeriness:
+Also in (Decided: Levi wants both), as extra inland eeriness:
 
 - **Sleepwalkers.** At night villagers leave their beds and walk silently in one direction, towards the sleeper. Follow or wake one and it turns on you. Mockup: `sleepwalkers`.
 - **The tree that is not a tree.** One tree in a forest stands still by day and walks at night.
 
-These additions extend the build order in section 6: ghouls join step 2, and the later stages become steps after the dream place. The order is to be settled when the plan is written.
+These additions extend the build order; see section 6.
 
 The four first-round mockups (screecher, night-gaunt, Deep Ones, kraken) are confirmed as heading the right way (Decided). They need more detail later.
 
 ## 8. Open questions for Levi
 
-1. **Ghouls and builds:** is the proposed rule right (natural ground only, earth closes behind them, crafted blocks never touched)?
-2. **Sleepwalkers and the tree that is not a tree:** include either, both or neither?
-3. **The stranger's three forms:** is the proposed mapping to sanity and time of day right?
-4. **Approval of this design as a whole**, once the points above are settled.
+All earlier questions are answered and folded in above. One remains:
+
+1. **Approval of this design as a whole.** Points marked Proposed are calls made while writing it up; Levi should check those while reading.
