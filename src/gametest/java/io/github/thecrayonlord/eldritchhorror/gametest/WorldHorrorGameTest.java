@@ -62,6 +62,17 @@ public class WorldHorrorGameTest {
 		helper.succeed();
 	}
 
+	/**
+	 * The director runs during every test, and other tests' players and clocks would otherwise
+	 * bring the next visit due. See {@link GameTestSetup}.
+	 */
+	@GameTest
+	public void noUnrelatedTestCanBringAVisit(GameTestHelper helper) {
+		WorldHorror state = WorldHorror.get(helper.getLevel().getServer());
+		helper.assertTrue(state.nightsUntilVisit() > 1_000_000, "nights until visit: " + state.nightsUntilVisit());
+		helper.succeed();
+	}
+
 	/** Reads the Overworld's saved file with a new storage, as a restarted server would. */
 	private static WorldHorror reload(MinecraftServer server) {
 		Path folder = DimensionType.getStorageFolder(Level.OVERWORLD, server.getWorldPath(LevelResource.ROOT))

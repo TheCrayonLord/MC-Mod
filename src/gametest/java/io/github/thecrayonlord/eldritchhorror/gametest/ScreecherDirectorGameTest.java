@@ -487,6 +487,24 @@ public class ScreecherDirectorGameTest {
 		});
 	}
 
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void restartForgetsAScreecherThatHadArrived(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			ScreecherEntity old = scene.summon();
+			ScreecherDirector.recover(scene.server);
+			scene.assertOver(false, ADAPTED);
+
+			// A real restart does not bring the entity back. One driven off and removed now must count for nothing.
+			scene.world.setNightsUntilVisit(777);
+			old.hurtServer(scene.level, scene.player.damageSources().playerAttack(scene.player), 200);
+			helper.assertTrue(old.isDrivenOff(), "it should be driven off");
+			old.discard();
+			helper.assertValueEqual(scene.world.adaptations(), ADAPTED, "adaptations");
+			helper.assertValueEqual(scene.world.nightsUntilVisit(), 777, "nights until the next visit");
+			helper.assertFalse(scene.world.visitActive(), "no visit should be on");
+		});
+	}
+
 	/* Commands */
 
 	@GameTest(environment = NIGHT, maxTicks = 2000)

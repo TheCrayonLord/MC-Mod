@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,6 +92,19 @@ class ConfigIOTest {
 		assertEquals(15, config.screecherMaxNights());
 		assertEquals(64, config.groupRadius());
 		assertEquals(1, warnings.size());
+	}
+
+	@Test
+	void loadFileWithEveryFieldNonsenseGivesDefaultsAndWarnsOnce() throws IOException {
+		for (String nonsense : List.of("\"cat\"", "-1")) {
+			warnings.clear();
+			JsonObject json = new Gson().toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
+			for (String name : List.copyOf(json.keySet())) {
+				json.add(name, JsonParser.parseString(nonsense));
+			}
+			assertEquals(HorrorConfig.defaults(), load(json.toString()), nonsense);
+			assertEquals(1, warnings.size(), nonsense);
+		}
 	}
 
 	@Test

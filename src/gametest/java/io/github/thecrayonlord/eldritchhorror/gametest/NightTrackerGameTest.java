@@ -9,11 +9,15 @@ import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -310,7 +314,11 @@ public class NightTrackerGameTest {
 		helper.succeed();
 	}
 
-	@GameTest
+	/**
+	 * Light is worked out on another thread, so each roof is given time to cast its shade before it
+	 * is judged. Read in the tick that places it, the sky can seem to reach below it still.
+	 */
+	@GameTest(maxTicks = 400)
 	public void slabsAndStairsAreARoof(GameTestHelper helper) {
 		// Shafts open to the air but for the block just overhead, which lets light through its open half.
 		ServerLevel level = helper.getLevel();
@@ -321,17 +329,25 @@ public class NightTrackerGameTest {
 				"one spot should be above sea level and one below");
 		BlockState slab = Blocks.STONE_SLAB.defaultBlockState();
 		BlockState stairs = Blocks.STONE_STAIRS.defaultBlockState();
+		AtomicReference<CompletableFuture<?>> lit = new AtomicReference<>();
+		GameTestSequence steps = helper.startSequence();
 		for (BlockState roof : List.of(slab, slab.setValue(SlabBlock.TYPE, SlabType.TOP), stairs,
 				stairs.setValue(StairBlock.HALF, Half.TOP))) {
 			for (BlockPos eyes : List.of(high, deep)) {
-				fill(level, eyes, top, Blocks.AIR);
-				level.setBlock(eyes.above(), roof, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-				helper.assertFalse(NightTracker.hasOpenSky(level, eyes), roof + " should be a roof at " + eyes);
-				boolean surface = eyes == high;
-				spendNightAt(helper, eyes, surface, surface ? 6 : 5.25);
+				steps.thenExecute(() -> {
+					fill(level, eyes, top, Blocks.AIR);
+					level.setBlock(eyes.above(), roof, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+					lit.set(level.getChunkSource().getLightEngine().waitForPendingTasks(
+							SectionPos.blockToSectionCoord(eyes.getX()), SectionPos.blockToSectionCoord(eyes.getZ())));
+				}).thenWaitUntil(() -> helper.assertTrue(lit.get().isDone(), "the light should settle"))
+						.thenExecute(() -> {
+							helper.assertFalse(NightTracker.hasOpenSky(level, eyes), roof + " should be a roof at " + eyes);
+							boolean surface = eyes == high;
+							spendNightAt(helper, eyes, surface, surface ? 6 : 5.25);
+						});
 			}
 		}
-		helper.succeed();
+		steps.thenSucceed();
 	}
 
 	private static void fill(ServerLevel level, BlockPos from, BlockPos to, Block block) {

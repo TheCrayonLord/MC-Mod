@@ -5,6 +5,9 @@
 	"name": "Eldritch Horror game tests",
 	"environment": "*",
 	"entrypoints": {
+		"main": [
+			"io.github.thecrayonlord.eldritchhorror.gametest.GameTestSetup"
+		],
 		"fabric-gametest": [
 			"io.github.thecrayonlord.eldritchhorror.gametest.LoadGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.NightTrackerGameTest",
