@@ -1,6 +1,10 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
-/** Where the stranger stands to be half hidden behind a block, and where it slips to. */
+/**
+ * Where the stranger stands to be half hidden behind a block, and where it slips to. It hides one block beyond
+ * the cover block's centre, on the line from the viewer through that centre, and peeks out to one side of there.
+ * Neither spot is aligned to the block grid, so that the cover hides as much of it from every angle.
+ */
 public final class CoverGeometry {
 	/* How far to the side of its hiding spot it leans out, in blocks. */
 	private static final double PEEK_OFFSET = 0.6;
@@ -22,9 +26,8 @@ public final class CoverGeometry {
 		double length = Math.hypot(centreX - viewerX, centreZ - viewerZ);
 		double awayX = (centreX - viewerX) / length;
 		double awayZ = (centreZ - viewerZ) / length;
-		// The middle of whichever column lies one block further along the line.
-		double hideX = Math.floor(centreX + awayX) + 0.5;
-		double hideZ = Math.floor(centreZ + awayZ) + 0.5;
+		double hideX = centreX + awayX;
+		double hideZ = centreZ + awayZ;
 		double side = leftSide ? PEEK_OFFSET : -PEEK_OFFSET;
 		double peekX = hideX + awayZ * side;
 		double peekZ = hideZ - awayX * side;
