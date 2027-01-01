@@ -7,24 +7,32 @@ import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.conf
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.GauntFlight;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.entity.NightGauntEntity;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDropPoint;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
+import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
+import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundSoundEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -45,6 +53,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -55,7 +64,9 @@ public class NightGauntGameTest {
 	private static final int ROOFED_LAND = 2;
 	private static final int HUT_LAND = 3;
 	private static final int EDGE_LAND = 4;
+	private static final int UNLOADED_LAND = 5;
 	private static final int TIMEOUT = 2000;
+	private static final int RAVINE_DEPTH = 60;
 	/** A carry as short as the land that a test loads. */
 	private static final HorrorConfig SHORT = configWith("{\"gauntCarryMinDistance\": 40, \"gauntCarryMaxDistance\": 40}");
 	/** By default there may be none. */
@@ -85,6 +96,13 @@ public class NightGauntGameTest {
 			helper.assertTrue(gaunt.tickCount <= 30 * TICKS_PER_SECOND, "within 30 seconds");
 			helper.assertTrue(scene.player.getY() < gaunt.getY(), "they should hang below it");
 		});
+	}
+
+	/** If it flies higher than it swoops from, it swoops once it is right above them. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void swoopsFromAnyHeight(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> scene.summonAndBeCarried(
+				configWith("{\"gauntApproachHeight\": 30, \"gauntSwoopDistance\": 4}")));
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
@@ -190,6 +208,29 @@ public class NightGauntGameTest {
 			scene.pass(5 * TICKS_PER_SECOND);
 			helper.assertTrue(scene.player.getVehicle() == first, "the first should still have them");
 			helper.assertFalse(second.isVehicle(), "the second should not");
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void notTakenAgainAtOnce(GameTestHelper helper) {
+		int grace = 20;
+		HorrorConfig c = configWith("{\"gauntCarryMinDistance\": 40, \"gauntCarryMaxDistance\": 40, \"gauntGraceSeconds\": "
+				+ grace + ", \"gauntPatienceSeconds\": 600}");
+		GauntScene.run(helper, scene -> {
+			NightGauntEntity first = scene.summonAndBeCarried(c);
+			NightGauntEntity second = scene.summon(scene.player, c);
+			helper.assertTrue(scene.passUntil(90, () -> !scene.player.isPassenger()), "the first should let go");
+			helper.assertTrue(first.isLeaving() && !second.isLeaving(), "and leave, but not the second");
+			// The tick in which it let go was the first of them.
+			for (int i = 1; i < grace * TICKS_PER_SECOND; i++) {
+				helper.assertFalse(GauntDirector.isCarried(scene.player), "the second should spare them, not take them after " + i);
+				helper.assertFalse(GauntDirector.mayTake(scene.player, c), "none may take them after " + i);
+				if (i == 1) {
+					TestPlayers.moveTo(scene.player, new Vec3(scene.player.getX(), scene.start.y, scene.player.getZ()));
+				}
+				scene.tick();
+			}
+			helper.assertTrue(scene.passUntil(30, () -> scene.player.getVehicle() == second), "until the time is up");
 		});
 	}
 
@@ -300,6 +341,36 @@ public class NightGauntGameTest {
 					scene.player.getZ()), "what is below should be safe");
 			scene.fall();
 			helper.assertFalse(scene.player.isInLava(), "the player should not be in lava");
+		});
+	}
+
+	/** The land falls away below them, and they free themselves before it has come down. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aReleaseOverARavineIsSurvivable(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		GauntScene.run(helper, scene -> {
+			ServerPlayer player = scene.player;
+			NightGauntEntity gaunt = scene.summonAndBeCarried(c);
+			scene.pass(5);
+			// Lifting them has the same effect as a shaft below them, and the world is not deep enough for one.
+			gaunt.setPos(gaunt.getX(), scene.start.y + RAVINE_DEPTH + 5, gaunt.getZ());
+			gaunt.positionRider(player);
+			gaunt.hurtServer(scene.level, player.damageSources().playerAttack(player), (float) c.gauntReleaseDamage());
+			scene.pass(1);
+			helper.assertFalse(player.isPassenger(), "they should be free");
+			helper.assertTrue(scene.height() > RAVINE_DEPTH, "high up, not at " + scene.height());
+			helper.assertTrue(player.getHealth() == player.getMaxHealth(), "and in full health");
+			scene.fall();
+			float lost = player.getMaxHealth() - player.getHealth();
+			helper.assertTrue(player.isAlive(), "they should live");
+			helper.assertTrue(lost == c.gauntCarryHeight() - 3, "as after a fall of the carrying height; health lost: " + lost);
+
+			// The same fall again, and this time nothing had let go of them.
+			player.setHealth(player.getMaxHealth());
+			player.setOnGround(false);
+			TestPlayers.moveTo(player, scene.start.add(0, RAVINE_DEPTH, 0));
+			scene.fall();
+			helper.assertFalse(player.isAlive(), "an ordinary fall as deep should kill");
 		});
 	}
 
@@ -430,6 +501,56 @@ public class NightGauntGameTest {
 		});
 	}
 
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void beingCarriedWearsOnTheMind(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> {
+			scene.summonAndBeCarried(EldritchHorror.config());
+			scene.pass(TICKS_PER_SECOND);
+			double whileSeeing = sanityLostInASecond(scene.player);
+			// Nothing has marked them since, as no time has passed for the night-gaunt.
+			double otherwise = sanityLostInASecond(scene.player);
+			helper.assertTrue(otherwise > 0 && whileSeeing > otherwise,
+					"lost in a second: " + whileSeeing + ", and without the horror " + otherwise);
+			scene.pass(TICKS_PER_SECOND);
+			helper.assertTrue(sanityLostInASecond(scene.player) > otherwise, "it should go on for as long as the carry does");
+		});
+	}
+
+	private static double sanityLostInASecond(ServerPlayer player) {
+		double before = PlayerHorror.get(player).sanity();
+		SanityTicker.tick(player);
+		return before - PlayerHorror.get(player).sanity();
+	}
+
+	/** Right above the player's head, where they would hear it if it made any sound. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void makesNoSound(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> {
+			Pig pig = mountPig(scene);
+			TestPlayers.takePacketsSentTo(scene.player, Packet.class);
+			pig.hurtServer(scene.level, scene.level.damageSources().generic(), 1);
+			helper.assertTrue(soundsSentTo(scene.player) > 0, "the player should hear a pig that is hurt");
+			pig.discard();
+
+			NightGauntEntity gaunt = scene.summonAndBeCarried(EldritchHorror.config());
+			TestPlayers.takePacketsSentTo(scene.player, Packet.class);
+			for (int i = 0; i < 5 * TICKS_PER_SECOND; i++) {
+				if (i % 30 == 0) {
+					helper.assertTrue(gaunt.hurtServer(scene.level, scene.level.damageSources().generic(), 1), "it should be hurt");
+				}
+				scene.level.tickNonPassenger(gaunt);
+			}
+			helper.assertTrue(gaunt.hurtServer(scene.level, scene.level.damageSources().generic(), 1000), "it should be killed");
+			helper.assertValueEqual(soundsSentTo(scene.player), 0, "sounds from it");
+		});
+	}
+
+	private static int soundsSentTo(ServerPlayer player) {
+		return (int) TestPlayers.takePacketsSentTo(player, Packet.class).stream()
+				.filter(packet -> packet instanceof ClientboundSoundPacket || packet instanceof ClientboundSoundEntityPacket)
+				.count();
+	}
+
 	/* Being killed */
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
@@ -500,6 +621,13 @@ public class NightGauntGameTest {
 		helper.assertTrue(back.fallDistance == 0, "with no fall behind them");
 		helper.assertTrue(GauntDropPoint.isSafeBelow(scene.level, back.getX(), back.getY() + 1, back.getZ()), "and safe");
 
+		HorrorConfig c = EldritchHorror.config();
+		helper.assertFalse(GauntDirector.mayTake(back, c), "none may take them yet");
+		for (int i = 0; i < c.gauntGraceSeconds() * TICKS_PER_SECOND; i++) {
+			GauntDirector.tick(back);
+		}
+		helper.assertTrue(GauntDirector.mayTake(back, c), "but one may after a while");
+
 		// The next time they join, they are where they left.
 		TestPlayers.moveTo(back, back.position().add(0, 30, 0));
 		TestPlayers.leave(back);
@@ -512,10 +640,47 @@ public class NightGauntGameTest {
 	public void nothingOfACarriedPlayersNightGauntIsSaved(GameTestHelper helper) {
 		GauntScene.run(helper, scene -> {
 			NightGauntEntity gaunt = scene.summonAndBeCarried(EldritchHorror.config());
-			helper.assertFalse(gaunt.shouldBeSaved(), "with the land");
-			helper.assertFalse(gaunt.save(net.minecraft.world.level.storage.TagValueOutput.createWithContext(
-					net.minecraft.util.ProblemReporter.DISCARDING, scene.level.registryAccess())), "or with its rider");
+			helper.assertFalse(gaunt.saveAsPassenger(output(scene.level)), "with its rider");
+			helper.assertFalse(scene.summon().save(output(scene.level)), "or with the land");
 		});
+	}
+
+	private static TagValueOutput output(ServerLevel level) {
+		return TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+	}
+
+	/** Its target is far off and still in the game, so that it has no reason of its own to go. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void goesWithTheLandWhenThatUnloads(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ServerPlayer target = TestPlayers.joinFarOff(helper);
+		ChunkPos center = GauntScene.center(helper, UNLOADED_LAND);
+		List<ChunkPos> land = TestPlayers.loadLandAround(level, center);
+		AtomicReference<NightGauntEntity> gaunt = new AtomicReference<>();
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(land.stream().allMatch(level::areEntitiesActuallyLoadedAndTicking),
+						"the land should load"))
+				.thenExecute(TestPlayers.step(() -> {
+					helper.setTime(15000);
+					gaunt.set(ModEntities.NIGHT_GAUNT.create(level, EntitySpawnReason.EVENT));
+					gaunt.get().snapTo(GauntScene.start(level, center).add(0, 20, 0));
+					gaunt.get().beginHunt(target, EldritchHorror.config());
+					helper.assertTrue(level.addFreshEntity(gaunt.get()), "it should be there");
+					TestPlayers.unloadLandAround(level, center);
+				}, target))
+				.thenWaitUntil(() -> helper.assertFalse(level.hasChunk(center.x(), center.z()), "the land should unload"))
+				.thenWaitUntil(() -> helper.assertTrue(gaunt.get().getRemovalReason() == Entity.RemovalReason.UNLOADED_TO_CHUNK,
+						"it should go with the land, not by " + gaunt.get().getRemovalReason()))
+				.thenExecute(() -> TestPlayers.loadLandAround(level, center))
+				.thenWaitUntil(() -> helper.assertTrue(land.stream().allMatch(level::areEntitiesActuallyLoadedAndTicking),
+						"the land should load again"))
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertValueEqual(level.getEntities(ModEntities.NIGHT_GAUNT,
+							new AABB(center.getMiddleBlockPosition(0)).inflate(80, 400, 80), found -> true).size(), 0,
+							"night-gaunts that came back with the land");
+					TestPlayers.leave(target);
+				}, target))
+				.thenSucceed();
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)

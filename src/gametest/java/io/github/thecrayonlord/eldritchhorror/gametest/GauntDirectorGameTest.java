@@ -130,6 +130,23 @@ public class GauntDirectorGameTest {
 		});
 	}
 
+	/** Only how far off it is over the land tells if one counts towards the cap. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void oneHighAboveCountsTowardsTheCap(GameTestHelper helper) {
+		HorrorConfig c = StrangerScene.configWith("{\"gauntMaxNearPlayer\": 1, \"gauntCapRadius\": 16}");
+		GauntScene.run(helper, scene -> {
+			NightGauntEntity gaunt = scene.summon();
+			gaunt.setPos(scene.start.add(0, 60, 15));
+			GauntDirector.setTicksUntilNext(scene.player, 1);
+			GauntDirector.tick(scene.player, c);
+			helper.assertValueEqual(scene.gaunts().size(), 1, "night-gaunts while one is overhead");
+			gaunt.setPos(scene.start.add(0, 0, 17));
+			GauntDirector.setTicksUntilNext(scene.player, 1);
+			GauntDirector.tick(scene.player, c);
+			helper.assertValueEqual(scene.gaunts().size(), 2, "night-gaunts when that one is farther off");
+		});
+	}
+
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void notTheScreechersQuarry(GameTestHelper helper) {
 		GauntScene.run(helper, scene -> {

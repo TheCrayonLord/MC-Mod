@@ -13,32 +13,33 @@ class GauntRulesTest {
 
 	@Test
 	void mayTakeSomeoneOutUnderTheNightSky() {
-		assertTrue(GauntRules.mayTake(3, true, true, true, false, false, false, false, false, false, false, C));
-		assertTrue(GauntRules.mayTake(7, true, true, true, false, false, false, false, false, false, false, C));
+		assertTrue(GauntRules.mayTake(3, true, true, true, false, false, false, false, false, false, false, false, C));
+		assertTrue(GauntRules.mayTake(7, true, true, true, false, false, false, false, false, false, false, false, C));
 	}
 
 	@ParameterizedTest
 	@CsvSource({
-			"false, true, true, false, false, false, false, false, false, false",
-			"true, false, true, false, false, false, false, false, false, false",
-			"true, true, false, false, false, false, false, false, false, false",
-			"true, true, true, true, false, false, false, false, false, false",
-			"true, true, true, false, true, false, false, false, false, false",
-			"true, true, true, false, false, true, false, false, false, false",
-			"true, true, true, false, false, false, true, false, false, false",
-			"true, true, true, false, false, false, false, true, false, false",
-			"true, true, true, false, false, false, false, false, true, false",
-			"true, true, true, false, false, false, false, false, false, true"})
+			"false, true, true, false, false, false, false, false, false, false, false",
+			"true, false, true, false, false, false, false, false, false, false, false",
+			"true, true, false, false, false, false, false, false, false, false, false",
+			"true, true, true, true, false, false, false, false, false, false, false",
+			"true, true, true, false, true, false, false, false, false, false, false",
+			"true, true, true, false, false, true, false, false, false, false, false",
+			"true, true, true, false, false, false, true, false, false, false, false",
+			"true, true, true, false, false, false, false, true, false, false, false",
+			"true, true, true, false, false, false, false, false, true, false, false",
+			"true, true, true, false, false, false, false, false, false, true, false",
+			"true, true, true, false, false, false, false, false, false, false, true"})
 	void anyOneThingKeepsThemSafe(boolean night, boolean overworld, boolean openSky, boolean asleep, boolean gliding,
-			boolean creativeOrSpectator, boolean alreadyCarried, boolean nearLantern, boolean screecherVisitNear,
-			boolean peaceful) {
+			boolean creativeOrSpectator, boolean alreadyCarried, boolean recentlyCarried, boolean nearLantern,
+			boolean screecherVisitNear, boolean peaceful) {
 		assertFalse(GauntRules.mayTake(3, night, overworld, openSky, asleep, gliding, creativeOrSpectator,
-				alreadyCarried, nearLantern, screecherVisitNear, peaceful, C));
+				alreadyCarried, recentlyCarried, nearLantern, screecherVisitNear, peaceful, C));
 	}
 
 	@Test
 	void notBeforeTheirStage() {
-		assertFalse(GauntRules.mayTake(2, true, true, true, false, false, false, false, false, false, false, C));
+		assertFalse(GauntRules.mayTake(2, true, true, true, false, false, false, false, false, false, false, false, C));
 	}
 
 	@Test

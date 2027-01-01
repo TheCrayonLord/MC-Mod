@@ -42,6 +42,9 @@ final class TestPlayers {
 	private static final TicketType LOADED = new TicketType(TicketType.NO_TIMEOUT,
 			TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION);
 
+	/** The outer two rings of a ticket's chunks are not close enough to it for entities to move. */
+	private static final int TICKET_REACH = LAND_REACH + 2;
+
 	private TestPlayers() {
 	}
 
@@ -91,8 +94,7 @@ final class TestPlayers {
 
 	/** As {@link #loadLandAround(ServerLevel, ServerPlayer)}, around a chunk where there need be no player. */
 	static List<ChunkPos> loadLandAround(ServerLevel level, ChunkPos center) {
-		// The outer two rings of a ticket's chunks are not close enough to it for entities to move.
-		int reach = LAND_REACH + 2;
+		int reach = TICKET_REACH;
 		level.getChunkSource().addTicketWithRadius(LOADED, center, reach);
 		// Wait for it here, as ticks are far shorter than usual in game tests.
 		ChunkPos.rangeClosed(center, reach).forEach(chunk -> level.getChunk(chunk.x(), chunk.z()));
@@ -101,6 +103,11 @@ final class TestPlayers {
 
 	static void moveTo(ServerPlayer player, Vec3 pos) {
 		player.snapTo(pos.x, pos.y, pos.z, 0, 0);
+	}
+
+	/** Lets go of land that {@link #loadLandAround(ServerLevel, ChunkPos)} loaded, which then unloads. */
+	static void unloadLandAround(ServerLevel level, ChunkPos center) {
+		level.getChunkSource().removeTicketWithRadius(LOADED, center, TICKET_REACH);
 	}
 
 	/** Answers the server's last teleport of this player, as a client does. Until then it ignores how they move. */
@@ -136,7 +143,7 @@ final class TestPlayers {
 	}
 
 	/** The packets of this type since last asked. Those of any other type are dropped. */
-	private static <T> List<T> takePacketsSentTo(ServerPlayer player, Class<T> type) {
+	static <T> List<T> takePacketsSentTo(ServerPlayer player, Class<T> type) {
 		EmbeddedChannel channel = CHANNELS.get(player.getUUID());
 		// The server holds packets back until the end of its tick.
 		channel.flush();

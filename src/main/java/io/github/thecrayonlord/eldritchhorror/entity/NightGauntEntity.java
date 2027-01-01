@@ -53,17 +53,8 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 			EntityDataSerializers.BOOLEAN);
 
 	private static final int TICKS_PER_SECOND = 20;
-	/** How high above the ground it stays until it swoops, and how near its target it does so. */
-	private static final double APPROACH_HEIGHT = 8;
-	private static final double SWOOP_DISTANCE = 16;
-	/** How high above a target that it cannot take it circles, and how wide. */
-	private static final double CIRCLE_HEIGHT = 12;
-	private static final double CIRCLE_RADIUS = 10;
 	/** How far round its circle, in radians, the point is that it flies towards. */
 	private static final double CIRCLE_LEAD = 0.6;
-	/** Once it is leaving, it is gone when nobody is this near, or after this long. */
-	private static final double UNSEEN_DISTANCE = 64;
-	private static final int LEAVE_TICKS = 10 * TICKS_PER_SECOND;
 
 	/** The most of its speed that goes into sinking and into rising while it flies somewhere. */
 	private static final double SINK_SHARE = 0.5;
@@ -155,13 +146,16 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 			leave();
 			return;
 		}
-		boolean swooping = mayTake && position().closerThan(target.position(), SWOOP_DISTANCE);
+		Vec3 toTarget = target.position().subtract(position());
+		// Right above them it can come no nearer but by swooping, whatever its height is set to.
+		boolean swooping = mayTake && (toTarget.length() < config.gauntSwoopDistance()
+				|| toTarget.horizontalDistance() <= config.gauntFlySpeed());
 		entityData.set(SWOOPING, swooping);
 		if (!mayTake) {
 			circle(level, target.position());
 		} else if (!swooping) {
-			Vec3 to = target.position();
-			flyOver(level, to.subtract(position()), getY(), to.y + APPROACH_HEIGHT, APPROACH_HEIGHT, config.gauntFlySpeed());
+			flyOver(level, toTarget, getY(), target.getY() + config.gauntApproachHeight(), config.gauntApproachHeight(),
+					config.gauntFlySpeed());
 		} else if (!snatch(level, target)) {
 			Vec3 way = target.position().subtract(hangingSpot(target));
 			fly(level, way.length() > config.gauntFlySpeed() ? way.normalize().scale(config.gauntFlySpeed()) : way);
@@ -170,14 +164,16 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 
 	private void circle(ServerLevel level, Vec3 center) {
 		double angle = Math.atan2(getZ() - center.z, getX() - center.x) + CIRCLE_LEAD;
-		Vec3 next = center.add(Math.cos(angle) * CIRCLE_RADIUS, 0, Math.sin(angle) * CIRCLE_RADIUS);
-		flyOver(level, next.subtract(position()), getY(), center.y + CIRCLE_HEIGHT, APPROACH_HEIGHT, config.gauntFlySpeed());
+		Vec3 next = center.add(Math.cos(angle) * config.gauntCircleRadius(), 0, Math.sin(angle) * config.gauntCircleRadius());
+		flyOver(level, next.subtract(position()), getY(), center.y + config.gauntCircleHeight(), config.gauntApproachHeight(),
+				config.gauntFlySpeed());
 	}
 
 	private void tickLeaving(ServerLevel level) {
 		ticksLeaving++;
-		List<ServerPlayer> near = level.players().stream().filter(player -> player.closerThan(this, UNSEEN_DISTANCE)).toList();
-		if (ticksLeaving > LEAVE_TICKS || near.isEmpty()) {
+		List<ServerPlayer> near = level.players().stream()
+				.filter(player -> player.closerThan(this, config.gauntLeaveDistance())).toList();
+		if (ticksLeaving > config.gauntLeaveSeconds() * TICKS_PER_SECOND || near.isEmpty()) {
 			discard();
 			return;
 		}
@@ -240,7 +236,7 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		if (passenger instanceof ServerPlayer player) {
 			carry = new GauntCarry(player, GauntFlight.plan(getRandom().nextDouble(), getRandom().nextDouble(), config));
 			entityData.set(SWOOPING, false);
-			GauntDirector.setCarried(player, true);
+			GauntDirector.onTaken(player);
 		}
 	}
 
@@ -250,7 +246,7 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		super.removePassenger(passenger);
 		if (passenger instanceof ServerPlayer player) {
 			carry = null;
-			GauntDirector.setCarried(player, false);
+			GauntDirector.onReleased(player, config);
 			player.setShiftKeyDown(player.getLastClientInput().shift());
 			leave();
 		}
@@ -382,13 +378,10 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		return true;
 	}
 
-	/* It is never saved. Its type cannot say so, as the game lets nobody ride what has an unsaved type. */
-
-	@Override
-	public boolean shouldBeSaved() {
-		return false;
-	}
-
+	/**
+	 * It is never saved. Its type cannot say so, as the game lets nobody ride what has an unsaved type. Nor may
+	 * {@link #shouldBeSaved()}: when land unloads, the game removes only those that it means to save.
+	 */
 	@Override
 	public boolean saveAsPassenger(ValueOutput output) {
 		return false;

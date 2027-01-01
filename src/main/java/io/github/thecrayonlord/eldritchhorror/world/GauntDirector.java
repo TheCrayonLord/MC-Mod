@@ -22,11 +22,14 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -43,14 +46,8 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GauntDirector {
 	private static final int TICKS_PER_SECOND = 20;
-	/** Night-gaunts within this many blocks of a player count towards the most that there can be. */
-	private static final double NEAR = 96;
 	/** How many directions are tried for one to come from. */
 	private static final int DIRECTIONS = 8;
-	/** One appears no nearer than this to the ground below it. */
-	private static final int LEAST_HEIGHT = 8;
-	/** How far from where they hung a player who rejoins is set down at most. */
-	private static final int LANDING_SEARCH = 8;
 
 	/** Ticks until the player's next night-gaunts. Absent until it is first needed. */
 	private static final AttachmentType<Integer> COUNTDOWN = AttachmentRegistry.create(
@@ -59,6 +56,17 @@ public final class GauntDirector {
 	/** Present while a night-gaunt carries the player. So what is saved of a player says if they left in its grip. */
 	private static final AttachmentType<Boolean> CARRIED = AttachmentRegistry.create(
 			EldritchHorror.id("carried_by_gaunt"), builder -> builder.persistent(Codec.BOOL));
+
+	/** Ticks until night-gaunts may take the player again. Absent if they may now. */
+	private static final AttachmentType<Integer> GRACE = AttachmentRegistry.create(
+			EldritchHorror.id("gaunt_grace"), builder -> builder.copyOnDeath());
+
+	/**
+	 * Present while the player falls from the grip of a night-gaunt: the most blocks that the fall counts as,
+	 * however far down the ground is. Saved, as the fall is if they leave the game during it.
+	 */
+	private static final AttachmentType<Integer> FALL_LIMIT = AttachmentRegistry.create(
+			EldritchHorror.id("gaunt_fall_limit"), builder -> builder.persistent(Codec.INT));
 
 	private GauntDirector() {
 	}
@@ -69,6 +77,8 @@ public final class GauntDirector {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
 				!(entity instanceof ServerPlayer player && isCarried(player)
 						&& (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.FLY_INTO_WALL))));
+		ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+				!(entity instanceof ServerPlayer player && source.is(DamageTypes.FALL) && easeLanding(player, source, amount)));
 	}
 
 	private static void tickAll(MinecraftServer server) {
@@ -86,13 +96,15 @@ public final class GauntDirector {
 
 	/** As {@link #tick(ServerPlayer)}, under other settings than those read at startup. */
 	public static void tick(ServerPlayer p, HorrorConfig c) {
+		tickGrace(p);
+		tickFall(p);
 		if (!mayTake(p, c)) {
 			return;
 		}
 		int left = ticksUntilNext(p) - 1;
 		if (left <= 0) {
 			int coming = Math.min(GauntRules.howMany(GroupStage.effectiveStage(p.level(), p.position(), c), c),
-					c.gauntMaxNearPlayer() - countNear(p));
+					c.gauntMaxNearPlayer() - countNear(p, c));
 			for (int i = 0; i < coming; i++) {
 				summon(p, c);
 			}
@@ -115,9 +127,10 @@ public final class GauntDirector {
 				c.gauntMaxSeconds() * TICKS_PER_SECOND);
 	}
 
-	private static int countNear(ServerPlayer p) {
-		return p.level().getEntities(ModEntities.NIGHT_GAUNT, p.getBoundingBox().inflate(NEAR),
-				gaunt -> gaunt.isAlive() && gaunt.closerThan(p, NEAR)).size();
+	/** Those near the player over the land, however high up. */
+	private static int countNear(ServerPlayer p, HorrorConfig c) {
+		return p.level().getEntities(ModEntities.NIGHT_GAUNT, gaunt -> gaunt.isAlive()
+				&& gaunt.position().subtract(p.position()).horizontalDistance() < c.gauntCapRadius()).size();
 	}
 
 	/* Whom they take */
@@ -125,17 +138,28 @@ public final class GauntDirector {
 	/** Whether a night-gaunt may take this player where they are now. */
 	public static boolean mayTake(ServerPlayer p, HorrorConfig c) {
 		ServerLevel level = p.level();
-		return p.isAlive() && !p.isRemoved() && GauntRules.mayTake(
+		// Asked every tick for everyone, so what is around them is looked at only if all else allows it.
+		return p.isAlive() && !p.isRemoved() && mayTake(p, true, false, false, c) && mayTake(p,
+				NightTracker.hasOpenSky(level, BlockPos.containing(p.getEyePosition())),
+				WardingLanterns.isNear(level, p.blockPosition(), c.gauntLanternRadius()),
+				ScreecherDirector.isVisitNear(p), c);
+	}
+
+	private static boolean mayTake(ServerPlayer p, boolean openSky, boolean nearLantern, boolean visitNear,
+			HorrorConfig c) {
+		ServerLevel level = p.level();
+		return GauntRules.mayTake(
 				GroupStage.effectiveStage(level, p.position(), c),
 				NightTracker.isNight(level),
 				level.dimension() == Level.OVERWORLD,
-				NightTracker.hasOpenSky(level, BlockPos.containing(p.getEyePosition())),
+				openSky,
 				p.isSleeping(),
 				p.isFallFlying(),
 				p.isCreative() || p.isSpectator(),
 				isCarried(p),
-				WardingLanterns.isNear(level, p.blockPosition(), c.gauntLanternRadius()),
-				ScreecherDirector.isVisitNear(p),
+				p.hasAttached(GRACE),
+				nearLantern,
+				visitNear,
 				level.getDifficulty() == Difficulty.PEACEFUL, c);
 	}
 
@@ -196,7 +220,7 @@ public final class GauntDirector {
 		int ground = target.level().isLoaded(column)
 				? target.level().getHeight(Heightmap.Types.MOTION_BLOCKING, column.getX(), column.getZ())
 				: target.level().getMinY();
-		return new Vec3(x, Math.max(target.getY() + c.gauntSpawnHeight(), ground + LEAST_HEIGHT), z);
+		return new Vec3(x, Math.max(target.getY() + c.gauntSpawnHeight(), ground + c.gauntApproachHeight()), z);
 	}
 
 	private static boolean fits(NightGauntEntity gaunt, Vec3 place) {
@@ -215,16 +239,67 @@ public final class GauntDirector {
 						target)).getType() == HitResult.Type.MISS;
 	}
 
-	/* Leaving the game while carried */
+	/* Being taken and let go */
 
-	/** To be called by the night-gaunt as it takes hold of a player and as it lets go. */
-	public static void setCarried(ServerPlayer p, boolean carried) {
-		if (carried) {
-			p.setAttached(CARRIED, true);
-		} else {
-			p.removeAttached(CARRIED);
+	/** To be called by a night-gaunt as it takes hold of a player. */
+	public static void onTaken(ServerPlayer p) {
+		p.setAttached(CARRIED, true);
+	}
+
+	/** To be called by a night-gaunt whenever it no longer has hold of a player, whatever the cause. */
+	public static void onReleased(ServerPlayer p, HorrorConfig c) {
+		p.removeAttached(CARRIED);
+		p.setAttached(FALL_LIMIT, c.gauntCarryHeight());
+		startGrace(p, c);
+	}
+
+	private static void startGrace(ServerPlayer p, HorrorConfig c) {
+		if (c.gauntGraceSeconds() > 0) {
+			p.setAttached(GRACE, c.gauntGraceSeconds() * TICKS_PER_SECOND);
 		}
 	}
+
+	private static void tickGrace(ServerPlayer p) {
+		Integer left = p.getAttached(GRACE);
+		if (left != null) {
+			p.setAttached(GRACE, left > 1 ? left - 1 : null);
+		}
+	}
+
+	/** Keeps the fall of a player who was let go from counting as more than its limit, until it is over. */
+	private static void tickFall(ServerPlayer p) {
+		Integer limit = p.getAttached(FALL_LIMIT);
+		if (limit == null) {
+			return;
+		}
+		if (p.onGround() || p.isInWater() || p.isPassenger() || p.isFallFlying() || !p.isAlive()) {
+			p.removeAttached(FALL_LIMIT);
+		} else {
+			p.fallDistance = Math.min(p.fallDistance, limit);
+		}
+	}
+
+	/**
+	 * The last stretch of a fall is counted only as it ends, and can be several blocks. If that makes the landing
+	 * worse than its limit allows, deals what the limit allows in place of it and returns true.
+	 */
+	private static boolean easeLanding(ServerPlayer p, DamageSource source, float damage) {
+		Integer limit = p.getAttached(FALL_LIMIT);
+		if (limit == null) {
+			return false;
+		}
+		float most = Mth.floor((limit - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE))
+				* p.getAttributeValue(Attributes.FALL_DAMAGE_MULTIPLIER));
+		if (damage <= most) {
+			return false;
+		}
+		if (most > 0) {
+			p.hurtServer(p.level(), source, most);
+		}
+		return true;
+	}
+
+	/* Leaving the game while carried */
 
 	/** A player who was being carried when they, or the server, left the game comes back standing below that place. */
 	private static void setDownIfCarried(ServerPlayer p) {
@@ -232,18 +307,19 @@ public final class GauntDirector {
 			return;
 		}
 		p.resetFallDistance();
-		landingNear(p).ifPresentOrElse(
+		startGrace(p, EldritchHorror.config());
+		landingNear(p, EldritchHorror.config().gauntLandingSearch()).ifPresentOrElse(
 				feet -> p.teleportTo(feet.x, feet.y, feet.z),
 				// Nowhere near is safe, so they come back as if from death, but with all they had.
 				() -> p.teleport(p.findRespawnPositionAndUseSpawnBlock(false, TeleportTransition.DO_NOTHING)));
 	}
 
 	/** Where there is safe ground and room to stand below the player or, failing that, below the nearest spot to them. */
-	private static Optional<Vec3> landingNear(ServerPlayer p) {
+	private static Optional<Vec3> landingNear(ServerPlayer p, int search) {
 		ServerLevel level = p.level();
 		BlockPos center = p.blockPosition();
-		// Unloaded land is never safe, and what is judged reaches one block past the search.
-		int reach = LANDING_SEARCH + 1;
+		// Unloaded land is never safe, and what is judged reaches two blocks past the search.
+		int reach = search + 2;
 		for (int x = SectionPos.blockToSectionCoord(center.getX() - reach);
 				x <= SectionPos.blockToSectionCoord(center.getX() + reach); x++) {
 			for (int z = SectionPos.blockToSectionCoord(center.getZ() - reach);
@@ -251,10 +327,9 @@ public final class GauntDirector {
 				level.getChunk(x, z);
 			}
 		}
-		Stream<Vec3> columns = BlockPos.betweenClosedStream(center.offset(-LANDING_SEARCH, 0, -LANDING_SEARCH),
-						center.offset(LANDING_SEARCH, 0, LANDING_SEARCH))
+		Stream<Vec3> columns = BlockPos.betweenClosedStream(center.offset(-search, 0, -search), center.offset(search, 0, search))
 				.map(pos -> new Vec3(pos.getX() + 0.5, p.getY(), pos.getZ() + 0.5))
-				.filter(column -> column.closerThan(p.position(), LANDING_SEARCH))
+				.filter(column -> column.closerThan(p.position(), search))
 				.sorted(Comparator.comparingDouble(column -> column.distanceToSqr(p.position())));
 		return Stream.concat(Stream.of(p.position()), columns)
 				.filter(column -> GauntDropPoint.isSafeBelow(level, column.x, column.y, column.z))

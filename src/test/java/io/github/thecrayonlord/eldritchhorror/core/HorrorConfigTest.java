@@ -123,6 +123,15 @@ class HorrorConfigTest {
 		assertEquals(0, c.gauntHideMin());
 		assertEquals(2, c.gauntHideMax());
 		assertEquals(12, c.gauntLanternRadius());
+		assertEquals(8, c.gauntApproachHeight());
+		assertEquals(16, c.gauntSwoopDistance());
+		assertEquals(12, c.gauntCircleHeight());
+		assertEquals(10, c.gauntCircleRadius());
+		assertEquals(64, c.gauntLeaveDistance());
+		assertEquals(10, c.gauntLeaveSeconds());
+		assertEquals(96, c.gauntCapRadius());
+		assertEquals(8, c.gauntLandingSearch());
+		assertEquals(60, c.gauntGraceSeconds());
 	}
 
 	@Test
@@ -189,7 +198,10 @@ class HorrorConfigTest {
 			"gauntMaxNearPlayer, 8", "gauntSpawnDistance, 96", "gauntSpawnHeight, 64", "gauntHealth, 1024",
 			"gauntFlySpeed, 3", "gauntCarrySpeed, 3", "gauntGrabReach, 6", "gauntCarryHeight, 20",
 			"gauntCarryMaxDistance, 1000", "gauntReleaseDamage, 1024", "gauntPatienceSeconds, 600",
-			"gauntHideMax, 64", "gauntLanternRadius, 48"})
+			"gauntHideMax, 64", "gauntLanternRadius, 48",
+			"gauntApproachHeight, 64", "gauntSwoopDistance, 64", "gauntCircleHeight, 64", "gauntCircleRadius, 48",
+			"gauntLeaveDistance, 256", "gauntLeaveSeconds, 120", "gauntCapRadius, 256", "gauntLandingSearch, 32",
+			"gauntGraceSeconds, 3600"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -370,7 +382,10 @@ class HorrorConfigTest {
 			"gauntCarryHeight, 6, 5", "gauntCarryMinDistance, 8, 7", "gauntCarryMaxDistance, 8, 7",
 			"gauntDropHeight, 0, -1", "gauntReleaseDamage, 1, 0.9", "gauntPatienceSeconds, 1, 0",
 			"gauntHideMin, 0, -1", "gauntHideMax, 0, -1",
-			"gauntLanternRadius, 1, 0"})
+			"gauntLanternRadius, 1, 0",
+			"gauntApproachHeight, 2, 1", "gauntSwoopDistance, 4, 3", "gauntCircleHeight, 4, 3",
+			"gauntCircleRadius, 2, 1", "gauntLeaveDistance, 16, 15", "gauntLeaveSeconds, 1, 0",
+			"gauntCapRadius, 16, 15", "gauntLandingSearch, 1, 0", "gauntGraceSeconds, 0, -1"})
 	void sanitizedReplacesGauntValuesBelowTheirLimit(String field, double limit, double below) {
 		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
 		JsonObject json = GSON.fromJson(

@@ -208,6 +208,7 @@ final class GauntScene {
 				TestPlayers.acceptTeleport(present);
 				present.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Rot(present.getYRot(), present.getXRot(),
 						false, false));
+				GauntDirector.tick(present);
 			}
 		}
 		for (NightGauntEntity gaunt : gaunts()) {
@@ -258,6 +259,7 @@ final class GauntScene {
 					y == ground, false));
 			// Or the next step would be one too many for a tick.
 			player.connection.handleClientTickEnd(ServerboundClientTickEndPacket.INSTANCE);
+			GauntDirector.tick(player);
 		}
 	}
 }
