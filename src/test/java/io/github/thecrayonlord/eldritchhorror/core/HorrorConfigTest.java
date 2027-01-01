@@ -99,7 +99,7 @@ class HorrorConfigTest {
 		assertEquals(48, c.strangerVillageDistance());
 		assertEquals(0.5, c.strangerWindowChance());
 		assertEquals(10, c.strangerWindowReach());
-		assertEquals(5, c.strangerWindowVanishDistance());
+		assertEquals(3, c.strangerWindowVanishDistance());
 		assertEquals(40, c.strangerWindowLifetimeSeconds());
 		assertEquals(15, c.strangerSeenAngle());
 		assertEquals(0.25, c.strangerLeaveChance());
@@ -330,7 +330,7 @@ class HorrorConfigTest {
 	void sanitizedResetsStrangerPairsWhenCrossed() {
 		for (String bad : List.of("{\"strangerMaxMinutes\": 19}", "{\"strangerMinMinutes\": 46}",
 				"{\"strangerMaxDistance\": 23}", "{\"strangerMinDistance\": 49}", "{\"strangerSlipDistance\": 25}",
-				"{\"strangerWindowVanishDistance\": 11}", "{\"strangerWindowReach\": 4}",
+				"{\"strangerWindowVanishDistance\": 11}", "{\"strangerWindowReach\": 4, \"strangerWindowVanishDistance\": 5}",
 				"{\"strangerVanishDistance\": 19}", "{\"strangerSlipDistance\": 7}",
 				// Resetting only the crossed two would leave the nearest distance above the farthest.
 				"{\"strangerMinDistance\": 8, \"strangerMaxDistance\": 10, \"strangerSlipDistance\": 9}")) {

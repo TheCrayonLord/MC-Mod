@@ -165,7 +165,7 @@ public record HorrorConfig(
 				48,
 				4.5, 9.0, 0.5, 5, 1.0, 0.36,
 				10, 1, 2,
-				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 5, 40, 15, 0.25);
+				20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
