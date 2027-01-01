@@ -83,7 +83,34 @@ public record HorrorConfig(
 		int screecherLeaveSeconds,
 		/* How many strange sinews it drops when driven off. */
 		int screecherSinewMin,
-		int screecherSinewMax) {
+		int screecherSinewMax,
+		/* Time between one player's sightings of the stranger, and before trying again where there was no place. */
+		int strangerMinMinutes,
+		int strangerMaxMinutes,
+		int strangerRetrySeconds,
+		/* How far from the player, in blocks, it appears behind cover. */
+		int strangerMinDistance,
+		int strangerMaxDistance,
+		/* How near the player can come before it slips out of sight, and how long the slip takes. */
+		int strangerSlipDistance,
+		int strangerSlipTicks,
+		int strangerLifetimeSeconds,
+		/* How many degrees to either side of where the player looks it can appear. */
+		int strangerViewAngle,
+		/* How many places to try before giving up. */
+		int strangerSearchTries,
+		/* The sanity tier from which it takes its tall pale form by day. */
+		int strangerLowSanityTier,
+		/* How near a village, in blocks, it looks almost like a villager. */
+		int strangerVillageDistance,
+		/* The chance, from 0 to 1, that it comes to a window, and how far from the player the window may be. */
+		double strangerWindowChance,
+		int strangerWindowReach,
+		/* How near the player can come before it leaves the window, and how long it waits there. */
+		int strangerWindowVanishDistance,
+		int strangerWindowLifetimeSeconds,
+		/* The chance, from 0 to 1, that it leaves something behind. */
+		double strangerLeaveChance) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -100,6 +127,11 @@ public record HorrorConfig(
 	/* Places for it to appear are looked for block by block, at any height if underground. */
 	private static final int MAX_PHANTOM_DISTANCE = 64;
 	private static final int MAX_SEARCH_RADIUS = 32;
+	private static final int MAX_STRANGER_MINUTES = 600;
+	/* For each of the stranger's times that is counted in seconds. */
+	private static final int MAX_STRANGER_SECONDS = 600;
+	private static final int MAX_STRANGER_MIN_DISTANCE = 96;
+	private static final int MAX_SANITY_TIER = 3;
 
 	public HorrorConfig {
 		if (stageThresholds != null) {
@@ -123,7 +155,8 @@ public record HorrorConfig(
 				150, 0.5, 4, 0.05, 0.3,
 				48,
 				4.5, 9.0, 0.5, 5, 1.0, 0.36,
-				10, 1, 2);
+				10, 1, 2,
+				20, 45, 30, 24, 48, 18, 30, 90, 70, 24, 2, 48, 0.5, 10, 5, 40, 0.25);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -207,6 +240,27 @@ public record HorrorConfig(
 			sinewMax = d.screecherSinewMax;
 		}
 
+		int strangerMin = between(strangerMinMinutes, 1, MAX_STRANGER_MINUTES, d.strangerMinMinutes);
+		int strangerMax = between(strangerMaxMinutes, 1, MAX_STRANGER_MINUTES, d.strangerMaxMinutes);
+		if (strangerMin > strangerMax) {
+			strangerMin = d.strangerMinMinutes;
+			strangerMax = d.strangerMaxMinutes;
+		}
+		int strangerNearest = between(strangerMinDistance, 8, MAX_STRANGER_MIN_DISTANCE, d.strangerMinDistance);
+		int strangerFarthest = between(strangerMaxDistance, 8, MAX_RANGE, d.strangerMaxDistance);
+		int strangerSlip = between(strangerSlipDistance, 4, MAX_STRANGER_MIN_DISTANCE, d.strangerSlipDistance);
+		if (strangerSlip > strangerNearest || strangerNearest > strangerFarthest) {
+			strangerNearest = d.strangerMinDistance;
+			strangerFarthest = d.strangerMaxDistance;
+			strangerSlip = d.strangerSlipDistance;
+		}
+		int windowReach = between(strangerWindowReach, 3, MAX_SEARCH_RADIUS, d.strangerWindowReach);
+		int windowVanish = between(strangerWindowVanishDistance, 1, MAX_SEARCH_RADIUS, d.strangerWindowVanishDistance);
+		if (windowVanish > windowReach) {
+			windowReach = d.strangerWindowReach;
+			windowVanish = d.strangerWindowVanishDistance;
+		}
+
 		double max = positive(sanityMax, d.sanityMax);
 		double tier1 = positive(tier1Below, d.tier1Below);
 		double tier2 = positive(tier2Below, d.tier2Below);
@@ -275,7 +329,24 @@ public record HorrorConfig(
 				positive(screecherBaseSpeed, d.screecherBaseSpeed),
 				positive(screecherLeaveSeconds, MAX_SECONDS, d.screecherLeaveSeconds),
 				sinewMin,
-				sinewMax);
+				sinewMax,
+				strangerMin,
+				strangerMax,
+				between(strangerRetrySeconds, 5, MAX_STRANGER_SECONDS, d.strangerRetrySeconds),
+				strangerNearest,
+				strangerFarthest,
+				strangerSlip,
+				between(strangerSlipTicks, 5, 200, d.strangerSlipTicks),
+				between(strangerLifetimeSeconds, 5, MAX_STRANGER_SECONDS, d.strangerLifetimeSeconds),
+				between(strangerViewAngle, 10, 180, d.strangerViewAngle),
+				between(strangerSearchTries, 1, 200, d.strangerSearchTries),
+				between(strangerLowSanityTier, 1, MAX_SANITY_TIER, d.strangerLowSanityTier),
+				between(strangerVillageDistance, 8, MAX_RANGE, d.strangerVillageDistance),
+				notNegative(strangerWindowChance, 1, d.strangerWindowChance),
+				windowReach,
+				windowVanish,
+				between(strangerWindowLifetimeSeconds, 5, MAX_STRANGER_SECONDS, d.strangerWindowLifetimeSeconds),
+				notNegative(strangerLeaveChance, 1, d.strangerLeaveChance));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {
@@ -322,6 +393,10 @@ public record HorrorConfig(
 
 	private static double notNegative(double value, double max, double fallback) {
 		return value >= 0 && value <= max ? value : fallback;
+	}
+
+	private static int between(int value, int min, int max, int fallback) {
+		return value >= min && value <= max ? value : fallback;
 	}
 
 	private static int lightLevel(int value, int fallback) {

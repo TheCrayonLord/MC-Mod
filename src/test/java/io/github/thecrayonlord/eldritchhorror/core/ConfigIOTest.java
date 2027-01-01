@@ -74,6 +74,24 @@ class ConfigIOTest {
 	}
 
 	@Test
+	void stepOneFileKeepsItsValuesAndGainsTheNewOnes() throws IOException {
+		HorrorConfig config = load("{\"omenRadius\": 20}");
+		assertEquals(20, config.omenRadius());
+		assertEquals(20, config.strangerMinMinutes());
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void loadWarnsOnceForEachCrossedStrangerPair() throws IOException {
+		for (String bad : List.of("{\"strangerMinMinutes\": 30, \"strangerMaxMinutes\": 25}",
+				"{\"strangerSlipDistance\": 25}", "{\"strangerWindowVanishDistance\": 11}")) {
+			warnings.clear();
+			assertEquals(HorrorConfig.defaults(), load(bad), bad);
+			assertEquals(1, warnings.size(), bad);
+		}
+	}
+
+	@Test
 	void loadReplacesNumbersTooLargeForADouble() throws IOException {
 		for (String huge : List.of("1e999", "-1e999")) {
 			warnings.clear();

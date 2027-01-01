@@ -83,6 +83,23 @@ class HorrorConfigTest {
 		assertEquals(10, c.screecherLeaveSeconds());
 		assertEquals(1, c.screecherSinewMin());
 		assertEquals(2, c.screecherSinewMax());
+		assertEquals(20, c.strangerMinMinutes());
+		assertEquals(45, c.strangerMaxMinutes());
+		assertEquals(30, c.strangerRetrySeconds());
+		assertEquals(24, c.strangerMinDistance());
+		assertEquals(48, c.strangerMaxDistance());
+		assertEquals(18, c.strangerSlipDistance());
+		assertEquals(30, c.strangerSlipTicks());
+		assertEquals(90, c.strangerLifetimeSeconds());
+		assertEquals(70, c.strangerViewAngle());
+		assertEquals(24, c.strangerSearchTries());
+		assertEquals(2, c.strangerLowSanityTier());
+		assertEquals(48, c.strangerVillageDistance());
+		assertEquals(0.5, c.strangerWindowChance());
+		assertEquals(10, c.strangerWindowReach());
+		assertEquals(5, c.strangerWindowVanishDistance());
+		assertEquals(40, c.strangerWindowLifetimeSeconds());
+		assertEquals(0.25, c.strangerLeaveChance());
 	}
 
 	@Test
@@ -140,7 +157,11 @@ class HorrorConfigTest {
 			"screecherArrivalSeconds, 86400", "screecherSpawnDistance, 128", "screecherSpawnSearchRadius, 32",
 			"screecherSpawnRetrySeconds, 86400", "screecherSleepBlockRadius, 1024", "screecherSightRange, 128",
 			"screecherReach, 16", "screecherShieldDisableSeconds, 86400", "screecherAttackSeconds, 86400",
-			"screecherLeaveSeconds, 86400"})
+			"screecherLeaveSeconds, 86400", "strangerMaxMinutes, 600", "strangerRetrySeconds, 600",
+			"strangerMaxDistance, 128", "strangerSlipTicks, 200", "strangerLifetimeSeconds, 600",
+			"strangerViewAngle, 180", "strangerSearchTries, 200", "strangerLowSanityTier, 3",
+			"strangerVillageDistance, 128", "strangerWindowChance, 1", "strangerWindowReach, 32",
+			"strangerWindowLifetimeSeconds, 600", "strangerLeaveChance, 1"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -262,6 +283,52 @@ class HorrorConfigTest {
 		HorrorConfig none = sanitizedWith("{\"screecherSinewMin\": 0, \"screecherSinewMax\": 0}");
 		assertEquals(0, none.screecherSinewMin());
 		assertEquals(0, none.screecherSinewMax());
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"strangerMinMinutes, 1", "strangerMaxMinutes, 1", "strangerRetrySeconds, 5", "strangerMinDistance, 8",
+			"strangerMaxDistance, 8", "strangerSlipDistance, 4", "strangerSlipTicks, 5",
+			"strangerLifetimeSeconds, 5", "strangerViewAngle, 10", "strangerSearchTries, 1",
+			"strangerLowSanityTier, 1", "strangerVillageDistance, 8", "strangerWindowChance, 0",
+			"strangerWindowReach, 3", "strangerWindowVanishDistance, 1", "strangerWindowLifetimeSeconds, 5",
+			"strangerLeaveChance, 0"})
+	void sanitizedReplacesStrangerValuesBelowTheirLimit(String field, int limit) {
+		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
+		String others = "{\"strangerMinMinutes\": 1, \"strangerMinDistance\": 8, \"strangerMaxDistance\": 48, "
+				+ "\"strangerSlipDistance\": 4, \"strangerWindowVanishDistance\": 1}";
+		JsonObject json = GSON.fromJson(others, JsonObject.class);
+		json.addProperty(field, limit);
+		assertEquals(limit, GSON.toJsonTree(sanitizedWith(json.toString())).getAsJsonObject().get(field).getAsInt());
+		json.addProperty(field, limit - 1);
+		JsonObject below = GSON.toJsonTree(sanitizedWith(json.toString())).getAsJsonObject();
+		assertEquals(GSON.toJsonTree(HorrorConfig.defaults()).getAsJsonObject().get(field), below.get(field));
+	}
+
+	/** These may not be above the other half of their pair either, so that has to be raised to test their limit. */
+	@Test
+	void sanitizedLimitsTheStrangersSmallerValues() {
+		assertEquals(600, sanitizedWith("{\"strangerMinMinutes\": 600, \"strangerMaxMinutes\": 600}")
+				.strangerMinMinutes());
+		assertEquals(HorrorConfig.defaults(),
+				sanitizedWith("{\"strangerMinMinutes\": 601, \"strangerMaxMinutes\": 601}"));
+		assertEquals(96, sanitizedWith("{\"strangerMinDistance\": 96, \"strangerMaxDistance\": 96}")
+				.strangerMinDistance());
+		assertEquals(24, sanitizedWith("{\"strangerMinDistance\": 97, \"strangerMaxDistance\": 128}")
+				.strangerMinDistance());
+		assertEquals(24, sanitizedWith("{\"strangerSlipDistance\": 24}").strangerSlipDistance());
+		assertEquals(10, sanitizedWith("{\"strangerWindowVanishDistance\": 10}").strangerWindowVanishDistance());
+	}
+
+	@Test
+	void sanitizedResetsStrangerPairsWhenCrossed() {
+		for (String bad : List.of("{\"strangerMaxMinutes\": 19}", "{\"strangerMinMinutes\": 46}",
+				"{\"strangerMaxDistance\": 23}", "{\"strangerMinDistance\": 49}", "{\"strangerSlipDistance\": 25}",
+				"{\"strangerWindowVanishDistance\": 11}", "{\"strangerWindowReach\": 4}",
+				// Resetting only the crossed two would leave the nearest distance above the farthest.
+				"{\"strangerMinDistance\": 8, \"strangerMaxDistance\": 10, \"strangerSlipDistance\": 9}")) {
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
+		}
 	}
 
 	@Test
