@@ -7,6 +7,8 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class HorrorConfigTest {
 	private static final Gson GSON = new Gson();
@@ -125,6 +127,23 @@ class HorrorConfigTest {
 		assertEquals(1.0, sanitizedWith("{\"screecherAttackSeconds\": 0}").screecherAttackSeconds());
 		assertEquals(0.36, sanitizedWith("{\"screecherBaseSpeed\": 1e999}").screecherBaseSpeed());
 		assertEquals(10, sanitizedWith("{\"screecherLeaveSeconds\": 0}").screecherLeaveSeconds());
+	}
+
+	/** The smaller of each pair needs no limit of its own, as it may not be above the larger. */
+	@ParameterizedTest
+	@CsvSource({
+			"groupRadius, 1024", "omenRadius, 128", "falseSoundMaxSeconds, 86400", "falseSoundDistance, 1024",
+			"falseScreechMaxSeconds, 86400", "falseScreechDistance, 1024", "phantomMaxSeconds, 86400",
+			"phantomMaxDistance, 64", "phantomStareSeconds, 86400", "phantomLifetimeTicks, 1728000",
+			"screecherArrivalSeconds, 86400", "screecherSpawnDistance, 128", "screecherSpawnSearchRadius, 32",
+			"screecherSpawnRetrySeconds, 86400", "screecherSleepBlockRadius, 1024", "screecherSightRange, 128",
+			"screecherReach, 16", "screecherShieldDisableSeconds, 86400", "screecherAttackSeconds, 86400",
+			"screecherLeaveSeconds, 86400"})
+	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
+		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
+		assertEquals(limit, atLimit.get(field).getAsInt());
+		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"" + field + "\": " + (limit + 1) + "}"));
+		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"" + field + "\": " + Integer.MAX_VALUE + "}"));
 	}
 
 	@Test

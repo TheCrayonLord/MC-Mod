@@ -87,6 +87,16 @@ public record HorrorConfig(
 	private static final int MAX_STACK = 64;
 	/* The screecher searches every block in reach for an opening, so the work grows with the cube of this. */
 	private static final double MAX_REACH = 16;
+	/* A real day. Counted in ticks, a time much longer than this would overflow. */
+	private static final int MAX_SECONDS = 24 * 60 * 60;
+	private static final int MAX_TICKS = MAX_SECONDS * 20;
+	/* For distances that are only compared with others, or that sounds carry. */
+	private static final int MAX_RADIUS = 1024;
+	/* For distances over which it looks for a path or for animals, or has to be in land that is loaded. */
+	private static final int MAX_RANGE = 128;
+	/* Places for it to appear are looked for block by block, at any height if underground. */
+	private static final int MAX_PHANTOM_DISTANCE = 64;
+	private static final int MAX_SEARCH_RADIUS = 32;
 
 	public HorrorConfig {
 		if (stageThresholds != null) {
@@ -137,7 +147,7 @@ public record HorrorConfig(
 
 		int firstScreech = notNegative(screecherFirstScreechSeconds, d.screecherFirstScreechSeconds);
 		int secondScreech = notNegative(screecherSecondScreechSeconds, d.screecherSecondScreechSeconds);
-		int arrival = notNegative(screecherArrivalSeconds, d.screecherArrivalSeconds);
+		int arrival = notNegative(screecherArrivalSeconds, MAX_SECONDS, d.screecherArrivalSeconds);
 		if (firstScreech > secondScreech || secondScreech > arrival) {
 			firstScreech = d.screecherFirstScreechSeconds;
 			secondScreech = d.screecherSecondScreechSeconds;
@@ -145,26 +155,26 @@ public record HorrorConfig(
 		}
 
 		int soundMin = positive(falseSoundMinSeconds, d.falseSoundMinSeconds);
-		int soundMax = positive(falseSoundMaxSeconds, d.falseSoundMaxSeconds);
+		int soundMax = positive(falseSoundMaxSeconds, MAX_SECONDS, d.falseSoundMaxSeconds);
 		if (soundMin > soundMax) {
 			soundMin = d.falseSoundMinSeconds;
 			soundMax = d.falseSoundMaxSeconds;
 		}
 		int screechMin = positive(falseScreechMinSeconds, d.falseScreechMinSeconds);
-		int screechMax = positive(falseScreechMaxSeconds, d.falseScreechMaxSeconds);
+		int screechMax = positive(falseScreechMaxSeconds, MAX_SECONDS, d.falseScreechMaxSeconds);
 		if (screechMin > screechMax) {
 			screechMin = d.falseScreechMinSeconds;
 			screechMax = d.falseScreechMaxSeconds;
 		}
 
 		int phantomMin = positive(phantomMinSeconds, d.phantomMinSeconds);
-		int phantomMax = positive(phantomMaxSeconds, d.phantomMaxSeconds);
+		int phantomMax = positive(phantomMaxSeconds, MAX_SECONDS, d.phantomMaxSeconds);
 		if (phantomMin > phantomMax) {
 			phantomMin = d.phantomMinSeconds;
 			phantomMax = d.phantomMaxSeconds;
 		}
 		int phantomNearest = positive(phantomMinDistance, d.phantomMinDistance);
-		int phantomFarthest = positive(phantomMaxDistance, d.phantomMaxDistance);
+		int phantomFarthest = positive(phantomMaxDistance, MAX_PHANTOM_DISTANCE, d.phantomMaxDistance);
 		int phantomVanish = positive(phantomVanishDistance, d.phantomVanishDistance);
 		if (phantomVanish >= phantomNearest || phantomNearest >= phantomFarthest) {
 			// It would vanish as it appeared, or have nowhere to appear.
@@ -173,8 +183,8 @@ public record HorrorConfig(
 			phantomVanish = d.phantomVanishDistance;
 		}
 
-		int spawnDistance = positive(screecherSpawnDistance, d.screecherSpawnDistance);
-		int searchRadius = notNegative(screecherSpawnSearchRadius, d.screecherSpawnSearchRadius);
+		int spawnDistance = positive(screecherSpawnDistance, MAX_RANGE, d.screecherSpawnDistance);
+		int searchRadius = notNegative(screecherSpawnSearchRadius, MAX_SEARCH_RADIUS, d.screecherSpawnSearchRadius);
 		if (searchRadius >= spawnDistance) {
 			// It could appear on top of its target.
 			spawnDistance = d.screecherSpawnDistance;
@@ -198,8 +208,8 @@ public record HorrorConfig(
 				ascending(stageThresholds) ? stageThresholds : d.stageThresholds,
 				notNegative(undergroundWeight, d.undergroundWeight),
 				notNegative(otherDimensionWeight, d.otherDimensionWeight),
-				positive(groupRadius, d.groupRadius),
-				positive(omenRadius, d.omenRadius),
+				positive(groupRadius, MAX_RADIUS, d.groupRadius),
+				positive(omenRadius, MAX_RANGE, d.omenRadius),
 				tiersOutOfOrder ? d.sanityMax : max,
 				tiersOutOfOrder ? d.tier1Below : tier1,
 				tiersOutOfOrder ? d.tier2Below : tier2,
@@ -214,17 +224,17 @@ public record HorrorConfig(
 				lightLevel(fireLightLevel, d.fireLightLevel),
 				soundMin,
 				soundMax,
-				positive(falseSoundDistance, d.falseSoundDistance),
+				positive(falseSoundDistance, MAX_RADIUS, d.falseSoundDistance),
 				screechMin,
 				screechMax,
-				positive(falseScreechDistance, d.falseScreechDistance),
+				positive(falseScreechDistance, MAX_RADIUS, d.falseScreechDistance),
 				phantomMin,
 				phantomMax,
 				phantomNearest,
 				phantomFarthest,
 				phantomVanish,
-				positive(phantomStareSeconds, d.phantomStareSeconds),
-				positive(phantomLifetimeTicks, d.phantomLifetimeTicks),
+				positive(phantomStareSeconds, MAX_SECONDS, d.phantomStareSeconds),
+				positive(phantomLifetimeTicks, MAX_TICKS, d.phantomLifetimeTicks),
 				minNights,
 				maxNights,
 				screecherDodgedFactor > 0 && screecherDodgedFactor <= 1
@@ -236,23 +246,23 @@ public record HorrorConfig(
 				spawnDistance,
 				searchRadius,
 				notNegative(screecherSpawnRetries, d.screecherSpawnRetries),
-				positive(screecherSpawnRetrySeconds, d.screecherSpawnRetrySeconds),
-				positive(screecherSleepBlockRadius, d.screecherSleepBlockRadius),
+				positive(screecherSpawnRetrySeconds, MAX_SECONDS, d.screecherSpawnRetrySeconds),
+				positive(screecherSleepBlockRadius, MAX_RADIUS, d.screecherSleepBlockRadius),
 				positive(screecherDriveOffDamage, d.screecherDriveOffDamage),
 				screecherAdaptResist >= 0 && screecherAdaptResist <= 1
 						? screecherAdaptResist : d.screecherAdaptResist,
 				notNegative(screecherMaxAdaptations, d.screecherMaxAdaptations),
 				notNegative(screecherSpeedPerReturn, d.screecherSpeedPerReturn),
 				notNegative(screecherMaxSpeedBonus, d.screecherMaxSpeedBonus),
-				positive(screecherSightRange, d.screecherSightRange),
-				screecherReach <= MAX_REACH ? positive(screecherReach, d.screecherReach) : d.screecherReach,
+				positive(screecherSightRange, MAX_RANGE, d.screecherSightRange),
+				positive(screecherReach, MAX_REACH, d.screecherReach),
 				positive(screecherAttackDamage, d.screecherAttackDamage),
 				screecherArmourPiercingShare >= 0 && screecherArmourPiercingShare <= 1
 						? screecherArmourPiercingShare : d.screecherArmourPiercingShare,
-				notNegative(screecherShieldDisableSeconds, d.screecherShieldDisableSeconds),
-				positive(screecherAttackSeconds, d.screecherAttackSeconds),
+				notNegative(screecherShieldDisableSeconds, MAX_SECONDS, d.screecherShieldDisableSeconds),
+				positive(screecherAttackSeconds, MAX_SECONDS, d.screecherAttackSeconds),
 				positive(screecherBaseSpeed, d.screecherBaseSpeed),
-				positive(screecherLeaveSeconds, d.screecherLeaveSeconds),
+				positive(screecherLeaveSeconds, MAX_SECONDS, d.screecherLeaveSeconds),
 				sinewMin,
 				sinewMax);
 	}
@@ -272,19 +282,35 @@ public record HorrorConfig(
 	}
 
 	private static int positive(int value, int fallback) {
-		return value > 0 ? value : fallback;
+		return positive(value, Integer.MAX_VALUE, fallback);
+	}
+
+	private static int positive(int value, int max, int fallback) {
+		return value > 0 && value <= max ? value : fallback;
 	}
 
 	private static double positive(double value, double fallback) {
-		return value > 0 && Double.isFinite(value) ? value : fallback;
+		return positive(value, Double.MAX_VALUE, fallback);
+	}
+
+	private static double positive(double value, double max, double fallback) {
+		return value > 0 && value <= max ? value : fallback;
 	}
 
 	private static int notNegative(int value, int fallback) {
-		return value >= 0 ? value : fallback;
+		return notNegative(value, Integer.MAX_VALUE, fallback);
+	}
+
+	private static int notNegative(int value, int max, int fallback) {
+		return value >= 0 && value <= max ? value : fallback;
 	}
 
 	private static double notNegative(double value, double fallback) {
-		return value >= 0 && Double.isFinite(value) ? value : fallback;
+		return notNegative(value, Double.MAX_VALUE, fallback);
+	}
+
+	private static double notNegative(double value, double max, double fallback) {
+		return value >= 0 && value <= max ? value : fallback;
 	}
 
 	private static int lightLevel(int value, int fallback) {
