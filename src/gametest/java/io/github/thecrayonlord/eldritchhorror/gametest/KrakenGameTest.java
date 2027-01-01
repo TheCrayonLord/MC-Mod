@@ -918,31 +918,35 @@ public class KrakenGameTest {
 	 */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void theRingStandsWhereTheBoatIsHeld(GameTestHelper helper) {
+		theRingStandsWhereTheBoatIsHeld(helper, 0.7);
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void theRingStandsWhereTheBoatIsHeldOnASlowConnection(GameTestHelper helper) {
+		theRingStandsWhereTheBoatIsHeld(helper, 1.9);
+	}
+
+	private static void theRingStandsWhereTheBoatIsHeld(GameTestHelper helper, double drift) {
 		KrakenScene.run(helper, POOL, sea -> {
-			for (double drift : new double[] {0.7, 1.9}) {
-				AbstractBoat boat = sea.boatWithPlayer();
-				ServerPlayer second = sea.scene.join(sea.scene.start.add(0, 0, 1), 1);
-				sea.board(second, boat);
-				sea.riseToTheSurface(C);
-				Vec3 away = boat.position().subtract(sea.tentacles().getFirst().position()).multiply(1, 0, 1).normalize();
-				for (int i = 0; i < 5; i++) {
-					boat.setPos(boat.position().add(away.scale(drift / 5)));
-					sea.tick();
+			AbstractBoat boat = sea.boatWithPlayer();
+			ServerPlayer second = sea.scene.join(sea.scene.start.add(0, 0, 1), 1);
+			sea.board(second, boat);
+			sea.riseToTheSurface(C);
+			Vec3 away = boat.position().subtract(sea.tentacles().getFirst().position()).multiply(1, 0, 1).normalize();
+			for (int i = 0; i < 5; i++) {
+				boat.setPos(boat.position().add(away.scale(drift / 5)));
+				sea.tick();
+			}
+			sea.pass(20);
+			helper.assertValueEqual(sea.tentacles().size(), C.krakenTentacles(), "tentacles");
+			for (KrakenTentacleEntity tentacle : sea.tentacles()) {
+				double off = tentacle.position().subtract(boat.position()).horizontalDistance();
+				helper.assertTrue(Math.abs(off - C.krakenRingRadius()) < 0.01, "one is " + off + " from the boat");
+				for (ServerPlayer striker : List.of(sea.player, second)) {
+					double reach = Math.sqrt(tentacle.getBoundingBox().inflate(tentacle.getPickRadius())
+							.distanceToSqr(striker.getEyePosition()));
+					helper.assertTrue(reach > 0 && reach < striker.entityInteractionRange(), "one is " + reach + " off");
 				}
-				sea.pass(20);
-				helper.assertValueEqual(sea.tentacles().size(), C.krakenTentacles(), "tentacles");
-				for (KrakenTentacleEntity tentacle : sea.tentacles()) {
-					double off = tentacle.position().subtract(boat.position()).horizontalDistance();
-					helper.assertTrue(Math.abs(off - C.krakenRingRadius()) < 0.01, "one is " + off + " from the boat");
-					for (ServerPlayer striker : List.of(sea.player, second)) {
-						double reach = Math.sqrt(tentacle.getBoundingBox().inflate(tentacle.getPickRadius())
-								.distanceToSqr(striker.getEyePosition()));
-						helper.assertTrue(reach > 0 && reach < striker.entityInteractionRange(), "one is " + reach + " off");
-					}
-				}
-				KrakenDirector.end(sea.attack());
-				boat.discard();
-				sea.pass(30);
 			}
 		});
 	}
