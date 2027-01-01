@@ -89,6 +89,8 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	private static final String MOVEMENT_CONTROLLER = "movement";
 	private static final String ACTION_CONTROLLER = "action";
+	/** How long it takes to go over from one way of moving to another, so that it does not jump between them. */
+	private static final int GAIT_BLEND_TICKS = 4;
 	private static final String ATTACK_ANIMATION = "attack";
 	private static final String SCREECH_ANIMATION = "screech";
 	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
@@ -526,7 +528,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		controllers.add(new AnimationController<ScreecherEntity>(MOVEMENT_CONTROLLER, test -> {
+		controllers.add(new AnimationController<ScreecherEntity>(MOVEMENT_CONTROLLER, GAIT_BLEND_TICKS, test -> {
 			ScreecherEntity screecher = test.animatable();
 			if (!test.isMoving()) {
 				return test.setAndContinue(IDLE);

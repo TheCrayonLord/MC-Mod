@@ -1,11 +1,15 @@
 package io.github.thecrayonlord.eldritchhorror.client;
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import net.fabricmc.api.ClientModInitializer;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRenderers;
 
 public class EldritchHorrorClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.SCREECHER, ScreecherRenderer::new);
 		EldritchHorror.LOG.info("Eldritch Horror client initialised");
 	}
 }
