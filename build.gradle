@@ -1,0 +1,86 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.20.2'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = 'eldritchhorror'
+}
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'GeckoLib'
+				url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+			}
+		}
+		filter {
+			includeGroup 'com.geckolib'
+		}
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		eldritchhorror {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'eldritchhorror-gametest'
+		enableClientGameTests = false
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "com.geckolib:geckolib-fabric-26.4.1:${project.geckolib_version}"
+
+	testImplementation "org.junit.jupiter:junit-jupiter:${project.junit_version}"
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def modVersion = project.version
+	inputs.property 'version', modVersion
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': modVersion
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = 25
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+	withSourcesJar()
+}
+
+test {
+	useJUnitPlatform()
+}
+
+// The mod writes its defaults to a settings file that outlives the run, and the tests check the current ones.
+tasks.named('runGameTest') {
+	def settingsFile = layout.buildDirectory.file('run/gameTest/config/eldritchhorror.json')
+	doFirst {
+		settingsFile.get().asFile.delete()
+	}
+}

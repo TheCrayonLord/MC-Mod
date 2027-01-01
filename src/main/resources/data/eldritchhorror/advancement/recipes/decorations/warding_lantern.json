@@ -1,0 +1,32 @@
+{
+	"parent": "minecraft:recipes/root",
+	"criteria": {
+		"has_gaunt_hide": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [
+					{
+						"items": "eldritchhorror:gaunt_hide"
+					}
+				]
+			}
+		},
+		"has_the_recipe": {
+			"trigger": "minecraft:recipe_unlocked",
+			"conditions": {
+				"recipes": "eldritchhorror:warding_lantern"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"has_the_recipe",
+			"has_gaunt_hide"
+		]
+	],
+	"rewards": {
+		"recipes": [
+			"eldritchhorror:warding_lantern"
+		]
+	}
+}

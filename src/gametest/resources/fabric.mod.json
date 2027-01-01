@@ -1,0 +1,31 @@
+{
+	"schemaVersion": 1,
+	"id": "eldritchhorror-gametest",
+	"version": "0.1.0",
+	"name": "Eldritch Horror game tests",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.thecrayonlord.eldritchhorror.gametest.GameTestSetup"
+		],
+		"fabric-gametest": [
+			"io.github.thecrayonlord.eldritchhorror.gametest.LoadGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.NightTrackerGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.SanityGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.CommandGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.WorldHorrorGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherEntityGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherDirectorGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.PhantomGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.StrangerGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.StrangerWindowGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.GauntDropPointGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.NightGauntGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.GauntDirectorGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.WardingLanternGameTest"
+		]
+	},
+	"depends": {
+		"eldritchhorror": "*"
+	}
+}

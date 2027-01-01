@@ -1,0 +1,61 @@
+package io.github.thecrayonlord.eldritchhorror.item;
+
+import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.block.ModBlocks;
+import java.util.function.Function;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+public final class ModItems {
+	/** How many torn pages there are words for. */
+	public static final int TORN_PAGES = 6;
+
+	/** Which of the torn pages one is, from 1. */
+	public static final DataComponentType<Integer> PAGE_NUMBER = Registry.register(
+			BuiltInRegistries.DATA_COMPONENT_TYPE, EldritchHorror.id("page_number"),
+			DataComponentType.<Integer>builder()
+					.persistent(ExtraCodecs.intRange(1, TORN_PAGES))
+					.networkSynchronized(ByteBufCodecs.VAR_INT)
+					.build());
+
+	/** What the screecher leaves behind when it is driven off. It has no use yet. */
+	public static final Item STRANGE_SINEW = create("strange_sinew", Item::new, new Item.Properties());
+
+	/** What the stranger sometimes leaves where it stood. */
+	public static final Item TORN_PAGE = create("torn_page", TornPageItem::new, new Item.Properties().stacksTo(1));
+
+	/** What a night-gaunt leaves when a player kills it. */
+	public static final Item GAUNT_HIDE = create("gaunt_hide", Item::new, new Item.Properties());
+
+	/** Placed, it holds night-gaunts back. In the hand it does nothing. */
+	public static final Item WARDING_LANTERN = create("warding_lantern",
+			properties -> new BlockItem(ModBlocks.WARDING_LANTERN, properties),
+			new Item.Properties().useBlockDescriptionPrefix());
+
+	private ModItems() {
+	}
+
+	public static void register() {
+		// Loading this class registers the items.
+	}
+
+	/** The torn page with this number, from 1 to {@link #TORN_PAGES}. */
+	public static ItemStack tornPage(int number) {
+		ItemStack page = new ItemStack(TORN_PAGE);
+		page.set(PAGE_NUMBER, number);
+		return page;
+	}
+
+	private static Item create(String name, Function<Item.Properties, Item> constructor, Item.Properties properties) {
+		ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, EldritchHorror.id(name));
+		return Registry.register(BuiltInRegistries.ITEM, key, constructor.apply(properties.setId(key)));
+	}
+}

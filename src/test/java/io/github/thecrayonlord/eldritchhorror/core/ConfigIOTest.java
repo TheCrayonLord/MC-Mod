@@ -1,0 +1,167 @@
+package io.github.thecrayonlord.eldritchhorror.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class ConfigIOTest {
+	@TempDir
+	Path dir;
+
+	private final List<String> warnings = new ArrayList<>();
+
+	private HorrorConfig load(String contents) throws IOException {
+		Path file = dir.resolve("eldritchhorror.json");
+		Files.writeString(file, contents);
+		HorrorConfig config = ConfigIO.load(file, warnings::add);
+		assertEquals(contents, Files.readString(file), "the player's file must be left alone");
+		return config;
+	}
+
+	@Test
+	void loadMissingFileWritesDefaults() throws IOException {
+		Path file = dir.resolve("config").resolve("eldritchhorror.json");
+		assertEquals(HorrorConfig.defaults(), ConfigIO.load(file, warnings::add));
+		assertEquals(HorrorConfig.defaults(), new Gson().fromJson(Files.readString(file), HorrorConfig.class));
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void loadGarbageReturnsDefaults() throws IOException {
+		assertEquals(HorrorConfig.defaults(), load("{\"groupRadius\": \"cat\""));
+		assertEquals(1, warnings.size());
+	}
+
+	@Test
+	void loadNonObjectReturnsDefaults() throws IOException {
+		for (String contents : List.of("", "[1, 2]", "cat", "null")) {
+			warnings.clear();
+			assertEquals(HorrorConfig.defaults(), load(contents), contents);
+			assertEquals(1, warnings.size(), contents);
+		}
+	}
+
+	@Test
+	void loadUnreadablePathReturnsDefaults() {
+		assertEquals(HorrorConfig.defaults(), ConfigIO.load(dir, warnings::add));
+		assertEquals(1, warnings.size());
+	}
+
+	@Test
+	void loadIgnoresUnknownKeys() throws IOException {
+		HorrorConfig config = load("{\"groupRadius\": 64, \"favouriteColour\": \"green\"}");
+		assertEquals(64, config.groupRadius());
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void loadPartialFileKeepsOtherDefaults() throws IOException {
+		HorrorConfig config = load("{\"restoreSleep\": 10}");
+		assertEquals(10, config.restoreSleep());
+		assertEquals(128, config.groupRadius());
+		assertEquals(HorrorConfig.defaults().stageThresholds(), config.stageThresholds());
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void stepOneFileKeepsItsValuesAndGainsTheNewOnes() throws IOException {
+		HorrorConfig config = load("{\"omenRadius\": 20}");
+		assertEquals(20, config.omenRadius());
+		assertEquals(20, config.strangerMinMinutes());
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void stepTwoFileKeepsItsValuesAndGainsTheNewOnes() throws IOException {
+		JsonObject json = new Gson().toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
+		List.copyOf(json.keySet()).stream().filter(name -> name.startsWith("deepOne")).forEach(json::remove);
+		json.addProperty("omenRadius", 20);
+		json.addProperty("gauntMinSeconds", 100);
+		HorrorConfig config = load(json.toString());
+		assertEquals(20, config.omenRadius());
+		assertEquals(100, config.gauntMinSeconds());
+		assertEquals(2, config.deepOneFromStage());
+		assertEquals(0.15, config.deepOneGrudgeHaste());
+		assertEquals(List.of(), warnings);
+	}
+
+	@Test
+	void loadWarnsOnceForEachCrossedStrangerPair() throws IOException {
+		for (String bad : List.of("{\"strangerMinMinutes\": 30, \"strangerMaxMinutes\": 25}",
+				"{\"strangerSlipDistance\": 25}", "{\"strangerVanishDistance\": 19}", "{\"strangerWindowVanishDistance\": 11}")) {
+			warnings.clear();
+			assertEquals(HorrorConfig.defaults(), load(bad), bad);
+			assertEquals(1, warnings.size(), bad);
+		}
+	}
+
+	@Test
+	void loadReplacesNumbersTooLargeForADouble() throws IOException {
+		for (String huge : List.of("1e999", "-1e999")) {
+			warnings.clear();
+			HorrorConfig config = load("{\"screecherDriveOffDamage\": " + huge + ", \"groupRadius\": 64}");
+			assertEquals(150, config.screecherDriveOffDamage(), huge);
+			assertEquals(64, config.groupRadius(), huge);
+			assertEquals(1, warnings.size(), huge);
+			assertTrue(warnings.get(0).contains("screecherDriveOffDamage"), huge);
+		}
+	}
+
+	@Test
+	void loadReplacesCrossedNightLimits() throws IOException {
+		HorrorConfig config = load("{\"screecherMinNights\": 20, \"screecherMaxNights\": 12, \"groupRadius\": 64}");
+		assertEquals(8, config.screecherMinNights());
+		assertEquals(15, config.screecherMaxNights());
+		assertEquals(64, config.groupRadius());
+		assertEquals(1, warnings.size());
+	}
+
+	@Test
+	void loadFileWithEveryFieldNonsenseGivesDefaultsAndWarnsOnce() throws IOException {
+		for (String nonsense : List.of("\"cat\"", "-1")) {
+			warnings.clear();
+			JsonObject json = new Gson().toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
+			for (String name : List.copyOf(json.keySet())) {
+				json.add(name, JsonParser.parseString(nonsense));
+			}
+			assertEquals(HorrorConfig.defaults(), load(json.toString()), nonsense);
+			assertEquals(1, warnings.size(), nonsense);
+		}
+	}
+
+	@Test
+	void loadReplacesOnlyBadFieldsAndWarnsOnce() throws IOException {
+		HorrorConfig config = load("""
+				{
+					"groupRadius": "cat",
+					"darkLightLevel": 2.5,
+					"screecherMinNights": 99999999999,
+					"sanityMax": -1,
+					"undergroundWeight": null,
+					"stageThresholds": [1, "two", 3, 4, 5, 6],
+					"restoreSleep": 10
+				}""");
+		assertEquals(128, config.groupRadius());
+		assertEquals(7, config.darkLightLevel());
+		assertEquals(8, config.screecherMinNights());
+		assertEquals(100, config.sanityMax());
+		assertEquals(0.25, config.undergroundWeight());
+		assertEquals(HorrorConfig.defaults().stageThresholds(), config.stageThresholds());
+		assertEquals(10, config.restoreSleep());
+		assertEquals(1, warnings.size());
+		for (String field : List.of("groupRadius", "darkLightLevel", "screecherMinNights", "sanityMax",
+				"undergroundWeight", "stageThresholds")) {
+			assertTrue(warnings.get(0).contains(field), field);
+		}
+	}
+}

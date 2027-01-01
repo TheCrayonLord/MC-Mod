@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""Draws a creature for approval, from the same model, animation and texture files that the game
+loads. Needs numpy and Pillow.
+
+    python3 tools/render_creature.py stranger
+    python3 tools/render_creature.py night_gaunt
+
+Run from anywhere, after the script that makes the creature's files. It overwrites the pictures in
+docs/art/<creature>. tools/render_screecher.py draws the screecher with what is here.
+
+Places are in model units, 16 to a block. A creature stands at the origin and faces -Z unless told
+otherwise, with +X to its right.
+"""
+
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from creature_assets import lattice
+from geckolib_model import FACE_CORNERS, FACE_NORMALS, Model, face_size, load_animations, pose_at
+
+ROOT = Path(__file__).resolve().parent.parent
+ASSETS = ROOT / "src/main/resources/assets/eldritchhorror"
+ART = ROOT / "docs/art"
+
+# The two lights that the game shines on creatures, and how bright everything is without them.
+LIGHTS = [np.array(light) / np.linalg.norm(light) for light in ((0.2, 1, -0.7), (-0.2, 1, 0.7))]
+AMBIENT, DIFFUSE = 0.4, 0.6
+
+FIELD_OF_VIEW = math.radians(24)
+SMOOTHING = 2
+# Whatever is nearer than this to the camera is left out, in model units.
+NEAREST = 1
+DAYLIGHT = {"sky": ((66, 70, 78), (112, 116, 122)), "ground": (84, 87, 92), "light": (1, 1, 1)}
+NIGHT = {"sky": ((8, 10, 18), (26, 31, 44)), "ground": (20, 26, 25), "light": (0.56, 0.62, 0.8)}
+
+# The parts of the figure for scale: low corner, size and colour.
+PLAYER = (((-4, 0, -2), (8, 12, 4), (58, 62, 108)), ((-4, 12, -2), (8, 12, 4), (52, 116, 116)),
+          ((-8, 12, -2), (4, 12, 4), (164, 122, 100)), ((4, 12, -2), (4, 12, 4), (164, 122, 100)),
+          ((-4, 24, -4), (8, 8, 8), (172, 130, 108)))
+# The game draws a player this much smaller than its model.
+PLAYER_SCALE = 0.9375
+
+
+def load_texture(path):
+    return np.asarray(Image.open(path).convert("RGBA"), float)
+
+
+def _turn(bearing):
+    angle = math.radians(bearing)
+    return np.array(((math.cos(angle), 0, math.sin(angle), 0), (0, 1, 0, 0),
+                     (-math.sin(angle), 0, math.cos(angle), 0), (0, 0, 0, 1)))
+
+
+def creature_faces(model, texture, pose=None, place=(0, 0, 0), bearing=0):
+    """The faces of the posed model, each as (corners, normal, texture corners, texture).
+
+    It stands at `place`, and is turned to face that bearing.
+    """
+    turned = _turn(bearing)
+    turned[:3, 3] = place
+    faces = []
+    for cube, matrix in zip(model.cubes, model.cube_matrices(pose)):
+        matrix = turned @ matrix
+        # A bone that is scaled bends normals, so they are turned the other way about.
+        turn = np.linalg.inv(matrix[:3, :3]).T
+        for face in FACE_CORNERS:
+            (u, v), (width, height) = cube.uv[face]["uv"], cube.uv[face]["uv_size"]
+            corners = cube.corners(face) @ matrix[:3, :3].T + matrix[:3, 3]
+            normal = turn @ FACE_NORMALS[face]
+            around = np.array(((u + width, v), (u, v), (u, v + height), (u + width, v + height)), float)
+            faces.append((corners, normal / np.linalg.norm(normal), around, texture))
+    return faces
+
+
+def player_faces(place, scale=1):
+    """A plain figure of a player's model, for scale. With PLAYER_SCALE it is as tall as the game draws one."""
+    faces = []
+    for low, size, color in PLAYER:
+        for face, corners in FACE_CORNERS.items():
+            points = (np.array(low, float) + np.array(size) * np.array(corners)) * scale + place
+            faces.append((points, np.array(FACE_NORMALS[face], float), np.zeros((4, 2)),
+                          np.array([[(*color, 255)]], float)))
+    return faces
+
+
+class Camera:
+    """Looks at a point from a bearing: 0 is from in front, and 90 from the creature's left.
+
+    `tall` is how much height the picture shows there. From a given distance the view narrows to fit that.
+    """
+
+    def __init__(self, width, height, bearing, tilt, target, tall, distance=None):
+        bearing, tilt = math.radians(bearing), math.radians(tilt)
+        towards = np.array((-math.sin(bearing) * math.cos(tilt), math.sin(tilt), -math.cos(bearing) * math.cos(tilt)))
+        self.size = np.array((width, height))
+        spread = tall / 2 / distance if distance else math.tan(FIELD_OF_VIEW / 2)
+        self.zoom = height / 2 / spread
+        self.place = np.array(target, float) + towards * (tall / 2 / spread)
+        ahead = -towards
+        right = np.cross(ahead, (0, 1, 0))
+        right /= np.linalg.norm(right)
+        self.axes = np.stack((right, np.cross(right, ahead), ahead))
+
+    def project(self, points):
+        """The place on the picture of each point, and how far off it is."""
+        seen = (points - self.place) @ self.axes.T
+        flat = seen[:, :2] / seen[:, 2:] * self.zoom * (1, -1) + self.size / 2
+        return flat, seen[:, 2]
+
+    def rays(self):
+        x, y = np.meshgrid(np.arange(self.size[0]) + 0.5, np.arange(self.size[1]) + 0.5)
+        flat = np.stack(((x - self.size[0] / 2) / self.zoom, (self.size[1] / 2 - y) / self.zoom, np.ones_like(x)), -1)
+        return flat @ self.axes
+
+
+def triangle(image, depths, flat, away, around, texture, light):
+    """Draws a triangle, as the game does: the nearest texture pixel, without any smoothing."""
+    low = np.maximum(np.floor(flat.min(axis=0)).astype(int), 0)
+    high = np.minimum(np.ceil(flat.max(axis=0)).astype(int) + 1, (image.shape[1], image.shape[0]))
+    (ax, ay), (bx, by), (cx, cy) = flat
+    area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+    if (high <= low).any() or abs(area) < 1e-9:
+        return
+    x, y = np.meshgrid(np.arange(low[0], high[0]) + 0.5, np.arange(low[1], high[1]) + 0.5)
+    second = ((x - ax) * (cy - ay) - (y - ay) * (cx - ax)) / area
+    third = ((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / area
+    shares = np.stack((1 - second - third, second, third), axis=-1)
+    window = (slice(low[1], high[1]), slice(low[0], high[0]))
+    closeness = shares @ (1 / away)
+    drawn = (shares >= -1e-9).all(axis=-1) & (closeness > depths[window])
+    if not drawn.any():
+        return
+    spots = (shares[drawn] @ (around / away[:, None])) / closeness[drawn][:, None]
+    columns = np.clip(np.floor(spots[:, 0] + 1e-6).astype(int), 0, texture.shape[1] - 1)
+    rows = np.clip(np.floor(spots[:, 1] + 1e-6).astype(int), 0, texture.shape[0] - 1)
+    pixels = texture[rows, columns]
+    if (pixels[:, 3] == 255).all():
+        image[window][drawn] = pixels[:, :3] * light
+        depths[window][drawn] = closeness[drawn]
+    else:
+        # Glass: what is behind it has been drawn already, and nothing comes after it but more glass.
+        share = pixels[:, 3:] / 255
+        image[window][drawn] = image[window][drawn] * (1 - share) + pixels[:, :3] * light * share
+
+
+def background(camera, faces, scene):
+    """The sky, and a ground with the shadow of everything that stands on it."""
+    rays = camera.rays()
+    height = np.linspace(0, 1, camera.size[1])[:, None, None]
+    image = np.broadcast_to(np.array(scene["sky"][0]) * (1 - height) + np.array(scene["sky"][1]) * height,
+                            (camera.size[1], camera.size[0], 3)).copy()
+    span, grain = 320, 4
+    mask = Image.new("L", (span * grain // 2, span * grain // 2))
+    drawing = ImageDraw.Draw(mask)
+    for corners, *_ in faces:
+        fallen = corners[:, [0, 2]] + corners[:, 1:2] * (0.25, 0.2)
+        drawing.polygon([tuple(point) for point in (fallen + span / 2) * grain / 2], fill=255)
+    shade = np.asarray(mask.filter(ImageFilter.GaussianBlur(3)), float) / 255
+    down = rays[..., 1] < -1e-6
+    far = np.where(down, -camera.place[1] / np.where(down, rays[..., 1], -1), 0)
+    spots = camera.place[[0, 2]] + rays[..., [0, 2]] * far[..., None]
+    away = np.linalg.norm(spots, axis=-1)
+    cells = np.clip(((spots + span / 2) * grain / 2).astype(int), 0, shade.shape[0] - 1)
+    # Squares of one block each.
+    checks = 1 + 0.045 * (np.floor(spots / 16).sum(axis=-1) % 2 * 2 - 1)
+    ground = np.array(scene["ground"]) * (checks * (1 - 0.55 * shade[cells[..., 1], cells[..., 0]]))[..., None]
+    fade = (np.clip(1.5 - away / 260, 0, 1) * down)[..., None]
+    return image * (1 - fade) + ground * fade
+
+
+def draw(faces, bearing=35, tilt=6, size=(900, 1400), target=(0, 40, -4), tall=96, distance=None, scene=DAYLIGHT):
+    """Draws faces as `creature_faces` gives them. Those that can be seen through must come last."""
+    camera = Camera(size[0] * SMOOTHING, size[1] * SMOOTHING, bearing, tilt, target, tall, distance)
+    image = background(camera, faces, scene)
+    depths = np.zeros(image.shape[:2])
+    for corners, normal, around, pixels in faces:
+        if normal @ (camera.place - corners[0]) <= 0:
+            continue
+        light = min(1, AMBIENT + DIFFUSE * sum(max(0, normal @ lamp) for lamp in LIGHTS)) * np.array(scene["light"])
+        flat, away = camera.project(corners)
+        if away.min() < NEAREST:
+            continue
+        for three in ((0, 1, 2), (0, 2, 3)):
+            triangle(image, depths, flat[list(three)], away[list(three)], around[list(three)], pixels, light)
+    picture = Image.fromarray(np.clip(image, 0, 255).astype(np.uint8))
+    return picture.resize(size, Image.Resampling.LANCZOS)
+
+
+def sheet(pictures, path, gap=0):
+    """Puts pictures with their captions side by side in one file, this many pixels apart."""
+    height = pictures[0][1].height
+    result = Image.new("RGB", (sum(picture.width + gap for _, picture in pictures) - gap, height))
+    drawing = ImageDraw.Draw(result)
+    font = ImageFont.load_default(34)
+    x = 0
+    for caption, picture in pictures:
+        result.paste(picture, (x, 0))
+        drawing.text((x + 24, 20), caption, font=font, fill=(236, 236, 236), stroke_width=2, stroke_fill=(20, 20, 24))
+        x += picture.width + gap
+    path.parent.mkdir(parents=True, exist_ok=True)
+    result.save(path, optimize=True)
+    print(path)
+
+
+# ---------------------------------------------------------------------------------------------
+# Blocks to stand creatures behind. Their textures are made up here, and are not the game's.
+
+BLOCK = 16
+
+
+def grain(name, color, spread, streaks):
+    """A 16 by 16 texture of a colour with random light and dark, in streaks if wanted: "across" or "down"."""
+    y, x = np.mgrid[0:BLOCK, 0:BLOCK]
+    seed = sum(name.encode())
+    fine = lattice(np.stack((x, y), axis=-1), seed)
+    if streaks:
+        line, along = (y, x) if streaks == "across" else (x, y)
+        fine = (fine + 2 * lattice(np.stack((line, (along + 5 * line) // 7), axis=-1), seed + 1)) / 3
+    shade = 1 + spread * (fine - 0.5)
+    if streaks == "across":
+        shade *= np.where(y % 4 == 3, 0.72, 1)
+    return np.dstack((np.array(color) * shade[..., None], np.full((BLOCK, BLOCK), 255.0)))
+
+
+BARK = grain("bark", (92, 70, 46), 0.9, "down")
+PLANKS = grain("planks", (150, 112, 66), 0.35, "across")
+
+
+def glass():
+    texture = np.zeros((BLOCK, BLOCK, 4))
+    texture[...] = (150, 180, 200, 16)
+    texture[[0, -1], :] = texture[:, [0, -1]] = (176, 196, 204, 255)
+    for at in range(3, 7):
+        texture[9 - at, at] = (220, 235, 240, 110)
+    return texture
+
+
+def box_faces(low, size, texture, light=1.0):
+    """A box with the texture once on every 16 units of it. Each block of it is a face of its own."""
+    texture = texture * (light, light, light, 1)
+    faces = []
+    for face, corners in FACE_CORNERS.items():
+        width, height = face_size(size, face)
+        top_right, top_left, low_left, _ = np.array(low, float) + np.array(size, float) * np.array(corners)
+        across, down = (top_right - top_left) / width, (low_left - top_left) / height
+        for y in range(0, math.ceil(height), BLOCK):
+            for x in range(0, math.ceil(width), BLOCK):
+                right, bottom = min(x + BLOCK, width), min(y + BLOCK, height)
+                around = np.array(((right, y), (x, y), (x, bottom), (right, bottom)), float)
+                places = np.array([top_left + across * u + down * v for u, v in around])
+                faces.append((places, np.array(FACE_NORMALS[face], float), around - (x, y), texture))
+    return faces
+
+
+# ---------------------------------------------------------------------------------------------
+# The stranger.
+
+STRANGER_FORMS = {"hat_and_coat": "hat and coat", "almost_villager": "almost a villager", "tall_pale": "tall and pale"}
+DUSK = {"sky": ((38, 44, 62), (92, 96, 108)), "ground": (48, 54, 56), "light": (1, 1, 1)}
+MOONLIT = (0.5, 0.56, 0.7)
+
+
+def stranger():
+    out = ART / "stranger"
+    models = {form: Model.load(ASSETS / f"geckolib/models/entity/stranger_{form}.geo.json") for form in STRANGER_FORMS}
+    textures = {form: load_texture(ASSETS / f"textures/entity/stranger_{form}.png") for form in STRANGER_FORMS}
+    animations = load_animations(ASSETS / "geckolib/animations/entity/stranger.animation.json")
+
+    def figure(form, animation="idle", seconds=0.0, tint=(1, 1, 1), **where):
+        return creature_faces(models[form], textures[form] * (*tint, 1), pose_at(animations[animation], seconds), **where)
+
+    # To its right is to the left of whoever looks at it.
+    faces = player_faces((48, 0, 0), PLAYER_SCALE)
+    for form, x in zip(STRANGER_FORMS, (18, -14, -46)):
+        faces += figure(form, place=(x, 0, 0), bearing=18)
+    sheet([("a player's height, then: " + ", ".join(STRANGER_FORMS.values()),
+            draw(faces, 0, 4, (2600, 1300), (0, 24, 0), 62))], out / "forms.png")
+
+    for form, caption in STRANGER_FORMS.items():
+        tall = 62 if form == "tall_pale" else 42
+        view = {"size": (760, 1300), "target": (0, tall * 0.44, 0), "tall": tall, "tilt": 4}
+        sheet([(f"{caption}: front", draw(figure(form), 0, **view)), ("its left side", draw(figure(form), 90, **view)),
+               ("back", draw(figure(form), 180, **view)), ("three-quarter", draw(figure(form), 35, **view))],
+              out / f"views-{form.replace('_', '-')}.png")
+
+    sheet([(caption, draw(figure(form), 20, 0, (900, 900), (0, 42 if form == "tall_pale" else 25, 0), 18))
+           for form, caption in STRANGER_FORMS.items()], out / "heads.png")
+
+    # It stands one block behind the trunk's middle, with its own middle just past the trunk's edge.
+    trunk = box_faces((-8, 0, -24), (16, 96, 16), BARK)
+    sheet([(f"{caption}, 30 blocks away, zoomed in",
+            draw(trunk + figure(form, place=(x, 0, 0)), 0, 1.5, (900, 1200), (x / 2, 27, 0), 62, 30 * BLOCK))
+           for (form, caption), x in zip(STRANGER_FORMS.items(), (8.8, -8.8, 8.8))], out / "peeking.png")
+
+    sheet([(f"{caption}, slipping away to its left", draw(figure(form, "slip", 0.6), 0, 3, (900, 1200), (0, 25, 0), 60))
+           for form, caption in STRANGER_FORMS.items()], out / "slip.png")
+
+    sheet([(caption, draw(room(figure(form, tint=MOONLIT)), bearing, 0, (1000, 860), (0, 31, -16), 54, 5 * BLOCK,
+                          scene=DUSK))
+           for (form, caption), bearing in zip(STRANGER_FORMS.items(), (-8, 8, -8))], out / "at-the-window.png", gap=16)
+
+
+def room(figure):
+    """The figure outside the middle of a window three blocks wide and two high, seen from inside a room of planks."""
+    left, right, top, wall = -6.5 * BLOCK, 6.5 * BLOCK, 4 * BLOCK, -1.5 * BLOCK
+    edge = 1.5 * BLOCK
+    dim = 0.55
+    pane = -1 * BLOCK
+    faces = [*figure]
+    faces += box_faces((left, 0, wall), (right - left, BLOCK, BLOCK), PLANKS, dim)
+    faces += box_faces((left, 3 * BLOCK, wall), (right - left, BLOCK, BLOCK), PLANKS, dim)
+    for low, high in ((left, -edge), (edge, right)):
+        faces += box_faces((low, BLOCK, wall), (high - low, 2 * BLOCK, BLOCK), PLANKS, dim)
+    for height in (-BLOCK, top):
+        faces += box_faces((left, height, wall - 10 * BLOCK), (right - left, BLOCK, 10 * BLOCK), PLANKS, dim * 0.8)
+    return faces + box_faces((-edge, BLOCK, pane), (2 * edge, 2 * BLOCK, 0.01), glass())
+
+
+# ---------------------------------------------------------------------------------------------
+# The night-gaunt.
+
+NIGHT_GAUNT_VARIANTS = ("oil-black", "deep-blue", "ash-grey")
+# A clear night as the game shows it, and about the light that the night-gaunt's renderer then draws it in.
+DEEP_NIGHT = {"sky": ((4, 5, 10), (14, 17, 28)), "ground": (9, 12, 10), "light": (0.62, 0.57, 0.62)}
+# How far below the night-gaunt's own feet those of the player are whom it carries: see ModEntities.
+CARRIED_BELOW = 1.6 * BLOCK
+
+
+def night_gaunt():
+    out = ART / "night-gaunt"
+    model = Model.load(ASSETS / "geckolib/models/entity/night_gaunt.geo.json")
+    textures = {name: load_texture(out / f"textures/{name}.png") for name in NIGHT_GAUNT_VARIANTS}
+    in_game = load_texture(ASSETS / "textures/entity/night_gaunt.png")
+    animations = load_animations(ASSETS / "geckolib/animations/entity/night_gaunt.animation.json")
+
+    def figure(animation="fly", seconds=0.2, texture=in_game, **where):
+        return creature_faces(model, texture, pose_at(animations[animation], seconds), **where)
+
+    def carrying(seconds, height=37):
+        return (figure("carry", seconds, place=(0, height, 0))
+                + player_faces((0, height - CARRIED_BELOW, 0), PLAYER_SCALE))
+
+    for name, texture in textures.items():
+        faces = figure(texture=texture, place=(0, 10, 0))
+        view = {"size": (1100, 1100), "target": (0, 31, 0), "tall": 76, "tilt": 3}
+        sheet([("front, with a player's height", draw(faces + player_faces((26, 0, -14), PLAYER_SCALE), 0, **view)),
+               ("its left side", draw(faces, 90, **view)),
+               ("three-quarter", draw(faces, 35, **view))], out / f"views-{name}.png")
+    sheet([(name, draw(figure(texture=texture, place=(0, 10, 0)), 28, 3, (1000, 1000), (0, 32, 0), 74))
+           for name, texture in textures.items()], out / "variants.png")
+
+    view = {"size": (1100, 1200), "target": (0, 38, 2), "tall": 84, "tilt": 3}
+    sheet([("carrying a player: front", draw(carrying(0.9), 0, **view)),
+           ("its left side", draw(carrying(0.2), 90, **view)),
+           ("three-quarter", draw(carrying(0.2), 35, **view))], out / "pose-carry.png")
+    sheet([("the hands on the player's shoulders", draw(carrying(0.9), 35, 8, (1000, 900), (0, 33, 0), 30)),
+           ("from behind", draw(carrying(0.9), 150, 12, (1000, 900), (0, 33, 0), 30))], out / "carry-hands.png")
+    sheet([("swooping", draw(figure("swoop", place=(0, 8, 0)), 35, 3, (1100, 1100), (0, 32, 0), 76)),
+           ("from the front", draw(figure("swoop", place=(0, 8, 0)), 0, 3, (1100, 1100), (0, 32, 0), 76))],
+          out / "pose-swoop.png")
+    sheet([("the head", draw(figure(place=(0, 10, 0)), 25, 0, (1000, 1000), (0, 43, -12), 32)),
+           ("from straight in front", draw(figure(place=(0, 10, 0)), 0, 0, (1000, 1000), (0, 43, -12), 32))],
+          out / "head.png")
+
+    far = {"size": (1000, 700), "target": (0, 88, 0), "tall": 96, "distance": 20 * BLOCK, "scene": DEEP_NIGHT}
+    sheet([(caption, draw(figure(seconds=seconds, place=(0, 70, 0), bearing=bearing), 0, -10, **far))
+           for caption, seconds, bearing in (("20 blocks away, by night", 0.3, 20), ("coming straight on", 1.4, 0),
+                                             ("passing by", 0.8, -50))], out / "night.png")
+
+
+CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt}
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in CREATURES:
+        raise SystemExit(f"Say which creature to draw: {', '.join(CREATURES)}")
+    CREATURES[sys.argv[1]]()
+
+
+if __name__ == "__main__":
+    main()
