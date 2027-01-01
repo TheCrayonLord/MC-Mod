@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -121,16 +122,24 @@ public final class KrakenDirector {
 	}
 
 	private static boolean mayCome(ServerPlayer p, boolean inGrace, boolean creativeOrSpectator, HorrorConfig c) {
+		// Asked every tick for everyone, so the encounters are looked at only for those in a boat.
+		return p.getVehicle() instanceof AbstractBoat boat && mayCome(p, inGrace, nearest(p.level(), boat.position(), c)
+				.isPresent(), creativeOrSpectator, p.level().getDifficulty() == Difficulty.PEACEFUL, c);
+	}
+
+	private static boolean mayCome(ServerPlayer p, boolean inGrace, boolean encounterNear, boolean creativeOrSpectator,
+			boolean peaceful, HorrorConfig c) {
 		ServerLevel level = p.level();
-		// Asked every tick for everyone, so the sea is looked at only for those in a boat.
 		return p.getVehicle() instanceof AbstractBoat boat && !boat.isRemoved() && KrakenRules.mayCome(true,
 				level.dimension() == Level.OVERWORLD,
 				DeepWater.isOcean(level, boat.blockPosition()),
 				DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.krakenMinDepth()),
-				inGrace,
-				nearest(level, boat.position(), c).isPresent(),
-				creativeOrSpectator,
-				level.getDifficulty() == Difficulty.PEACEFUL, c);
+				inGrace, encounterNear, creativeOrSpectator, peaceful, c);
+	}
+
+	/** Whether the player is in a boat where the kraken comes, whatever else may keep it from coming now. */
+	public static boolean isOnItsWaters(ServerPlayer p) {
+		return p.isAlive() && mayCome(p, false, false, false, false, EldritchHorror.config());
 	}
 
 	/* The encounters */
@@ -168,7 +177,14 @@ public final class KrakenDirector {
 
 	public static void end(KrakenAttack attack) {
 		attack.end();
-		forgetThoseOver((ServerLevel) attack.boat().level());
+		forgetThoseOver(attack.level());
+	}
+
+	/** To be called as an operator teleports something, before it moves. Such a boat or rider is let go. */
+	public static void onTeleport(Entity entity) {
+		if (entity.level() instanceof ServerLevel level) {
+			attacks(level).forEach(attack -> attack.onTeleport(entity));
+		}
 	}
 
 	/** Those going on in this dimension. */

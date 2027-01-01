@@ -60,10 +60,11 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	/** How long it waits to be tended again before it takes its encounter to be over. */
 	private static final int FORGOTTEN_TICKS = 20;
 	/**
-	 * How much farther out than its own box it can be struck. It bends in over the boat, and with this those in the
-	 * boat can strike it from their seats, even if the boat drifted a little before it was held.
+	 * How much farther out than its own box it can be struck. It bends in over the boat, and with this everyone in
+	 * any boat can strike it from their seat. The farthest is the one behind the back seat, at 4.6 blocks, of which
+	 * half its width and 3 blocks of reach leave 0.7. The rest is for a boat that drifted a little before it was held.
 	 */
-	private static final float PICK_RADIUS = 0.6F;
+	private static final float PICK_RADIUS = 1;
 	/** How long it takes from one thing that it is seen to do to the next. */
 	private static final int BLEND_TICKS = 8;
 	private static final int BLEND_TICKS_WHEN_CUT = 2;

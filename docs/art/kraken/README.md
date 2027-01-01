@@ -16,7 +16,7 @@ hand.
 ## What you see is not all that you can hit
 
 **While a tentacle grips, the half of it that hangs over the boat cannot be hit.** A blow has to land on the part that
-stands in the water. Its hitbox is 1.8 blocks wide and 4 high, and can be struck from up to 0.6 blocks outside that.
+stands in the water. Its hitbox is 1.8 blocks wide and 4 high, and can be struck from up to 1 block outside that.
 The end of the tentacle lies about 2.8 blocks outside the hitbox, nearer to the player than the part that counts.
 
 `KrakenAssetsTest` checks how far what is above the water stands out from its hitbox, in blocks at most:

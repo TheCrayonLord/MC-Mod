@@ -112,6 +112,16 @@ final class TestPlayers {
 		level.getChunkSource().removeTicketWithRadius(LOADED, center, TICKET_REACH);
 	}
 
+	/** Lets go of all the land that {@link #loadLandAround(ServerLevel, ChunkPos)} loaded but the chunk in its middle. */
+	static void holdOnly(ServerLevel level, ChunkPos center) {
+		level.getChunkSource().addTicketWithRadius(LOADED, center, 0);
+		unloadLandAround(level, center);
+	}
+
+	static void letGoOfOnly(ServerLevel level, ChunkPos center) {
+		level.getChunkSource().removeTicketWithRadius(LOADED, center, 0);
+	}
+
 	/** Answers the server's last teleport of this player, as a client does. Until then it ignores how they move. */
 	static void acceptTeleport(ServerPlayer player) {
 		List<ClientboundPlayerPositionPacket> teleports = takePacketsSentTo(player, ClientboundPlayerPositionPacket.class);

@@ -79,16 +79,21 @@ final class KrakenScene {
 
 	/** A pool of 8 blocks of water to each side of the middle, this deep, in an ocean. */
 	static void run(GameTestHelper helper, int depth, Consumer<KrakenScene> body) {
-		run(helper, 8, depth, body);
+		run(helper, 8, 8, depth, body);
 	}
 
 	/** As {@link #run(GameTestHelper, int, Consumer)}, with this much water to the east of the middle. */
 	static void run(GameTestHelper helper, int east, int depth, Consumer<KrakenScene> body) {
+		run(helper, 8, east, depth, body);
+	}
+
+	/** As {@link #run(GameTestHelper, int, int, Consumer)}, with this much water to the other three sides. */
+	static void run(GameTestHelper helper, int reach, int east, int depth, Consumer<KrakenScene> body) {
 		GauntScene.run(helper, LAND, start -> { }, start -> true, scene -> {
 			KrakenScene sea = new KrakenScene(scene);
 			Holder<Biome> land = scene.level.getBiome(BlockPos.containing(scene.start));
 			try {
-				sea.pool(-8, -8, east, 8, depth);
+				sea.pool(-reach, -reach, east, reach, depth);
 				sea.setBiome(Biomes.DEEP_OCEAN);
 				body.accept(sea);
 			} finally {
@@ -277,10 +282,26 @@ final class KrakenScene {
 		return rower;
 	}
 
+	/** Has the client of the one at the oars, which was changed for it, jump this far and back again, a jump a tick. */
+	void jumpToAndFro(ServerPlayer rider, Vec3 jump) {
+		row(rider, jump, false, 0).turns = true;
+	}
+
+	void stop(Rower rower) {
+		rowers.remove(rower);
+	}
+
+	void command(String command) {
+		level.getServer().getCommands().performPrefixedCommand(
+				level.getServer().createCommandSourceStack().withSuppressedOutput(), command);
+	}
+
 	/** The client of a player at the oars, who rows steadily one way. */
 	final class Rower {
 		final ServerPlayer player;
-		private final Vec3 step;
+		private Vec3 step;
+		/** Whether the next step goes the other way. */
+		private boolean turns;
 		/** Whether it slows its boat as told. A modified one does not. */
 		private final boolean heedsTheServer;
 		/** After how many ticks it hears of what the server sent, and the server of where it is. */
@@ -321,6 +342,9 @@ final class KrakenScene {
 				return;
 			}
 			at = at.add(step.scale(heedsTheServer ? factor : 1));
+			if (turns) {
+				step = step.scale(-1);
+			}
 			positions.add(at);
 			if (positions.size() > latency) {
 				player.connection.handleMoveVehicle(new ServerboundMoveVehiclePacket(

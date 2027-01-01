@@ -42,7 +42,7 @@ class KrakenAssetsTest {
 	private static final Predicate<String> ALL = bone -> true;
 
 	/* How far what is above the water may stand out from its hitbox, in blocks: to the sides and back, towards the
-	 * boat, and above. It can be struck from up to 0.6 blocks outside that box (its pick radius). */
+	 * boat, and above. It can be struck from up to 1 block outside that box (its pick radius). */
 	private static final Map<String, Reach> REACHES = Map.of(
 			"rise", new Reach(0.45, 2.3, 2.5),
 			"sway", new Reach(0.45, 1.7, 1.4),

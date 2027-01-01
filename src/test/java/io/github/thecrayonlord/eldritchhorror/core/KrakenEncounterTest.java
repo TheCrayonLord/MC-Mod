@@ -12,6 +12,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 class KrakenEncounterTest {
 	private static final HorrorConfig C = HorrorConfig.defaults();
+	/** How many ticks one tentacle takes to crush a boat, and how far it is a tick before that. */
+	private static final int CRUSH_TICKS = C.krakenCrushSeconds() * 20;
+	private static final double ALMOST = (CRUSH_TICKS - 1) / 20.0;
 	private static final int DEEP = 20;
 	private static final int SHALLOW = 19;
 	private static final double HERE = 0;
@@ -82,10 +85,10 @@ class KrakenEncounterTest {
 
 	@Test
 	void oneTentacleCrushesInTheWholeTime() {
-		State s = ticks(in(Phase.GRIPPING), 12 * 20 - 1, 1);
+		State s = ticks(in(Phase.GRIPPING), CRUSH_TICKS - 1, 1);
 		assertEquals(Phase.GRIPPING, s.phase());
-		assertEquals(239, s.ticksInPhase());
-		assertEquals(11.95, s.crush(), 1e-6);
+		assertEquals(CRUSH_TICKS - 1, s.ticksInPhase());
+		assertEquals(ALMOST, s.crush(), 1e-6);
 		s = tick(s, 1);
 		assertEquals(Phase.ENDED, s.phase());
 		assertEquals(End.CRUSHED, s.end());
@@ -93,7 +96,7 @@ class KrakenEncounterTest {
 
 	@Test
 	void threeTentaclesCrushInAThirdOfTheTime() {
-		State s = ticks(in(Phase.GRIPPING), 4 * 20 - 1, 3);
+		State s = ticks(in(Phase.GRIPPING), CRUSH_TICKS / 3 - 1, 3);
 		assertEquals(Phase.GRIPPING, s.phase());
 		assertEquals(End.CRUSHED, tick(s, 3).end());
 	}
@@ -113,7 +116,7 @@ class KrakenEncounterTest {
 
 	@Test
 	void theLastTentacleCrushesTheBoatOnlyWhileItStillGrips() {
-		State almost = new State(Phase.GRIPPING, 239, 11.95, 0, End.NONE);
+		State almost = new State(Phase.GRIPPING, CRUSH_TICKS - 1, ALMOST, 0, End.NONE);
 		assertEquals(End.CRUSHED, KrakenEncounter.next(almost, true, true, DEEP, 1, 1, 1, HERE, C).end());
 		assertEquals(End.ALL_CUT, KrakenEncounter.next(almost, true, true, DEEP, 0, 0, 0, HERE, C).end());
 	}
@@ -168,7 +171,7 @@ class KrakenEncounterTest {
 	@ParameterizedTest
 	@EnumSource(Phase.class)
 	void aRiderMakesNoDifference(Phase phase) {
-		State s = new State(phase, 39, 11.95, 0, End.NONE);
+		State s = new State(phase, 39, ALMOST, 0, End.NONE);
 		for (int depth : new int[] {SHALLOW, DEEP}) {
 			for (int gripping : new int[] {0, 1}) {
 				assertEquals(KrakenEncounter.next(s, true, true, depth, 4, gripping, gripping, AWAY, C),

@@ -67,6 +67,7 @@
 	"commands.eldritchhorror.deepone.grudge": "Set the grudge of the Deep Ones against %s to %s",
 	"commands.eldritchhorror.kraken.rise": "The kraken rises under %s",
 	"commands.eldritchhorror.kraken.no_boat": "%s is not in a boat on deep water",
+	"commands.eldritchhorror.kraken.not_now": "The kraken cannot rise for %s now",
 	"commands.eldritchhorror.kraken.end": "The kraken sinks away",
 	"commands.eldritchhorror.kraken.none": "There is no kraken near %s"
 }

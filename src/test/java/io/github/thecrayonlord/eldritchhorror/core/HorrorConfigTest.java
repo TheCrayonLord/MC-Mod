@@ -176,7 +176,7 @@ class HorrorConfigTest {
 		assertEquals(3, c.krakenGripSeconds());
 		assertEquals(6.0, c.krakenReach());
 		assertEquals(16.0, c.krakenTentacleHealth());
-		assertEquals(12, c.krakenCrushSeconds());
+		assertEquals(6, c.krakenCrushSeconds());
 		assertEquals(24, c.krakenEscapeDistance());
 		assertEquals(900, c.krakenGraceSeconds());
 		assertEquals(8, c.krakenShadowDepth());
@@ -267,7 +267,7 @@ class HorrorConfigTest {
 				"krakenTentacles, 8", "krakenRiseSeconds, 20", "krakenGripSeconds, 30", "krakenTentacleHealth, 1024",
 				"krakenCrushSeconds, 120", "krakenEscapeDistance, 96", "krakenGraceSeconds, 7200",
 				"krakenShadowDepth, 32", "krakenTendonMax, 4", "krakenHorrorDistance, 64",
-			"krakenSeparation, 256", "krakenLoseSeconds, 120"})
+				"krakenSeparation, 256", "krakenLoseSeconds, 120"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());

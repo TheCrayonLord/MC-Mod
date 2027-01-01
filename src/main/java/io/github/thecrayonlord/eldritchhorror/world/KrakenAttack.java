@@ -26,6 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.entity.vehicle.boat.AbstractChestBoat;
@@ -62,11 +63,18 @@ public final class KrakenAttack {
 	private @Nullable KrakenShadowEntity shadow;
 	/** Where the boat was when the tentacles rose round it. */
 	private @Nullable Vec3 centre;
+	/** How high the boat floated at first. A client could lift or sink it to where there seems to be no deep water. */
+	private final double waterline;
+	/** The share of its speed that the boat keeps, as of the last tick. */
+	private double factor;
 
 	/** The players in the boat after the last tick. */
 	private Set<UUID> riders = new HashSet<>();
-	/** All who have been in the boat since this began. */
-	private final Set<UUID> everAboard = new HashSet<>();
+	/** Those who are left alone for a while once this is over. */
+	private final Set<UUID> graced = new HashSet<>();
+	/** Those whom something other than their own feet took out of the boat since the last tick. */
+	private final Set<UUID> takenAway = new HashSet<>();
+	private boolean boatTakenAway;
 	/** What the client of each player in the boat was last told, unless that is that the boat is free. */
 	private final Map<UUID, Float> told = new HashMap<>();
 
@@ -150,11 +158,17 @@ public final class KrakenAttack {
 		this.c = c;
 		this.tether = new BoatTether(boat);
 		this.heading = Vec3.directionFromRotation(0, boat.getYRot());
+		this.waterline = boat.getY();
+		this.factor = KrakenEncounter.boatSpeedFactor(state.phase(), 0, c);
 		lookWhoIsAboard();
 	}
 
 	public AbstractBoat boat() {
 		return boat;
+	}
+
+	ServerLevel level() {
+		return level;
 	}
 
 	public KrakenEncounter.State state() {
@@ -167,8 +181,17 @@ public final class KrakenAttack {
 
 	/** To be called as a player leaves the game, before they are saved. */
 	void onLeave(ServerPlayer p) {
-		if (everAboard.contains(p.getUUID())) {
+		if (riders.contains(p.getUUID()) || graced.contains(p.getUUID())) {
 			KrakenDirector.startGrace(p, c);
+		}
+	}
+
+	/** To be called as an operator teleports something, before it moves. */
+	void onTeleport(Entity entity) {
+		if (entity == boat) {
+			boatTakenAway = true;
+		} else if (entity.getVehicle() == boat) {
+			takenAway.add(entity.getUUID());
 		}
 	}
 
@@ -178,28 +201,36 @@ public final class KrakenAttack {
 			end();
 			return;
 		}
-		boolean lostRider = lookWhoIsAboard();
+		boolean boatLost = lookWhoIsAboard() || boat.isRemoved() || boatTakenAway;
+		if (!boatLost) {
+			// First of all, so that nothing is judged by where a client only claims to have brought it.
+			tether.apply(boat, factor);
+		}
 		arms.forEach(Arm::tick);
 		double off = centre == null ? 0 : boat.position().subtract(centre).horizontalDistance();
 		int depth = state.phase() == Phase.STIRRING
-				? DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.krakenMinDepth()) : 0;
+				? DeepWater.depthBelow(level, boat.getX(), waterline, boat.getZ(), c.krakenMinDepth()) : 0;
 		Phase before = state.phase();
-		state = KrakenEncounter.next(state, !boat.isRemoved() && boat.level() == level && !lostRider, !riders.isEmpty(),
+		state = KrakenEncounter.next(state, !boatLost, !riders.isEmpty(),
 				depth, (int) arms.stream().filter(arm -> !arm.cut).count(), holding(),
 				(int) arms.stream().filter(arm -> arm.holds() && arm.grips()).count(), off, c);
-		if (before == Phase.STIRRING && state.phase() == Phase.RISING && !raiseTentacles()) {
-			// It had no way to come, so this is not counted as an encounter to be spared another for.
-			everAboard.clear();
-			end();
-			return;
-		}
 		if (isOver()) {
+			graced.addAll(riders);
 			finish();
 			return;
 		}
+		if (before == Phase.STIRRING && state.phase() == Phase.RISING) {
+			if (!raiseTentacles()) {
+				// It had no way to come, so this is not counted as an encounter to be spared another for.
+				graced.clear();
+				state = escaped();
+				finish();
+				return;
+			}
+			graced.addAll(riders);
+		}
 		moveShadow();
-		double factor = KrakenEncounter.boatSpeedFactor(state.phase(), holding(), c);
-		tether.apply(boat, factor);
+		factor = KrakenEncounter.boatSpeedFactor(state.phase(), holding(), c);
 		tellRiders((float) factor);
 		if (++ticks % HORROR_INTERVAL == 0) {
 			markThoseWhoSeeIt();
@@ -213,14 +244,22 @@ public final class KrakenAttack {
 	/** Ends it at once, as if the boat had got away. */
 	void end() {
 		if (!isOver()) {
-			state = new KrakenEncounter.State(Phase.ENDED, 0, state.crush(), 0, End.ESCAPED);
+			graced.addAll(riders);
+			state = escaped();
 			finish();
 		}
 	}
 
+	private KrakenEncounter.State escaped() {
+		return new KrakenEncounter.State(Phase.ENDED, 0, state.crush(), 0, End.ESCAPED);
+	}
+
 	/* Those in the boat */
 
-	/** Whether the last player in the boat is lost to it. One who only stepped out is not: the boat is still theirs. */
+	/**
+	 * Whether the last player in the boat is lost to it. One who only stepped out is not: the boat is still theirs.
+	 * For one who is lost, this ends here, even if it goes on for others.
+	 */
 	private boolean lookWhoIsAboard() {
 		Set<UUID> now = new HashSet<>();
 		for (var passenger : boat.getPassengers()) {
@@ -228,15 +267,18 @@ public final class KrakenAttack {
 				now.add(p.getUUID());
 			}
 		}
-		boolean lost = now.isEmpty() && riders.stream().anyMatch(this::isLost);
+		List<UUID> lost = riders.stream()
+				.filter(id -> !now.contains(id) && (boat.isRemoved() || isLost(id))).toList();
+		graced.addAll(lost);
 		riders = now;
-		everAboard.addAll(now);
-		return lost;
+		takenAway.clear();
+		return now.isEmpty() && !lost.isEmpty();
 	}
 
 	private boolean isLost(UUID id) {
 		ServerPlayer p = player(id);
-		return p == null || !p.isAlive() || p.level() != level || GauntDirector.isCarried(p);
+		return p == null || !p.isAlive() || p.level() != level || GauntDirector.isCarried(p)
+				|| takenAway.contains(id);
 	}
 
 	/** As the player is now, as they are another entity once they have respawned. Null if they are not in the game. */
@@ -321,7 +363,7 @@ public final class KrakenAttack {
 	private Optional<Vec3> placeAt(double angle) {
 		double x = boat.getX() + Math.cos(angle) * c.krakenRingRadius();
 		double z = boat.getZ() + Math.sin(angle) * c.krakenRingRadius();
-		OptionalDouble surface = DeepWater.surfaceNear(level, x, boat.getY(), z);
+		OptionalDouble surface = DeepWater.surfaceNear(level, x, waterline, z);
 		if (surface.isEmpty()) {
 			return Optional.empty();
 		}
@@ -346,7 +388,7 @@ public final class KrakenAttack {
 			shadow.sink();
 		}
 		Set.copyOf(told.keySet()).forEach(id -> tell(id, 1));
-		for (UUID id : everAboard) {
+		for (UUID id : graced) {
 			ServerPlayer p = player(id);
 			if (p != null) {
 				KrakenDirector.startGrace(p, c);

@@ -221,7 +221,7 @@ public record HorrorConfig(
 		/* How long the boat is only slowed while something passes under it, and the share of its speed it keeps. */
 		int krakenStirSeconds,
 		double krakenSlowFactor,
-		/* How many tentacles rise, and how far from the boat, in blocks. */
+		/* How many tentacles rise, and how far from the boat, in blocks. Farther than usual, swords do not reach them. */
 		int krakenTentacles,
 		double krakenRingRadius,
 		/* How long they take to rise, and how long a risen one takes to take hold. */
@@ -230,7 +230,8 @@ public record HorrorConfig(
 		/* How far from its place one can take hold, in blocks. */
 		double krakenReach,
 		double krakenTentacleHealth,
-		/* How long the boat bears being gripped, counted for each tentacle that grips, before it breaks. */
+		/* How long the boat bears being gripped, counted for each tentacle that grips, before it breaks.
+		   As it is, an iron sword frees it only if its bearer is quick. */
 		int krakenCrushSeconds,
 		/* How far off, in blocks, a boat that none holds has got away at once. */
 		int krakenEscapeDistance,
@@ -327,7 +328,7 @@ public record HorrorConfig(
 				0, 2, 12, 8,
 				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 20, 20, 40, 200, 5, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
 				1, 4, 0.15, 16, 30, 10,
-				240, 900, 20, 8, 0.4, 4, 4.0, 2, 3, 6.0, 16.0, 12, 24, 900, 8, 0, 1, 24, 64, 10);
+				240, 900, 20, 8, 0.4, 4, 4.0, 2, 3, 6.0, 16.0, 6, 24, 900, 8, 0, 1, 24, 64, 10);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */

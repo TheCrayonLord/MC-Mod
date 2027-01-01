@@ -13,6 +13,9 @@ import org.jspecify.annotations.Nullable;
  * of the boat later still, a boat may run on a little before it is put back. A client that slows as told never
  * uses that up, and one that does not soon has.
  *
+ * <p>No jump is too long to be undone. The game stops those of over 10 blocks, but not if the player is the host of
+ * the world. A teleport by an operator looks no different from here, so the encounter must be over by then.
+ *
  * <p>Only the way over the water counts. A boat may bob, sink or be lifted a little.
  */
 final class BoatTether {
@@ -26,8 +29,6 @@ final class BoatTether {
 	/** What a held boat may shift after that, which is nothing that can be seen. */
 	private static final double HELD_FAST = 0.05;
 	private static final double LIFT = 1;
-	/** No client can move a boat this far in a tick, as the game allows 10 blocks. So something else has moved it. */
-	private static final double CARRIED_OFF = 11;
 
 	/** Where the boat was after the last tick. */
 	private Vec3 last;
@@ -43,10 +44,6 @@ final class BoatTether {
 
 	/** To be called every tick, once the boat has moved. */
 	void apply(AbstractBoat boat, double factor) {
-		if (boat.position().distanceTo(last) > CARRIED_OFF) {
-			last = boat.position();
-			anchor = null;
-		}
 		if (factor <= 0) {
 			hold(boat);
 		} else {

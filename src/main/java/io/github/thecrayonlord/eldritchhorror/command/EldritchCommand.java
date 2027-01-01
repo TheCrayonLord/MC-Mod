@@ -151,7 +151,8 @@ public final class EldritchCommand {
 	private static int raiseKraken(CommandSourceStack source, ServerPlayer p) {
 		return KrakenDirector.rise(p)
 				? reply(source, Component.translatable(KEY + "kraken.rise", p.getDisplayName()))
-				: fail(source, Component.translatable(KEY + "kraken.no_boat", p.getDisplayName()));
+				: fail(source, Component.translatable(KEY + (KrakenDirector.isOnItsWaters(p) ? "kraken.not_now" : "kraken.no_boat"),
+						p.getDisplayName()));
 	}
 
 	private static int endKraken(CommandSourceStack source, ServerPlayer p) {
