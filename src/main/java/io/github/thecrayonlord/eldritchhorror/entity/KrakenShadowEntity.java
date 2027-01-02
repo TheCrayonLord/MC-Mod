@@ -6,6 +6,7 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
+import io.github.thecrayonlord.eldritchhorror.core.Approach;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -164,7 +165,7 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 		} else if (Float.isNaN(heading)) {
 			heading = getYRot();
 		}
-		setYRot(Mth.approachDegrees(getYRot(), heading, TURN_SPEED));
+		setYRot(Approach.degrees(getYRot(), heading, TURN_SPEED));
 		// It goes as fast as it faces the way. While it still comes about, it drifts.
 		double facing = off > NEAR ? way.dot(Vec3.directionFromRotation(0, getYRot())) / off : 1;
 		double speed = off > NEAR ? Math.max(DRIFT_SPEED, GLIDE_SPEED * facing) : GLIDE_SPEED;
@@ -330,7 +331,7 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 		ticksSinceHurt = hurts() == hurtsSeen ? Math.min(ticksSinceHurt + 1, FLINCH_TICKS) : 0;
 		hurtsSeen = hurts();
 		turnedBefore = turned;
-		turned = Mth.approach(turned, switch (reaches()) {
+		turned = Approach.value(turned, switch (reaches()) {
 			case SWIMMING -> 0;
 			case REACHING_UP -> 1;
 			case REACHING_DOWN -> -1;
@@ -338,7 +339,7 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 		openBefore = open;
 		ticksSinceBite = bites() == bitesSeen ? Math.min(ticksSinceBite + 1, SNAP_TICKS) : 0;
 		bitesSeen = bites();
-		open = ticksSinceBite < SNAPPED * SNAP_TICKS ? 0 : Mth.approach(open, opens(),
+		open = ticksSinceBite < SNAPPED * SNAP_TICKS ? 0 : Approach.value(open, opens(),
 				ticksSinceBite < SNAP_TICKS ? 1 / ((1 - SNAPPED) * SNAP_TICKS) : 1F / OPEN_TICKS);
 		if (level().isClientSide()) {
 			return;

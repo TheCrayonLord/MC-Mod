@@ -7,6 +7,7 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.core.Approach;
 import io.github.thecrayonlord.eldritchhorror.core.GauntFlight;
 import io.github.thecrayonlord.eldritchhorror.core.GauntRules;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
@@ -337,7 +338,7 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		Vec3 way = wayRound(level, wanted);
 		setDeltaMovement(way);
 		if (way.horizontalDistanceSqr() > 1e-6) {
-			float yaw = Mth.approachDegrees(getYRot(), (float) Math.toDegrees(Math.atan2(-way.x, way.z)), TURN_DEGREES);
+			float yaw = Approach.degrees(getYRot(), (float) Math.toDegrees(Math.atan2(-way.x, way.z)), TURN_DEGREES);
 			setYRot(yaw);
 			setYBodyRot(yaw);
 			setYHeadRot(yaw);

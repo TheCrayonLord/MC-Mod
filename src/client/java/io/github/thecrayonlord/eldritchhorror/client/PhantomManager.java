@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.client;
 
+import io.github.thecrayonlord.eldritchhorror.core.Approach;
 import io.github.thecrayonlord.eldritchhorror.core.PhantomRules;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherBody;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
@@ -13,7 +14,6 @@ import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -103,7 +103,7 @@ public final class PhantomManager {
 			LocalPlayer player = Minecraft.getInstance().player;
 			if (player != null) {
 				Vec3 way = player.getEyePosition().subtract(getEyePosition());
-				yHeadRot = Mth.approachDegrees(yHeadRot, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), getHeadRotSpeed());
+				yHeadRot = Approach.degrees(yHeadRot, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), getHeadRotSpeed());
 				setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
 			}
 			super.tick();

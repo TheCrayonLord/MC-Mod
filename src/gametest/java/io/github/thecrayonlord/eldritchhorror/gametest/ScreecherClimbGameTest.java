@@ -253,7 +253,7 @@ public class ScreecherClimbGameTest {
 	/** It can strike from the ledge, so that is no dead end, though they are shut off from it after that. */
 	@GameTest(environment = NIGHT, structure = WIDE, skyAccess = true, maxTicks = 900)
 	public void comesAgainByALedgeThatItStruckFrom(GameTestHelper helper) {
-		ScreecherScene scene = passageInACliff(helper, 17, Z + 0.6);
+		ScreecherScene scene = passageInACliff(helper, 17, Z + 0.5);
 		int[] climbs = new int[1];
 		helper.startSequence()
 				.thenWaitUntil(() -> helper.assertTrue(scene.isPlayerUnderOpenSky(), "the shaft should let in the sky"))

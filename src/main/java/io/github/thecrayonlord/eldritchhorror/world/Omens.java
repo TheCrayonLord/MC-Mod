@@ -2,6 +2,7 @@ package io.github.thecrayonlord.eldritchhorror.world;
 
 import com.mojang.serialization.Codec;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.core.Approach;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import java.util.EnumSet;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -130,7 +131,7 @@ public final class Omens {
 			// The head only turns so far from the body, and some animals barely turn it at all.
 			float towardsPlayer = (float) (Mth.atan2(player.getZ() - animal.getZ(), player.getX() - animal.getX())
 					* Mth.RAD_TO_DEG) - 90;
-			animal.setYBodyRot(Mth.approachDegrees(animal.yBodyRot, towardsPlayer, animal.getHeadRotSpeed()));
+			animal.setYBodyRot(Approach.degrees(animal.yBodyRot, towardsPlayer, animal.getHeadRotSpeed()));
 			// Some animals are driven by memories rather than goals. A position is used, not the player,
 			// because they drop a target that they cannot see.
 			animal.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);

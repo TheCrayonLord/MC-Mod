@@ -8,6 +8,7 @@ import com.geckolib.animation.RawAnimation;
 import com.geckolib.animation.object.PlayState;
 import com.geckolib.util.GeckoLibUtil;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.core.Approach;
 import io.github.thecrayonlord.eldritchhorror.core.DeepOneRules;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
@@ -29,7 +30,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
@@ -496,7 +496,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			mob.setZza(0);
 			if (way.horizontalDistanceSqr() > 1e-6) {
 				float yaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
-				mob.setYRot(Mth.approachDegrees(mob.getYRot(), yaw, SWIM_TURN_DEGREES));
+				mob.setYRot(Approach.degrees(mob.getYRot(), yaw, SWIM_TURN_DEGREES));
 				mob.yBodyRot = mob.getYRot();
 			}
 		}

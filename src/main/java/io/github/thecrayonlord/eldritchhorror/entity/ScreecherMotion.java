@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.entity;
 
+import io.github.thecrayonlord.eldritchhorror.core.Approach;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherBody;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherGait;
 import java.util.List;
@@ -39,8 +40,8 @@ public final class ScreecherMotion {
 		oldYaw = yaw;
 		oldPitch = pitch;
 		double wanted = gait.yaw(Mth.wrapDegrees(screecher.getYHeadRot() - screecher.yBodyRot));
-		yaw = Mth.approach(yaw, (float) wanted, HEAD_TURN);
-		pitch = Mth.approach(pitch, (float) gait.pitch(screecher.getXRot()), HEAD_TURN);
+		yaw = Approach.value(yaw, (float) wanted, HEAD_TURN);
+		pitch = Approach.value(pitch, (float) gait.pitch(screecher.getXRot()), HEAD_TURN);
 	}
 
 	public ScreecherGait gait() {

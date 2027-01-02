@@ -6,6 +6,7 @@ import com.geckolib.animatable.manager.AnimatableManager;
 import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
+import io.github.thecrayonlord.eldritchhorror.core.Approach;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenBody;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
@@ -281,7 +282,7 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		super.tick();
 		closingBefore = closing;
 		boolean holds = state() == State.GRIPPING && !isDeadOrDying();
-		closing = Mth.approach(closing, holds ? 1 : 0, 1F / blendTicks());
+		closing = Approach.value(closing, holds ? 1 : 0, 1F / blendTicks());
 		if (level().isClientSide()) {
 			seeWhatItHolds();
 		}
@@ -315,8 +316,8 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 			// If it is lent to a swimmer, it is up already.
 			grown = 1;
 		} else {
-			towardsSwimmer = stoodForBoat == null ? 1 : Mth.approach(towardsSwimmer, 1, 1F / BLEND_TICKS);
-			grown = Mth.approach(grown, goes ? 0 : entityData.get(GROWN),
+			towardsSwimmer = stoodForBoat == null ? 1 : Approach.value(towardsSwimmer, 1, 1F / BLEND_TICKS);
+			grown = Approach.value(grown, goes ? 0 : entityData.get(GROWN),
 					goes ? 1F / (isDeadOrDying() ? CUT_TICKS : SINK_TICKS) : GROWS);
 			lastSwimmer = swimmer(1);
 		}
