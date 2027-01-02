@@ -341,10 +341,14 @@ public class DeepOneGameTest {
 		});
 	}
 
-	/** How long a full breath lasts with a Deep One at them. How soon that notices them is chance, so it does not count. */
+	/**
+	 * How long a full breath lasts with a Deep One at them. It is given its target, as how soon it notices them is chance,
+	 * and if it is late it is on its way back by then, and may come upon the other player first.
+	 */
 	private static int ticksOfAirFromTheFirstBlow(DeepOneScene scene, ServerPlayer victim) {
 		DeepOneEntity deepOne = scene.spawn(victim.position().add(0, 0, 2));
 		deepOne.setHomeWater(scene.lakeWater());
+		deepOne.setTarget(victim);
 		victim.setHealth(victim.getMaxHealth());
 		scene.helper.assertTrue(scene.passUntil(20, () -> {
 			boolean struck = victim.getHealth() < victim.getMaxHealth();
