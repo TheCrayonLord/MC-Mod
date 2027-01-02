@@ -56,7 +56,8 @@ public final class KrakenGrab {
 	/**
 	 * The state one tick on.
 	 *
-	 * @param swimmerThere false once they are dead or gone, or in a boat before it holds them. That there is no water round them is not enough
+	 * @param swimmerThere false once they are dead or gone, or in a boat before it holds them. That there is no water round them is
+	 *     not enough
 	 * @param waters what they swim in. Once it has hold of them this changes nothing
 	 * @param atBeak whether its beak can reach them
 	 */

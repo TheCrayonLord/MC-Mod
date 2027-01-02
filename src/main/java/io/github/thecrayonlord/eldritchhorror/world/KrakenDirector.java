@@ -262,14 +262,10 @@ public final class KrakenDirector {
 
 	/** Whether the boat floats where the kraken comes, whoever may be in it. */
 	static boolean isOnItsWaters(AbstractBoat boat, HorrorConfig c) {
-		return isOnItsWaters((ServerLevel) boat.level(), boat.position(), c);
-	}
-
-	/** Whether what floats here, within the highest block of the water, is where the kraken comes. */
-	private static boolean isOnItsWaters(ServerLevel level, Vec3 floating, HorrorConfig c) {
+		ServerLevel level = (ServerLevel) boat.level();
 		return KrakenRules.mayCome(true, level.dimension() == Level.OVERWORLD,
-				DeepWater.isOcean(level, BlockPos.containing(floating)),
-				DeepWater.depthBelow(level, floating.x, floating.y, floating.z, c.krakenMinDepth()),
+				DeepWater.isOcean(level, boat.blockPosition()),
+				DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.krakenMinDepth()),
 				false, false, false, level.getDifficulty() == Difficulty.PEACEFUL, c);
 	}
 
