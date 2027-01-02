@@ -55,7 +55,11 @@ public record KrakenSettings(
 		/* How fast the time until it comes runs for a swimmer far down, as a share of how fast it does at the surface. */
 		double deepSwimRate,
 		/* How far under the surface that is. Nearer to it, they stand out more against the sky. */
-		int silhouetteDepth) {
+		int silhouetteDepth,
+		/* In how many days of the game it would heal from no health at all. With 0 it comes back whole every time. */
+		double woundHealDays,
+		/* The share of the harm done to it that an encounter leaves for the next one with the same player. */
+		double woundKeepShare) {
 
 	private static final int MAX_KRAKEN_SECONDS = 2 * 60 * 60;
 	private static final int MAX_KRAKEN_SWIM_SECONDS = 600;
@@ -73,7 +77,7 @@ public record KrakenSettings(
 	public static KrakenSettings defaults() {
 		return new KrakenSettings(
 				240, 900, 20, 8, 0.4, 4, 4.0, 2, 3, 6.0, 16.0, 14, 24, 900, 8, 0, 1, 24, 64, 10, 20, 60, 0.25, 14,
-				1.5, 1.0, 6.0, 28.0, 0.1, 24);
+				1.5, 1.0, 6.0, 28.0, 0.1, 24, 3.0, 0.5);
 	}
 
 	/** These settings with every unusable value replaced by its default. */
@@ -138,6 +142,8 @@ public record KrakenSettings(
 				between(biteDamage, 1, 40, d.biteDamage),
 				between(swimTentacleHealth, 1, 200, d.swimTentacleHealth),
 				between(deepSwimRate, 0, 1, d.deepSwimRate),
-				between(silhouetteDepth, 2, 128, d.silhouetteDepth));
+				between(silhouetteDepth, 2, 128, d.silhouetteDepth),
+				between(woundHealDays, 0, 100, d.woundHealDays),
+				between(woundKeepShare, 0, 1, d.woundKeepShare));
 	}
 }

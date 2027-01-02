@@ -2,7 +2,7 @@ package io.github.thecrayonlord.eldritchhorror.core;
 
 /** What it takes to kill the kraken of an encounter, and for how long it is quiet after that. */
 public final class KrakenKill {
-	private static final int TICKS_PER_DAY = 24000;
+	static final int TICKS_PER_DAY = 24000;
 	/** As long as anything that lives is spared after a blow, so that clicking fast is no use. */
 	private static final int TICKS_BETWEEN_BLOWS = 10;
 

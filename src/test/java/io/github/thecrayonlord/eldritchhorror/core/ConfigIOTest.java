@@ -121,6 +121,19 @@ class ConfigIOTest {
 		assertEquals(List.of(), warnings);
 	}
 
+	/** As step 3 wrote it, when the kraken came back whole every time. */
+	@Test
+	void aFileWithoutTheKrakensWoundsGainsThem() throws IOException {
+		JsonObject json = new Gson().toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
+		List.of("krakenWoundHealDays", "krakenWoundKeepShare").forEach(json::remove);
+		json.addProperty("krakenSilhouetteDepth", 30);
+		HorrorConfig config = load(json.toString());
+		assertEquals(30, config.kraken().silhouetteDepth());
+		assertEquals(3.0, config.kraken().woundHealDays());
+		assertEquals(0.5, config.kraken().woundKeepShare());
+		assertEquals(List.of(), warnings);
+	}
+
 	@Test
 	void loadWarnsOnceForEachCrossedStrangerPair() throws IOException {
 		for (String bad : List.of("{\"strangerMinMinutes\": 30, \"strangerMaxMinutes\": 25}",

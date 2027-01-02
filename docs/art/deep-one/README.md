@@ -46,15 +46,14 @@ not screenshots. The blocky figure is as tall as the game draws a player.
 ## Taken in the game
 
 These are from Minecraft 26.4.1, from a client with no graphics card, drawing in software, at midnight and the default
-brightness, beside a lake dug for the purpose in a flat world. They were taken before the fin on its back was set deeper
-into the hump and the pupils were made rounder. The drawn ones above show both.
+brightness, beside a lake dug for the purpose in a flat world. They were taken on 2027-01-02 and show it as it is now.
 
 | Picture | Shows |
 | --- | --- |
-| `in-game-group.png` | The three of a raid sent by `/eldritch deepone raid @s`: two on the beach and one leaping over the bank behind them. Zoomed in. |
-| `in-game.png` | The same three a moment later, one of them close. Zoomed in. |
-| `in-game-attack.png` | Two of them attacking the player, seen from so near that little but a head and an arm is in view |
-| `in-game-swim.png` | Two under water, put there by command and unable to move from the spot, **with night vision** |
+| `in-game-group.jpg` | All three colours side by side on the beach, put there by command and unable to move from the spot |
+| `in-game.jpg` | A raid sent by `/eldritch deepone raid`, coming up the beach: one close, one behind it. Zoomed in. The third is hidden behind them. |
+| `in-game-attack.jpg` | Two of that raid attacking the player, seen from so near that little but a head and an arm is in view |
+| `in-game-swim.jpg` | Two under water, put there by command and unable to move from the spot, **with night vision** |
 
 Seen in the game: `swim` in the water, `walk` on land, `idle` when one stood still, and `attack`. All three colours
 were seen, and the client no longer crashes with a Deep One in view. The pictures are stills, so how smoothly it moves

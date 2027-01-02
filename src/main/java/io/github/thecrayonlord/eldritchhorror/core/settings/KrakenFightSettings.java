@@ -5,7 +5,7 @@ import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.betwee
 
 /** How the kraken is killed, and what that brings. */
 public record KrakenFightSettings(
-		/* Health of the kraken, which it has again in full each time it comes. Only its beak can be hurt. */
+		/* Health of the kraken, less the wounds that it still has as it comes. Only its beak can be hurt. */
 		int health,
 		/* The share of a blow on the beak that counts while it still has a tentacle that is not cut. */
 		double guardedFactor,

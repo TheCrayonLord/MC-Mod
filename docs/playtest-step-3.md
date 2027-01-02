@@ -128,11 +128,13 @@ its old length, and only the next one is short. Take the lines out again before 
 | `krakenBiteDamage` | 6 | 1 to 40 | Damage of a bite on Normal, where 2 is one heart. Armour lessens it, and a shield does not |
 | `krakenSwimTentacleHealth` | 28 | 1 to 200 | Health of the tentacle that holds a swimmer |
 | `krakenSilhouetteDepth` | 24 | 2 to 128 | From this far under the surface on, a diver is as hard to find as can be |
+| `krakenWoundHealDays` | 3.0 | 0 to 100 | In how many days of the game it would heal from no health at all. With 0 it has all its health each time |
+| `krakenWoundKeepShare` | 0.5 | 0 to 1 | How much of its wounds is still there for your next encounter, before it heals further |
 | `krakenDeepSwimRate` | 0.1 | 0 to 1 | How fast the time until it comes runs there, compared with the surface. 0 means that it never finds you there |
 | `krakenTendonMin`, `krakenTendonMax` | 0, 1 | 0 to 4 | How many tendons a cut tentacle drops |
 | `wardingFloatRadius` | 6 | 1 to 32 | How near to a boat with a warding float one is guarded, in blocks |
 | `wardingFloatMinutes` | 20 | 1 to 600 | How long a float lasts. Only the time in which it guards somebody on deep ocean counts |
-| `krakenHealth` | 430 | 20 to 5000 | The kraken's health. It has all of it each time it comes |
+| `krakenHealth` | 430 | 20 to 5000 | The kraken's health. It comes with less if it still has wounds that you gave it |
 | `krakenGuardedFactor` | 0.15 | 0 to 1 | The share of a blow on its beak that counts while it has a tentacle left. 0 means none |
 | `krakenExposedSeconds` | 20 | 0 to 120 | How long it lies defenceless once all its tentacles are cut. 0 means not at all |
 | `krakenInkMin`, `krakenInkMax` | 2, 4 | 0 to 64 | How much ink a dead one leaves |
@@ -219,7 +221,8 @@ of the surface the 20 to 60 seconds run at full speed. They run slower the deepe
 tenth, so that it takes 3 to 10 minutes there. Once it has found you, diving changes nothing: you get the same warning,
 and it takes you from the sea bed as well. It hangs above you then, with its arms down. Hiding under a roof does not end
 the warning, but standing in a dry room under the sea does. Riding an animal in the water does not hide you: you count as
-a swimmer, and the tentacle takes you off it. If you are still under it when the warning is over the kraken goes away, but the seconds run again at once.
+a swimmer, and the tentacle takes you off it. For a swimmer who is still under the roof when the warning is over the
+kraken goes away, but the seconds run again at once. So they do after an ender pearl or chorus fruit in the warning.
 
 Whoever jumps into the water from a boat that is held is taken at once, without a warning. Whoever is only put in the
 water as the boat breaks is left alone for the 15 minutes.
@@ -249,7 +252,7 @@ They do not come for anyone in creative, which is why the last line is there.
 
 ```
 ...: grudge of the Deep Ones 0, next raid in 512 seconds
-...: next kraken after 604 more seconds afloat or 41 more swimming at the surface of deep water, left alone for another 0 seconds, no kraken for 0 more days after a kill
+...: next kraken after 604 more seconds afloat or 41 more swimming at the surface of deep water, left alone for another 0 seconds, no kraken for 0 more days after a kill, 430 of its 430 health when it next comes
 ```
 
 **1. A raid**
@@ -482,7 +485,8 @@ hurt it more. Ask for its health at any time:
 /eldritch kraken health @s
 ```
 
-Then it sinks away, and the next one is as healthy as ever. To see it die alone, use this sword, which
+Then it sinks away. Half of its wounds last, and heal over three days of the game: `/eldritch status @s` tells with how much
+health it next comes for you, and the next one should have that much. To see it die alone, use this sword, which
 needs one blow for each tentacle and four for the beak. That was tried in a real game, from the boat on:
 
 ```

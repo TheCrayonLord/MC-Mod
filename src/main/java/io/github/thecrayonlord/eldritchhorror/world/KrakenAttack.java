@@ -199,7 +199,7 @@ public final class KrakenAttack implements KrakenVisit {
 		this.c = c;
 		this.tether = new BoatTether(boat);
 		this.jumpers = new KrakenJumpers(level);
-		this.shade = new KrakenShade(level, boat.getYRot(), c);
+		this.shade = new KrakenShade(level, boat.getYRot(), boat.getPassengers(), c);
 		this.ringAt = boat.position();
 		this.waterline = boat.getY();
 		this.factor = KrakenEncounter.boatSpeedFactor(state.phase(), 0, c);
@@ -257,7 +257,7 @@ public final class KrakenAttack implements KrakenVisit {
 	public void onLeave(ServerPlayer p) {
 		swimmers().forEach(swimmer -> swimmer.onLeave(p));
 		if ((riders.contains(p.getUUID()) || graced.contains(p.getUUID()))
-				&& !jumpers.notToBeSpared().contains(p.getUUID())) {
+				&& !jumpers.notToBeSpared().contains(p.getUUID()) && !GauntDirector.isCarried(p)) {
 			KrakenDirector.startGrace(p, c);
 		}
 	}
@@ -390,12 +390,21 @@ public final class KrakenAttack implements KrakenVisit {
 		List<UUID> lost = riders.stream()
 				.filter(id -> !now.contains(id) && (boat.isRemoved() || isLost(id))).toList();
 		graced.addAll(lost);
+		forgetThoseCarriedOff();
 		if (!boat.isRemoved()) {
 			riders.stream().filter(id -> !now.contains(id) && !lost.contains(id)).forEach(jumpers::add);
 		}
 		riders = now;
 		takenAway.clear();
 		return now.isEmpty() && !lost.isEmpty();
+	}
+
+	/** It was not the kraken that they got the better of, so they are not left alone after this. */
+	private void forgetThoseCarriedOff() {
+		graced.removeIf(id -> {
+			ServerPlayer p = player(id);
+			return p != null && GauntDirector.isCarried(p);
+		});
 	}
 
 	private boolean isLost(UUID id) {
@@ -521,6 +530,7 @@ public final class KrakenAttack implements KrakenVisit {
 			shade.sink();
 		}
 		graced.removeAll(jumpers.notToBeSpared());
+		forgetThoseCarriedOff();
 		Set.copyOf(told.keySet()).forEach(id -> tell(id, 1));
 		for (UUID id : graced) {
 			ServerPlayer p = player(id);

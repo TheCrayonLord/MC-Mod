@@ -231,11 +231,12 @@ public final class EldritchCommand {
 				Math.ceilDiv(GauntDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
 		reply(source, Component.translatable(KEY + "status.deepone", p.getDisplayName(),
 				DeepOneDirector.grudge(p), Math.ceilDiv(DeepOneDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
+		KrakenDirector.Health next = KrakenDirector.healthOfNext(p);
 		return reply(source, Component.translatable(KEY + "status.kraken", p.getDisplayName(),
 				Math.ceilDiv(KrakenDirector.ticksUntilNext(p), TICKS_PER_SECOND),
 				Math.ceilDiv(KrakenDirector.ticksUntilTaken(p), TICKS_PER_SECOND),
 				Math.ceilDiv(KrakenDirector.graceLeft(p), TICKS_PER_SECOND),
-				KrakenKill.quietDays(KrakenDirector.quietLeft(p))));
+				KrakenKill.quietDays(KrakenDirector.quietLeft(p)), next.left(), next.full()));
 	}
 
 	/** Also drops any pending omen, which would otherwise move them up a stage at the next dusk. */

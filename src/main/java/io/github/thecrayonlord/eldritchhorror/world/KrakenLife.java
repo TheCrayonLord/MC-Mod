@@ -3,9 +3,12 @@ package io.github.thecrayonlord.eldritchhorror.world;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenKill;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenWounds;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.server.level.ServerLevel;
@@ -16,7 +19,8 @@ import net.minecraft.world.entity.player.Player;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The life in the kraken of one encounter, which goes when that does. It loses it to what players do to its beak, and
+ * The life in the kraken of one encounter. Some of its wounds are remembered for those who struck it, and the next one
+ * that comes for them has those left that have not healed. It loses it to what players do to its beak, and
  * less of it while it has tentacles to guard itself with. Until then the beak also bites whoever comes near, or strikes
  * it by hand.
  */
@@ -34,10 +38,11 @@ final class KrakenLife {
 	/** For how many more ticks it takes each of those who struck it by hand to be near enough. */
 	private final Map<UUID, Integer> strikers = new HashMap<>();
 
-	KrakenLife(ServerLevel level, HorrorConfig c) {
+	/** @param owed the harm that it still has from earlier encounters */
+	KrakenLife(ServerLevel level, double owed, HorrorConfig c) {
 		this.level = level;
 		this.c = c;
-		this.health = c.krakenFight().health();
+		this.health = KrakenWounds.healthWith(owed, c);
 	}
 
 	KrakenDirector.Health health() {
@@ -82,8 +87,15 @@ final class KrakenLife {
 		health = KrakenKill.healthAfter(health, counted, exposed, c);
 		if (health <= 0) {
 			killer = p;
+		} else {
+			whoStruck().forEach(one -> KrakenDirector.noteHarm(one, c.krakenFight().health() - health, c));
 		}
 		return true;
+	}
+
+	/** Everyone who struck it, by hand or from afar, and is in the game. */
+	List<ServerPlayer> whoStruck() {
+		return blows.keySet().stream().map(level.getServer().getPlayerList()::getPlayer).filter(Objects::nonNull).toList();
 	}
 
 	/**

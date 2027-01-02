@@ -41,6 +41,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -518,6 +519,34 @@ public class DeepOneGameTest {
 		});
 	}
 
+	/** From high up, so as near to its water as ever, and yet farther off than it hunts anyone. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aFarArcherDoesNotDrawItOffItsPrey(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			int reach = Math.max(CONFIG.deepOne().followRange(), CONFIG.deepOne().spawnMaxDistance());
+			ServerPlayer archer = scene.scene.join(scene.spot(3, reach + 6, 0), CONFIG.deepOne().fromStage());
+			DeepOneEntity deepOne = scene.inLake();
+			deepOne.setTarget(scene.player);
+			scene.tick();
+			shoot(scene, deepOne, archer);
+			helper.assertTrue(deepOne.getTarget() == scene.player, "it should keep to its prey, not to "
+					+ deepOne.getTarget());
+			scene.pass(1);
+			helper.assertTrue(deepOne.getTarget() == scene.player, "and go on with that");
+			TestPlayers.moveTo(archer, scene.spot(3, reach - 6, 0));
+			shoot(scene, deepOne, archer);
+			helper.assertTrue(deepOne.getTarget() == archer, "but turn on one who is near enough");
+		});
+	}
+
+	private static void shoot(DeepOneScene scene, DeepOneEntity deepOne, ServerPlayer archer) {
+		Arrow arrow = new Arrow(scene.level, archer, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+		scene.helper.assertTrue(deepOne.hurtServer(scene.level, scene.level.damageSources().arrow(arrow, archer), 1),
+				"the arrow should tell");
+		scene.tick();
+	}
+
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void fightsNobodyAtDawn(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
@@ -578,6 +607,49 @@ public class DeepOneGameTest {
 				helper.assertTrue(scene.passUntil(3, deepOne::isRemoved), "and then be gone, with " + instead);
 			}
 		});
+	}
+
+	/** Only a command can put one there, and whoever gave that would take its going for a fault. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void oneCalledFarFromWaterStays(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.pool(-10, 41, 10, 54, 3);
+			helper.setTime(DAWN);
+			DeepOneEntity deepOne = scene.spawn(scene.spot(0, 0, 0));
+			TestPlayers.moveTo(scene.player, scene.spot(3, 0, 0));
+			int wait = CONFIG.deepOne().patienceSeconds() + 10;
+			helper.assertFalse(scene.passUntil(wait, deepOne::isRemoved), "it should stay by day");
+			DeepOneEntity loaded = reload(scene, deepOne);
+			helper.assertFalse(scene.passUntil(wait, loaded::isRemoved), "also once it was saved and loaded");
+			loaded.hurtServer(scene.level, scene.level.damageSources().genericKill(), Float.MAX_VALUE);
+			helper.assertFalse(loaded.isAlive(), "until it is killed");
+		});
+	}
+
+	/** One that was told of no water, but found some. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void oneWhoseWaterIsDrainedStillGoes(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			scene.lake();
+			helper.setTime(DAWN);
+			scene.player.setGameMode(GameType.CREATIVE);
+			DeepOneEntity deepOne = scene.spawn(scene.spot(0, 0, 4));
+			scene.tick();
+			scene.fill(-10, GROUND - 2, 8, 10, GROUND, 21, Blocks.AIR);
+			DeepOneEntity loaded = reload(scene, deepOne);
+			int patience = CONFIG.deepOne().patienceSeconds();
+			helper.assertFalse(scene.passUntil(patience - 1, loaded::isRemoved), "it should look for its water for a while");
+			helper.assertTrue(scene.passUntil(3, loaded::isRemoved), "and then be gone");
+		});
+	}
+
+	/** Has another take its place, as it is after it was saved and loaded. */
+	private static DeepOneEntity reload(DeepOneScene scene, DeepOneEntity deepOne) {
+		CompoundTag saved = save(scene, deepOne);
+		deepOne.discard();
+		DeepOneEntity loaded = load(scene, saved);
+		scene.level.addFreshEntity(loaded);
+		return loaded;
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)

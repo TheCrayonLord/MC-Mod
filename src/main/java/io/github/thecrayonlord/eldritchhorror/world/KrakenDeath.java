@@ -8,6 +8,7 @@ import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,6 +46,7 @@ final class KrakenDeath {
 		List<ServerPlayer> there = level.players().stream().filter(p -> !p.isSpectator()
 				&& p.position().closerThan(beak, c.krakenFight().killRadius())).toList();
 		there.forEach(p -> KrakenDirector.setQuiet(p, KrakenKill.quietTicks(c)));
+		Stream.concat(there.stream(), life.whoStruck().stream()).forEach(KrakenDirector::forgetHarm);
 		Set<ServerPlayer> killers = new LinkedHashSet<>(there);
 		killers.add(life.killer());
 		AdvancementHolder killed = level.getServer().getAdvancements().get(EldritchHorror.id("kill_kraken"));

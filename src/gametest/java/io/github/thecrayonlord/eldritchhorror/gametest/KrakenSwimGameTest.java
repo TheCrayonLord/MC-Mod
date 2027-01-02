@@ -45,6 +45,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.equine.Horse;
 import net.minecraft.world.entity.animal.nautilus.Nautilus;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -336,6 +337,27 @@ public class KrakenSwimGameTest {
 		});
 	}
 
+	/** Their own feet are well above the floor then, but not those of what they ride. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aRiderInADryRoomUnderTheSeaIsOnDryGround(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			sea.fill(2, -12, 2, 6, -7, 6, Blocks.STONE);
+			sea.fill(3, -11, 3, 5, -8, 5, Blocks.AIR);
+			Horse horse = EntityTypes.HORSE.create(sea.level, EntitySpawnReason.EVENT);
+			horse.setNoAi(true);
+			horse.snapTo(sea.scene.start.add(4, -11, 4));
+			sea.level.addFreshEntity(horse);
+			SwimmerAttack grab = sea.riseForSwimmer(C);
+			sea.pass(40);
+			helper.assertTrue(sea.player.startRiding(horse, true, true), "they should get onto it");
+			helper.assertTrue(sea.passUntil(2, grab::isOver), "it should be over once they ride there");
+			helper.assertTrue(sea.player.getVehicle() == horse, "they should still ride");
+			helper.assertValueEqual(grab.state().end(), End.SHALLOWS, "how it ended");
+			assertGraceBegan(sea, sea.player);
+			sea.assertNothingLeft("with the rider in a dry room");
+		});
+	}
+
 	/** It is no longer after a swimmer then. But a boat is no safer for that: its own time runs at once. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void boardingInTheWarningEndsItWithoutGrace(GameTestHelper helper) {
@@ -353,6 +375,45 @@ public class KrakenSwimGameTest {
 			helper.assertTrue(KrakenDirector.ticksUntilNext(sea.player) <= 990, "the time until it comes for the boat should run: "
 					+ KrakenDirector.ticksUntilNext(sea.player));
 			sea.assertNothingLeft("with the swimmer in a boat");
+		});
+	}
+
+	/** To move by magic is no more than to swim on: nothing was got the better of, and it may come again. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aPearlInTheWarningEarnsNoGrace(GameTestHelper helper) {
+		movesInTheWarning(helper, sea -> sea.player.teleport(pearl(sea, sea.scene.start.add(3, TREADING, 0))), false);
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void chorusFruitInTheWarningEarnsNoGrace(GameTestHelper helper) {
+		movesInTheWarning(helper, sea -> sea.player.teleportTo(sea.scene.start.x + 3, sea.scene.start.y + TREADING,
+				sea.scene.start.z), false);
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void anOperatorsTeleportInTheWarningStillEarnsGrace(GameTestHelper helper) {
+		movesInTheWarning(helper, sea -> sea.command("tp %s ~3 ~ ~".formatted(sea.player.getGameProfile().name())), true);
+	}
+
+	/** Each leaves them in the same water, so that the time until it comes runs unless they are left alone. */
+	private static void movesInTheWarning(GameTestHelper helper, Consumer<KrakenScene> move, boolean grace) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			SwimmerAttack grab = sea.riseForSwimmer(C);
+			sea.pass(40);
+			helper.assertValueEqual(grab.state().phase(), Phase.STIRRING, "what it does before they move");
+			KrakenDirector.setTicksUntilTaken(sea.player, 1000);
+			move.accept(sea);
+			sea.tick();
+			helper.assertValueEqual(grab.state().end(), End.SWIMMER_GONE, "how it ended");
+			if (grace) {
+				assertGraceBegan(sea, sea.player);
+			} else {
+				helper.assertValueEqual(KrakenDirector.graceLeft(sea.player), 0, "grace");
+			}
+			sea.pass(9);
+			int left = KrakenDirector.ticksUntilTaken(sea.player);
+			helper.assertValueEqual(left, grace ? 1000 : 990, "the time until it comes again");
+			sea.assertNothingLeft("with the swimmer elsewhere");
 		});
 	}
 

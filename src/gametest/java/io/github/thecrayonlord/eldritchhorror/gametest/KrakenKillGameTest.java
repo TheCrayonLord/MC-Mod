@@ -57,7 +57,7 @@ public class KrakenKillGameTest {
 	private static final double BEAK_HIGH = SURFACE - DEEP + 2 + KrakenBody.BELOW;
 	private static final int WINDOW = DEFAULTS.krakenFight().exposedSeconds() * TICKS_PER_SECOND;
 
-	private static int health(KrakenScene sea) {
+	static int health(KrakenScene sea) {
 		return KrakenDirector.health(sea.player).orElseThrow(() -> sea.helper.assertionException("there should be one")).left();
 	}
 
@@ -65,16 +65,16 @@ public class KrakenKillGameTest {
 		return sea.shadows().getFirst();
 	}
 
-	private static boolean strike(KrakenScene sea, ServerPlayer by, float damage) {
+	static boolean strike(KrakenScene sea, ServerPlayer by, float damage) {
 		return body(sea).hurtServer(sea.level, by.damageSources().playerAttack(by), damage);
 	}
 
-	private static void breatheWater(ServerPlayer player) {
+	static void breatheWater(ServerPlayer player) {
 		player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 100_000));
 	}
 
 	/** Has the tentacles that are up be cut. */
-	private static void cutAll(KrakenScene sea) {
+	static void cutAll(KrakenScene sea) {
 		sea.tentacles().forEach(tentacle -> KrakenGameTest.cut(sea, tentacle));
 		sea.tick();
 	}
@@ -485,7 +485,8 @@ public class KrakenKillGameTest {
 			sea.pass(40);
 			helper.assertValueEqual(KrakenGameTest.items(sea, ModItems.KRAKEN_BEAK), 0, "beaks of one that was sent away");
 			helper.assertTrue(KrakenDirector.rise(sea.player, DEFAULTS), "another should come");
-			helper.assertValueEqual(health(sea), full, "health of the next");
+			int owed = (int) (34.5 * DEFAULTS.kraken().woundKeepShare());
+			helper.assertValueEqual(health(sea), full - owed, "health of the next, which has some of these wounds");
 		});
 	}
 
@@ -569,7 +570,7 @@ public class KrakenKillGameTest {
 		return stack;
 	}
 
-	private record Kit(String name, ItemStack weapon, List<ItemStack> armour) {
+	record Kit(String name, ItemStack weapon, List<ItemStack> armour) {
 		private void give(ServerPlayer p) {
 			p.setItemInHand(InteractionHand.MAIN_HAND, weapon.copy());
 			List<EquipmentSlot> slots = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
@@ -580,12 +581,12 @@ public class KrakenKillGameTest {
 		}
 	}
 
-	private static List<ItemStack> iron() {
+	static List<ItemStack> iron() {
 		return List.of(new ItemStack(Items.IRON_HELMET), new ItemStack(Items.IRON_CHESTPLATE),
 				new ItemStack(Items.IRON_LEGGINGS), new ItemStack(Items.IRON_BOOTS));
 	}
 
-	private static List<ItemStack> netherite(KrakenScene sea, int protection) {
+	static List<ItemStack> netherite(KrakenScene sea, int protection) {
 		return List.of(Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS)
 				.stream().map(item -> protection == 0 ? new ItemStack(item)
 						: enchanted(sea, item, Enchantments.PROTECTION, protection)).toList();
@@ -630,7 +631,7 @@ public class KrakenKillGameTest {
 	 * @param left what health the kraken had left, 0 if it was killed
 	 * @param guarded what it lost before the tentacle was cut
 	 */
-	private record Hunt(int left, int guarded, double seconds, float health) {
+	record Hunt(int left, int guarded, double seconds, float health) {
 	}
 
 	/**
@@ -640,10 +641,21 @@ public class KrakenKillGameTest {
 	private static Hunt hunt(KrakenScene sea, Kit kit, int hunters, float bearsUntil, int mostSeconds) {
 		List<ServerPlayer> all = new ArrayList<>();
 		for (int i = 0; i < hunters; i++) {
-			ServerPlayer p = sea.scene.join(sea.scene.start.add(0, 0, 12 + i), 1);
-			kit.give(p);
-			all.add(p);
+			all.add(armed(sea, kit, 12 + i));
 		}
+		Hunt hunt = hunt(sea, kit, all, bearsUntil, mostSeconds);
+		all.forEach(TestPlayers::leave);
+		return hunt;
+	}
+
+	/** One who stands on land, this far from the middle of the sea. */
+	static ServerPlayer armed(KrakenScene sea, Kit kit, int off) {
+		ServerPlayer p = sea.scene.join(sea.scene.start.add(0, 0, off), 1);
+		kit.give(p);
+		return p;
+	}
+
+	static Hunt hunt(KrakenScene sea, Kit kit, List<ServerPlayer> all, float bearsUntil, int mostSeconds) {
 		ServerPlayer first = all.getFirst();
 		sea.swim(first, 0, 0);
 		sea.helper.assertTrue(KrakenDirector.rise(first, DEFAULTS), "it should come");
@@ -657,7 +669,8 @@ public class KrakenKillGameTest {
 		}
 		int ticks = 0;
 		int guarded = 0;
-		int left = DEFAULTS.krakenFight().health();
+		int whole = health(sea);
+		int left = whole;
 		boolean cuts = false;
 		while (!body(sea).isDying() && body(sea).isStrikable() && all.stream().anyMatch(ServerPlayer::isAlive)) {
 			cuts |= first.getHealth() <= bearsUntil || ticks > mostSeconds * TICKS_PER_SECOND;
@@ -668,14 +681,13 @@ public class KrakenKillGameTest {
 				}
 			}
 			left = health(sea);
-			guarded = grab.isOver() ? guarded : DEFAULTS.krakenFight().health() - left;
+			guarded = grab.isOver() ? guarded : whole - left;
 			sea.tick();
 			ticks++;
 		}
 		Hunt hunt = new Hunt(body(sea).isDying() ? 0 : left, guarded, ticks / 20.0, first.getHealth());
-		LOGGER.info("Kraken hunted by {} with {}, until {} health is left: {}", hunters, kit.name, bearsUntil, hunt);
+		LOGGER.info("Kraken hunted by {} with {}, until {} health is left: {}", all.size(), kit.name, bearsUntil, hunt);
 		sea.stop(client);
-		all.forEach(TestPlayers::leave);
 		sea.pass(200);
 		sea.entities(ItemEntity.class).forEach(ItemEntity::discard);
 		return hunt;

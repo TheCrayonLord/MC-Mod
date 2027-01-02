@@ -319,7 +319,6 @@ public class DeepOneDirectorGameTest {
 		});
 	}
 
-	/** Shallows with a hole three blocks long in them, which is all there is for a larger group to come out of. */
 	/** From as far off as they ever come up, and no farther than they are counted. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void comesFromTheFarthestPlaceThatCounts(GameTestHelper helper) {
@@ -337,6 +336,7 @@ public class DeepOneDirectorGameTest {
 		});
 	}
 
+	/** Shallows with a hole three blocks long in them, which is all there is for a larger group to come out of. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void noTwoComeOutInOnePlace(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {

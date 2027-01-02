@@ -761,10 +761,15 @@ public class KrakenGameTest {
 			sea.level.addFreshEntity(gaunt);
 			sea.player.startRiding(gaunt, true, true);
 			helper.assertTrue(GauntDirector.isCarried(sea.player), "they should be carried");
-		});
+		}, false);
 	}
 
 	private static void lostRider(GameTestHelper helper, BiConsumer<KrakenScene, AbstractBoat> lose) {
+		lostRider(helper, lose, true);
+	}
+
+	/** @param grace whether they are then left alone for a while */
+	private static void lostRider(GameTestHelper helper, BiConsumer<KrakenScene, AbstractBoat> lose, boolean grace) {
 		KrakenScene.run(helper, POOL, sea -> {
 			AbstractBoat boat = sea.boatWithPlayer();
 			sea.riseToTheSurface(C);
@@ -772,7 +777,11 @@ public class KrakenGameTest {
 			lose.accept(sea, boat);
 			sea.tick();
 			helper.assertTrue(sea.isOver(), "it should be over");
-			assertGraceBegan(sea, sea.player);
+			if (grace) {
+				assertGraceBegan(sea, sea.player);
+			} else {
+				helper.assertValueEqual(KrakenDirector.graceLeft(sea.player), 0, "grace");
+			}
 			helper.assertFalse(boat.isRemoved(), "the boat should be left");
 			// By the end of this the dead are gone from it too.
 			sea.assertNothingLeft("with the rider gone");

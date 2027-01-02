@@ -1,9 +1,11 @@
 package io.github.thecrayonlord.eldritchhorror.world;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenRules;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenWounds;
 import io.github.thecrayonlord.eldritchhorror.entity.NightGauntEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -18,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Entity;
@@ -30,7 +33,7 @@ import net.minecraft.world.phys.Vec3;
  * that are going on.
  *
  * <p>The time until a player's next encounter is saved with them, in a boat and swimming each by itself, and so is the
- * time for which they are left alone after one. The encounters themselves are not.
+ * time for which they are left alone after one, and the wounds that they gave it. The encounters themselves are not.
  */
 public final class KrakenDirector {
 	private static final int TICKS_PER_SECOND = 20;
@@ -54,6 +57,10 @@ public final class KrakenDirector {
 	/** The time of the game until which none comes for the player, as they were there when one was killed. Absent if not. */
 	private static final AttachmentType<Long> QUIET_UNTIL = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_quiet_until"), builder -> builder.persistent(Codec.LONG).copyOnDeath());
+
+	/** What this player last did to one. Absent if nothing. */
+	private static final AttachmentType<Wounds> WOUNDS = AttachmentRegistry.create(
+			EldritchHorror.id("kraken_wounds"), builder -> builder.persistent(Wounds.CODEC).copyOnDeath());
 
 	/** The encounters in a dimension. Kept with it, so they go when it does. */
 	private static final AttachmentType<List<KrakenVisit>> VISITS = AttachmentRegistry.create(
@@ -197,6 +204,45 @@ public final class KrakenDirector {
 	/** Whether it leaves the player alone for now, whoever and wherever they are. */
 	static boolean isSpared(ServerPlayer p) {
 		return graceLeft(p) > 0 || quietLeft(p) > 0;
+	}
+
+	/* Its wounds */
+
+	/** The harm that a player has done to it and that it still had at this time of the game. */
+	private record Wounds(double harm, long since) {
+		private static final Codec<Wounds> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+				Codec.DOUBLE.fieldOf("harm").forGetter(Wounds::harm),
+				Codec.LONG.fieldOf("since").forGetter(Wounds::since)
+		).apply(instance, Wounds::new));
+	}
+
+	/** How much of what this player did to it has not healed yet. */
+	static double harmOwed(ServerPlayer p, HorrorConfig c) {
+		Wounds wounds = p.getAttached(WOUNDS);
+		return wounds == null ? 0 : KrakenWounds.left(wounds.harm(), p.level().getGameTime() - wounds.since(), c);
+	}
+
+	/**
+	 * To be called for everyone who struck it whenever it is hurt, as then it does not matter how the encounter ends.
+	 *
+	 * @param harm all that it lacks of its full health by now
+	 */
+	static void noteHarm(ServerPlayer p, double harm, HorrorConfig c) {
+		double kept = KrakenWounds.kept(harm, c);
+		// What is left of earlier wounds is not made less by a light blow.
+		if (kept > harmOwed(p, c)) {
+			p.setAttached(WOUNDS, new Wounds(kept, p.level().getGameTime()));
+		}
+	}
+
+	static void forgetHarm(ServerPlayer p) {
+		p.removeAttached(WOUNDS);
+	}
+
+	/** The health with which it would come for this player now. */
+	public static Health healthOfNext(ServerPlayer p) {
+		HorrorConfig c = EldritchHorror.config();
+		return new Health(Mth.ceil(KrakenWounds.healthWith(harmOwed(p, c), c)), c.krakenFight().health());
 	}
 
 	/* Whom it comes for */

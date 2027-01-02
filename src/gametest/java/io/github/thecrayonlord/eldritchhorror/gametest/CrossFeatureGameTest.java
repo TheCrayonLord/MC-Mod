@@ -80,6 +80,31 @@ public class CrossFeatureGameTest {
 		});
 	}
 
+	/** Although it had them in its grip with the other. Whoever is left in the boat is left alone as ever. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aRiderTakenByANightGauntEarnsNoGrace(GameTestHelper helper) {
+		KrakenScene.run(helper, 21, sea -> {
+			ServerPlayer other = sea.scene.join(sea.scene.start.add(0, 0, 1), 1);
+			AbstractBoat boat = sea.boatWithPlayer();
+			sea.board(other, boat);
+			KrakenAttack attack = sea.riseToTheSurface(KrakenGameTest.C);
+			helper.assertTrue(sea.passUntil(10, () -> attack.state().phase() == KrakenEncounter.Phase.GRIPPING), "it should grip");
+			NightGauntEntity gaunt = ModEntities.NIGHT_GAUNT.create(sea.level, EntitySpawnReason.EVENT);
+			gaunt.snapTo(other.position().add(0, 3, 0));
+			sea.level.addFreshEntity(gaunt);
+			helper.assertTrue(other.startRiding(gaunt, true, true), "it should take them");
+			sea.pass(5);
+			helper.assertFalse(attack.isOver(), "the kraken should go on with the other");
+			// Dropped before the encounter is over, which makes no difference.
+			other.stopRiding();
+			gaunt.discard();
+			helper.assertTrue(sea.passUntil(20, attack::isOver), "the boat should be crushed");
+			helper.assertValueEqual(KrakenDirector.graceLeft(other), 0, "grace of the one who was taken");
+			KrakenGameTest.assertGraceBegan(sea, sea.player);
+			sea.assertNothingLeft("with one carried off");
+		});
+	}
+
 	/* A warding float and the time of peace */
 
 	/** It is not worn out while the kraken leaves them alone anyway, and is as good as ever after that. */

@@ -10,6 +10,7 @@ import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.TentaclePlace;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.net.SwimmerHoldPayload;
+import java.util.List;
 import java.util.OptionalDouble;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -78,7 +79,7 @@ public final class SwimmerAttack implements KrakenVisit {
 		this.level = swimmer.level();
 		this.swimmer = swimmer;
 		this.c = c;
-		this.shade = new KrakenShade(level, swimmer.getYRot(), c);
+		this.shade = new KrakenShade(level, swimmer.getYRot(), List.of(swimmer), c);
 		this.partOfAnother = false;
 		this.state = KrakenGrab.at(Phase.STIRRING);
 	}
@@ -146,7 +147,7 @@ public final class SwimmerAttack implements KrakenVisit {
 		if (p != swimmer || isOver()) {
 			return;
 		}
-		if (tether != null || !p.isAlive()) {
+		if (tether != null || slipsAway() || !p.isAlive()) {
 			// Else this would be a cheap way out of being eaten.
 			fled = true;
 			KrakenDirector.endGrace(p);
@@ -240,10 +241,11 @@ public final class SwimmerAttack implements KrakenVisit {
 				: shade.isDeepUnder(KrakenDirector.placeInWater(swimmer)) && !isOnDryGround() ? Waters.COVERED : Waters.SHALLOW;
 	}
 
-	/** As in a house under the sea, which is as good as land. One who leaps out of the water is not. */
+	/** As in a house under the sea, which is as good as land, on foot or riding. One who leaps out of the water is not. */
 	private boolean isOnDryGround() {
+		Entity stands = swimmer.getRootVehicle();
 		return !KrakenDirector.isInWater(swimmer)
-				&& !level.noBlockCollision(swimmer, swimmer.getBoundingBox().move(0, -UNDERFOOT, 0));
+				&& !level.noBlockCollision(stands, stands.getBoundingBox().move(0, -UNDERFOOT, 0));
 	}
 
 	/** Off whatever they ride. Not as they would get off it themselves, which would move them as well. */
@@ -254,12 +256,11 @@ public final class SwimmerAttack implements KrakenVisit {
 	}
 
 	/**
-	 * Whether they are gone in a way that wins them no peace. In the warning that is to board something, for which it
-	 * comes by its own rules. Once it holds them it is to be taken by a night-gaunt, or to be elsewhere in the same world
-	 * by an ender pearl or the like.
+	 * Whether they are gone in a way that wins them no peace: in a boat, for which it comes by its own rules, taken by a
+	 * night-gaunt, or elsewhere in the same world by an ender pearl or the like.
 	 */
 	private boolean slipsAway() {
-		return KrakenDirector.isAboard(swimmer) || tether != null && moved && !movedByAnOperator && swimmer.level() == level;
+		return KrakenDirector.isAboard(swimmer) || moved && !movedByAnOperator && swimmer.level() == level;
 	}
 
 	/** In a boat they are out of the water. */

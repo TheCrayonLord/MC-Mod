@@ -5,11 +5,13 @@ import io.github.thecrayonlord.eldritchhorror.core.KrakenBody;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
+import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -55,10 +57,12 @@ final class KrakenShade {
 	private boolean settled;
 	private boolean below;
 
-	KrakenShade(ServerLevel level, float yaw, HorrorConfig c) {
+	/** @param prey whom it comes for, of whom it has the wounds of the one who last hurt it the most */
+	KrakenShade(ServerLevel level, float yaw, List<? extends Entity> prey, HorrorConfig c) {
 		this.level = level;
 		this.c = c;
-		this.life = new KrakenLife(level, c);
+		this.life = new KrakenLife(level, prey.stream().filter(ServerPlayer.class::isInstance)
+				.mapToDouble(one -> KrakenDirector.harmOwed((ServerPlayer) one, c)).max().orElse(0), c);
 		this.yaw = yaw;
 		this.heading = Vec3.directionFromRotation(0, yaw);
 	}

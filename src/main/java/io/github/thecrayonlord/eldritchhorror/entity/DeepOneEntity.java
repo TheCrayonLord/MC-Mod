@@ -83,6 +83,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	/** How often it looks for a way back to its water again if it has none. */
 	private static final int REPATH_TICKS = 20;
 	private static final String HOME_WATER = "home_water";
+	private static final String HAD_WATER = "had_water";
 	private static final String VARIANT = "variant";
 
 	private static final EntityDataAccessor<Integer> VARIANT_ID = SynchedEntityData.defineId(DeepOneEntity.class,
@@ -104,6 +105,8 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	/** The shore water that it last came out of, at the surface. Null until it is told, or has looked for some. */
 	private @Nullable BlockPos homeWater;
+	/** Whether it ever had water of its own. One called far inland has not, and only stays where it is. */
+	private boolean hadWater;
 	/** The last open water that it swam in, at the surface. Null if it has been in none. */
 	private @Nullable BlockPos lastSurface;
 	private boolean wasInDeepWater;
@@ -155,6 +158,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	 */
 	public void setHomeWater(BlockPos surfaceWater) {
 		homeWater = surfaceWater.immutable();
+		hadWater = true;
 	}
 
 	/** The water that it goes back to. Null if it was not told, and has yet to look for some. */
@@ -171,6 +175,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	protected void addAdditionalSaveData(ValueOutput output) {
 		super.addAdditionalSaveData(output);
 		output.storeNullable(HOME_WATER, BlockPos.CODEC, homeWater);
+		output.putBoolean(HAD_WATER, hadWater);
 		output.store(VARIANT, DeepOneVariant.CODEC, variant());
 	}
 
@@ -178,6 +183,8 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	protected void readAdditionalSaveData(ValueInput input) {
 		super.readAdditionalSaveData(input);
 		homeWater = input.read(HOME_WATER, BlockPos.CODEC).orElse(null);
+		// Before this was saved, every one of them counted as having had some.
+		hadWater = input.getBooleanOr(HAD_WATER, homeWater != null);
 		entityData.set(VARIANT_ID, input.read(VARIANT, DeepOneVariant.CODEC).orElse(DeepOneVariant.DEFAULT).ordinal());
 	}
 
@@ -187,7 +194,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	protected void customServerAiStep(ServerLevel level) {
 		HorrorConfig c = EldritchHorror.config();
 		if (homeWater == null) {
-			homeWater = Shoreline.findNearest(level, position(), c).orElse(blockPosition());
+			Shoreline.findNearest(level, position(), c).ifPresentOrElse(this::setHomeWater, () -> homeWater = blockPosition());
 		}
 		forgetLostTarget(c);
 		ticksWithoutTarget = getTarget() == null ? ticksWithoutTarget + 1 : 0;
@@ -196,7 +203,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			discard();
 			return;
 		}
-		ticksStranded = dawn && isWithoutWater(level) ? ticksStranded + 1 : 0;
+		ticksStranded = dawn && isStranded(level) ? ticksStranded + 1 : 0;
 		if (ticksStranded > c.deepOne().patienceSeconds() * TICKS_PER_SECOND) {
 			discard();
 			return;
@@ -213,8 +220,11 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 		}
 	}
 
-	/** Whether its water was drained, or froze. What is not loaded counts as being as it was. */
-	private boolean isWithoutWater(ServerLevel level) {
+	/** Whether the water that it had was drained, or froze. What is not loaded counts as being as it was. */
+	private boolean isStranded(ServerLevel level) {
+		if (!hadWater) {
+			return false;
+		}
 		// To ask the level itself every tick would keep the land there loaded.
 		LevelChunk chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(homeWater.getX()),
 				SectionPos.blockToSectionCoord(homeWater.getZ()));
@@ -227,7 +237,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			Shoreline.surfaceOver(level, blockPosition()).ifPresent(surface -> lastSurface = surface);
 		} else if (wasInDeepWater && lastSurface != null && !lastSurface.equals(homeWater)
 				&& Shoreline.isShoreWater(level, lastSurface, c)) {
-			homeWater = lastSurface;
+			setHomeWater(lastSurface);
 		}
 		wasInDeepWater = inDeepWater;
 	}
@@ -241,11 +251,15 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	/** A target that it was given, rather than picked itself, is not otherwise let go of. */
 	private void forgetLostTarget(HorrorConfig c) {
 		LivingEntity target = getTarget();
-		double reach = Math.max(c.deepOne().followRange(), c.deepOne().spawnMaxDistance());
-		if (target != null && (target.isRemoved() || target.level() != level() || !canAttack(target)
-				|| !target.closerThan(this, reach))) {
+		if (target != null && !canHunt(target, c)) {
 			setTarget(null);
 		}
+	}
+
+	/** Whether it can hurt them, and they are no farther off than it ever hunts anyone. */
+	private boolean canHunt(LivingEntity target, HorrorConfig c) {
+		double reach = Math.max(c.deepOne().followRange(), c.deepOne().spawnMaxDistance());
+		return !target.isRemoved() && target.level() == level() && canAttack(target) && target.closerThan(this, reach);
 	}
 
 	private boolean isInDeepWater() {
@@ -287,8 +301,9 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	}
 
 	/**
-	 * Turns on a player who strikes it, whomever it was after, if they are no farther from its water than it goes. On its
-	 * way back it may itself be farther off then, and not give up again for that while they stay within its range.
+	 * Turns on a player who strikes it, whomever it was after, if they are no farther from its water than it goes, and
+	 * near enough to be hunted. Else one arrow from afar would call it off its prey. On its way back it may itself be
+	 * farther off then, and not give up again for that while they stay within its range.
 	 */
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
@@ -297,8 +312,8 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			return hurt;
 		}
 		attackers.add(player.getUUID());
-		if (canAttack(player) && NightTracker.isNight(level) && homeWater != null
-				&& !isTooFarFromWater(player, EldritchHorror.config())) {
+		HorrorConfig c = EldritchHorror.config();
+		if (canHunt(player, c) && NightTracker.isNight(level) && homeWater != null && !isTooFarFromWater(player, c)) {
 			setTarget(player);
 			fightingBack |= returning;
 			strayed = false;

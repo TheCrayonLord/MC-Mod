@@ -195,6 +195,8 @@ class HorrorConfigTest {
 		assertEquals(28.0, c.kraken().swimTentacleHealth());
 		assertEquals(0.1, c.kraken().deepSwimRate());
 		assertEquals(24, c.kraken().silhouetteDepth());
+		assertEquals(3.0, c.kraken().woundHealDays());
+		assertEquals(0.5, c.kraken().woundKeepShare());
 		assertEquals(6, c.wardingFloat().radius());
 		assertEquals(20, c.wardingFloat().minutes());
 		assertEquals(430, c.krakenFight().health());
@@ -292,6 +294,7 @@ class HorrorConfigTest {
 				"krakenSeparation, 256", "krakenLoseSeconds, 120", "krakenSwimMaxSeconds, 600", "krakenPullSpeed, 1",
 				"krakenBeakDepth, 48", "krakenBiteReach, 4", "krakenBiteSeconds, 10", "krakenBiteDamage, 40",
 				"krakenSwimTentacleHealth, 200", "krakenDeepSwimRate, 1", "krakenSilhouetteDepth, 128",
+				"krakenWoundHealDays, 100", "krakenWoundKeepShare, 1",
 				"wardingFloatRadius, 32", "wardingFloatMinutes, 600", "krakenHealth, 5000", "krakenGuardedFactor, 1",
 				"krakenExposedSeconds, 120", "krakenInkMax, 64", "krakenKillTendonMax, 64", "krakenKillExperience, 10000",
 				"krakenKillRadius, 512", "krakenKillQuietDays, 100"})
@@ -631,6 +634,7 @@ class HorrorConfigTest {
 			"krakenSwimMinSeconds, 5, 4", "krakenSwimMaxSeconds, 5, 4", "krakenPullSpeed, 0.05, 0.04",
 			"krakenBeakDepth, 4, 3", "krakenBiteReach, 0.5, 0.4", "krakenBiteSeconds, 0.25, 0.2", "krakenBiteDamage, 1, 0.9",
 			"krakenSwimTentacleHealth, 1, 0.9", "krakenDeepSwimRate, 0, -0.1", "krakenSilhouetteDepth, 2, 1",
+			"krakenWoundHealDays, 0, -0.1", "krakenWoundKeepShare, 0, -0.1",
 			"wardingFloatRadius, 1, 0", "wardingFloatMinutes, 1, 0", "krakenHealth, 20, 19", "krakenGuardedFactor, 0, -0.1",
 			"krakenExposedSeconds, 0, -1", "krakenInkMin, 0, -1", "krakenInkMax, 2, -1", "krakenKillTendonMin, 0, -1",
 			"krakenKillTendonMax, 4, -1", "krakenKillExperience, 0, -1", "krakenKillRadius, 8, 7",
