@@ -1,6 +1,6 @@
 # The Deep One's look
 
-**A proposal, waiting for Levi's approval.** Three colours are in use, and each Deep One has one of them for good:
+**Approved by Levi on 2027-01-01, with all three colours.** Each Deep One has one of the colours for good:
 `grey-green`, `pale-belly` and `dark-brine`.
 
 It is hunched, with heavy shoulders and a hump higher than its head, which hangs forwards with no neck. Its arms are
@@ -14,7 +14,7 @@ the script again overwrites what was changed by hand.
 
 `DeepOneAssetsTest` checks how far the body stands out from its hitbox, which is 0.7 blocks wide and 1.9 high:
 
-| While it | Trunk | Head and jaw | Arms | Legs and fins |
+| While it | Trunk | Head and jaw | Arms and their fins | Legs and other fins |
 | --- | --- | --- | --- | --- |
 | stands or walks | inside | 0.25 | 0.2 | 0.2 |
 | attacks on land | 0.05 | 0.3 | 0.75 | 0.2 |

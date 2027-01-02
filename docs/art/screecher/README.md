@@ -1,6 +1,6 @@
 # The screecher's look
 
-**In use: `bone-grey`.** The others are `grave-pale` and `ash-black`. To change it, set `VARIANT` in
+**In use: `bone-grey`.** Levi chose all three colours on 2027-01-01, a different one for each area. That is not built yet. The others are `grave-pale` and `ash-black`. To change it, set `VARIANT` in
 `tools/make_screecher_assets.py` and run that script, then `tools/render_screecher.py`.
 
 ## Drawn from the game's files

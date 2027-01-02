@@ -1,6 +1,6 @@
 # Step 1: decisions made while building, and what is left open
 
-Levi was away while step 1 was built. These are the calls made on Levi's behalf, in the order they were made, each with what it costs if it is wrong, followed by the smaller findings that were put off. Everything here can be changed.
+Levi was away while step 1 was built, and answered the open questions on 2027-01-01. These are the calls made on Levi's behalf, in the order they were made, each with what it costs if it is wrong, followed by the smaller findings that were put off. Everything here can be changed.
 
 ## Decisions
 
@@ -34,18 +34,27 @@ Levi was away while step 1 was built. These are the calls made on Levi's behalf,
 - Strikes pass through leaves, or a hut of leaves would be a safe room.
 - The notes tell players of earlier builds to delete their settings file, as it holds the old defaults.
 
-## For Levi to decide
+## Waiting for your answer
 
-- Screecher look and colour (bone-grey in use; ash-black and grave-pale rendered in `docs/art/screecher/`).
-- Its head and claws reach outside the area that registers hits, so swings at them miss. A bigger hit area also makes it fit through fewer gaps.
-- Its feet slide when it walks, because it searches at full speed.
-- Its head does not turn toward the player.
-- A pillar 10 blocks high is out of its reach.
-- A player who always goes to bed at dusk dodges every visit (it returns sooner each time, but never arrives).
-- Fire from burning does not count toward driving it off; only damage traced to a player does.
-- It adapts at most four times in total.
-- In the Nether and the End, "night" follows the Overworld clock.
-- All five sounds are generated placeholders nobody has listened to.
+- **New sounds for the screecher, the whisper and the footsteps.** Candidates were sent to you, all CC0. You have picked none of these yet.
+
+## Answered by Levi (2027-01-01)
+
+Nothing in this list has been built, except where it says so. It comes as one piece of work after step 3.
+
+- **The screecher's colour.** Use all three (bone-grey, ash-black, grave-pale), a different one for each area. **Not built yet**: it is always bone-grey.
+- **Its head and claws reach outside the area that registers hits, so swings at them miss.** They should be hittable, without widening the body. It should also crawl into low spaces. **Not built yet.**
+- **Going to bed at dusk dodges every visit.** Fine as it is. Nothing to change.
+- **A pillar 10 blocks high is out of its reach.** It should climb when it cannot reach you on foot. **Not built yet.**
+- **Fire does not count toward driving it off; only damage traced to a player does.** Fire should help, but it should take many more hits, and the screecher then adapts to fire. **Not built yet.**
+- **It adapts at most four times in total.** It should have five adaptations. Once it is full, the oldest drops out to make room for a new one. **Not built yet.**
+- **In the Nether and the End, "night" follows the Overworld clock.** The effects of night should be felt there, at a slower rate. **Not built yet**: there is no slower rate, and what depends on night there simply follows the Overworld's clock.
+- **Its feet slide when it walks.** Its legs should step as it walks. **Not built yet.**
+- **Its head does not turn toward the player.** It should look at you. **Not built yet.**
+- **The five sounds.** You have listened to them:
+  - The screech sounds robotic, and the whisper is bad: both are to be replaced. **Not built yet.**
+  - The footsteps sound like knocking. Keep that sound as a knock, and add real footsteps. **Not built yet.**
+  - You like the omen drone. It stays.
 
 ## Smaller findings put off
 

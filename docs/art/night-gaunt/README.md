@@ -1,6 +1,6 @@
 # The night-gaunt's look
 
-**A proposal, waiting for Levi's approval.** In use: `oil-black`. The others are `deep-blue` and `ash-grey`.
+**Levi chose all three colours on 2027-01-01, by location or type. That is not built yet.** In use: `oil-black`. The others are `deep-blue` and `ash-grey`.
 
 It has no face: the front of its head is one blank block. It is thin and wet-looking, with horns, bat's wings
 about 4 blocks across, a long barbed tail and long hands, which hold a player by the shoulders.

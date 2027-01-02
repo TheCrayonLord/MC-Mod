@@ -1,4 +1,4 @@
-# Notes on Minecraft 26.4.1, Fabric and GeckoLib 5.6, gathered while building steps 1 and 2
+# Notes on Minecraft 26.4.1, Fabric and GeckoLib 5.6, gathered while building steps 1 to 3
 
 Real class and method names found in the jars, by area. Check them against the jars again before relying on them in a later game version.
 
@@ -336,3 +336,69 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 - **Blocks:** `helper.placeAt(player, stack, against, side)` places one; the player's `setXRot` decides floor or hanging for a lantern. `player.gameMode.destroyBlock(pos)` breaks one. Leaves placed in a test must be persistent, or they decay.
 - **Real client:** a class implementing `FabricClientGameTest`, listed under `fabric-client-gametest`, with `enableClientGameTests = true`, run by `xvfb-run ./gradlew runClientGameTest`. It needs `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`, and `-Drenderpearl.vulkan.allowcpudevice=true` in `JAVA_TOOL_OPTIONS`.
 - In that test: `context.worldBuilder().create()`, `getServer().runCommand(...)` (run from the server, so `@p` and not `@s`), `context.takeScreenshot(name)`, `getInput().resizeWindow(w, h)`, `m.options.fov().set(30)` to zoom (values under 30 are ignored), `m.gui.hud.toggle()`, `m.options.setCameraType(CameraType.THIRD_PERSON_FRONT)`. Turn the player with `setYRot`, `setXRot`, `yRotO` and `xRotO`.
+
+---
+
+# From step 3
+
+By subject, from all of its tasks. Names of the mod's own classes are as they stand at the end of step 3.
+
+## Settings
+
+- `HorrorConfig` has 166 settings, and its constructor takes 209 of the 255 slots that Java allows (a double takes two). **Split it into nested records, with the same settings file, before adding many more.**
+- Do not trust a settings file in `build/run` to have the new defaults: `runGameTest` deletes the one of the game tests, and nothing deletes that of the client.
+
+## Deep Ones
+
+- `DeepOneDirector`: `raid(player)`, `canCome`, `grudge`, `setGrudge`, `ticksUntilNext`, `setTicksUntilNext`. The wait is saved as it was drawn, and the grudge is applied on reading.
+- **Spawning one:** `ModEntities.DEEP_ONE.create(level, EntitySpawnReason.EVENT)` (null in Peaceful), `snapTo`, `setHomeWater(surface)`, `setTarget(player)`, `addFreshEntity`. It may come up farther off than it notices anyone, so give it its target.
+- `Shoreline`: `isNear` is cheap by the water, and costs (2 x shore distance + 1)^2 columns where there is none. `findEntry` takes some 10 ms at worst, so call it only when a raid is due. `surfaceOver` is one look at the height map.
+- In tests: `DeepOneScene` with `pool`, `lake`, `inLake`, `passUntil`.
+
+## The kraken
+
+- `KrakenDirector.visits(level)` are all encounters, and `attacks(level)` only those for boats. `rise`, `end`, `ticksUntilNext`, `ticksUntilTaken`, `graceLeft`.
+- `KrakenEncounter` and `KrakenGrab` are the rules for a boat and for a swimmer. `KrakenAttack` and `SwimmerAttack` carry them out, `BoatTether` and `SwimmerTether` are what the server does about clients that do not do as told.
+- `TentacleReach` in the client and `reach` in `tools/make_kraken_assets.py` must stay the same sum. So must `BOAT_SIDE` and `BOAT_RIM`.
+- In tests: `KrakenScene` is a pool of ocean within one tick. Its `Rower` and `Swimmer` play clients with a delay, obedient or not. `aimAndStrike` aims as a client does.
+
+## Entities
+
+- **Summoned with a command:** `/summon` always loads the entity from a tag, and calls `finalizeSpawn` after that only if no extra data was given.
+- **A tall entity** is found only if its feet are within 4 blocks below the searched box, as the game looks entities up by 16-block sections. `ProjectileUtilMixin` adds the kraken's.
+- **Height that clients know of:** a synced value, `getDefaultDimensions(Pose)`, and `refreshDimensions()` in `onSyncedDataUpdated`.
+- **Velocity to a player:** set `entity.syncVelocity = true`. `needsSync` reaches only those who track them.
+- **Air:** `getAirSupply` and `setAirSupply`. At -20 the game deals drowning damage and sets it to 0. Respiration is `Attributes.OXYGEN_BONUS`. Nothing slows blows under water.
+- **Amphibious:** `AmphibiousPathNavigation` with a `MoveControl` of one's own for the water. Swimmers find a path only onto a bank that is level with the surface block.
+- **`NearestAttackableTargetGoal(mob, type, false)`** still needs sight to notice a target. Call `targetConditions.ignoreLineOfSight()` in a subclass.
+- **Deaths:** `ServerLivingEntityEvents.AFTER_DEATH`. `source.getEntity()` is the shooter of an arrow, `getDirectEntity()` the arrow.
+- `PushReaction` has `IGNORE_ENTITY`, not `IGNORE`.
+
+## Moving a player or a boat
+
+- A boat with a rider is moved by the rider's client. `ServerTickEvents.END_LEVEL_TICK` fires after entities and before the connections, so a vehicle put back there gives no "moved wrongly".
+- `Player.travel(Vec3)` is called from `LivingEntity.aiStep`, and `LocalPlayer` does not override it.
+- `player.connection.teleport(PositionMoveRotation, Set<Relative>)` with `Relative.ROTATION` and no turn moves a player and keeps their view. It does not go through `ServerPlayer.teleport`, `teleportTo(DDD)` or `teleportRelative`, which commands, pearls and chorus fruit use.
+- `/tp` uses `Entity.teleportTo(ServerLevel, ...)`. Afterwards a teleport looks like any other jump.
+- `ServerPlayerEvents.LEAVE` fires before the player is saved.
+- `TickRateManager.setFrozen` shows in `runsNormally()` only after the manager's own `tick()`.
+
+## World
+
+- **Do not read a block through the level every tick**, even after a check that its chunk is loaded: that keeps the chunk loaded. Take the chunk with `level.getChunkSource().getChunkNow(x, z)` and read from it, as `DeepWater` does.
+- `LevelChunk.getHeight(type, x, z)` is the highest block itself. `level.getHeight` is the one above it.
+- `BiomeTags.IS_OCEAN`. `level.getBiome(pos)` loads nothing. To set a biome in a test: `FillBiomeCommand.fill(level, from, to, holder)`, 8 blocks round the place asked about, as biomes are stored per 4 x 4 x 4 blocks and blurred.
+- **Flood fill:** `BlockPos.breadthFirstTraversal(start, maxDepth, maxCount, neighbours, pos -> BlockPos.TraversalNodeStatus.ACCEPT)`.
+- Water in a test without flow or updates: `Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE`.
+
+## Sounds
+
+- A sound must have one channel, or the game cannot place it in the world. `sounds.json` may list several files for one event, and the game picks one at random. `KrakenAssetsTest` checks both for the kraken's.
+- `ModSounds.playAround` plays a sound once. Nothing here loops.
+
+## Tests
+
+- **The world of the game tests is kept between runs**, in `build/run/gameTest/world`. A command that changes blocks in a test (`/fill`) leaves them there and breaks later runs. Use the scene's own `set` and `fill`, which put everything back. `./gradlew clean` mends it.
+- Time stands still for the game clock in a scene, so what waits by it does not go on. A player's `damageCooldownTime` runs down only in `ServerPlayer.tick`, which `DeepOneScene.tick` makes up for.
+- `startSleeping(pos)` returns false unless there is a bed there.
+- Attachments that are saved are under `fabric:attachments` in the player's tag. `saveWithoutId(output)` and `load(input)` make a round trip.

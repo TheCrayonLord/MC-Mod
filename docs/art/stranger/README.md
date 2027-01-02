@@ -1,6 +1,6 @@
 # The stranger's look
 
-**A proposal, waiting for Levi's approval.** There are three forms: `hat_and_coat`, `almost_villager` and
+**Approved by Levi on 2027-01-01.** There are three forms: `hat_and_coat`, `almost_villager` and
 `tall_pale`. None of them has a face: the first is in the hat's shadow, the second has only a villager's brow,
 and the third is a
 person drawn too tall and rubbed blank.

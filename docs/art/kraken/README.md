@@ -1,6 +1,6 @@
 # The kraken's look
 
-**A proposal, waiting for Levi's approval.** Only its arms are ever seen, and below them a shadow.
+**A proposal, waiting for Levi's approval.** Levi was shown its body while that still looked like a fish, and it has been drawn again since. On 2027-01-02 Levi asked for two more changes: the tentacles must come out of its arm end and not its side, and it gets a beak. **Neither is built yet**, so these pictures will be made again. Only its arms are ever seen, and below them a shadow.
 
 Each tentacle is a thick, tapering arm that stands 4 to 5 blocks out of the water. Its back is dark red, ridged and
 wet, with barnacles near the waterline. Its underside is pale, with two rows of suckers, and its tip is curled. When
@@ -8,8 +8,8 @@ it grips, it arches over and lays its end on the near side of the boat.
 
 The shadow is a dark shape about 27 blocks long and 9 wide, blunt in front, with arms trailing behind. It has no face.
 Whoever is under water sees the solid body, with fourteen arms that spread to all sides. The tentacles come out of it: it
-passes under its prey first, and is back below it by the time they rise. If the warning is set to be much shorter than
-its usual 5 seconds, it comes back too late for that.
+passes under its prey first, and is back below it by the time they rise. If the warning, 8 seconds by
+default, is set to much less than 5, it comes back too late for that.
 
 Nothing of it pops up or vanishes. The shadow and the body fade in over a second and a half, and fade out as long. The
 tentacles fade in and out in about a third of a second, and go under the surface before they are seen to fade.
@@ -63,9 +63,11 @@ makes them, at least in this client.
 
 ## Its sounds
 
-Four placeholders made by `tools/make_placeholder_sounds.py`: a rumble while the boat is slowed, water breaking as the
-tentacles rise, a wet blow when one is struck or cut, and wood splintering as the boat breaks. Each has a subtitle.
-Nobody has listened to them yet.
+Recordings that Levi picked: a deep rumble as the warning begins, water breaking as a tentacle rises, a wet blow when one
+is struck or cut (one of seven, at random), and wood breaking as the boat does (one of five). Each has a subtitle. All are
+CC0, and [the credits](../../../CREDITS.md) say where each comes from. Nobody has heard them in the game yet.
+
+The rumble is 8 seconds long and is played once, so it lasts about as long as the warning.
 
 ## Drawn from the game's files
 

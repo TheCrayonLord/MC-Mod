@@ -27,6 +27,8 @@ one, and so does the server.
 It is `config/eldritchhorror.json` in your Minecraft folder. It is read only at startup, so **restart the game
 after changing it**.
 
+**If you have a file from an earlier build of step 2,** it may still say `"gauntGraceSeconds": 60`. The default is 30 now.
+
 **If you have a file from step 1, you can keep it.** Your values stay, and the new settings use the defaults
 below. The game never rewrites your file, so the new settings will not appear in it. To change one, add a line
 for it. Or move the file away, start the game once, and it writes a complete new one.
@@ -84,7 +86,7 @@ A value outside its allowed range is ignored and the default is used, with one w
 | `gauntPatienceSeconds` | 30 | 1 to 600 | How long it waits for you to come out of shelter |
 | `gauntLeaveDistance` | 64 | 16 to 256 | Once leaving, it is gone when nobody is this near |
 | `gauntLeaveSeconds` | 10 | 1 to 120 | Once leaving, it is gone after this long in any case |
-| `gauntGraceSeconds` | 60 | 0 to 3600 | How long after being let go you cannot be taken again |
+| `gauntGraceSeconds` | 30 | 0 to 3600 | How long after being let go you cannot be taken again |
 | `gauntHideMin`, `gauntHideMax` | 0, 2 | 0 to 64 | How many gaunt hides one drops |
 | `gauntLanternRadius` | 12 | 1 to 48 | How far a warding lantern protects |
 | `gauntLandingSearch` | 8 | 1 to 32 | If you left the game while carried, how far from there it looks for a safe place to put you |
@@ -139,7 +141,8 @@ nearer: it goes when you come within 3 blocks.
 **A night-gaunt** comes from about 48 blocks away. It carries you 120 to 220 blocks, which takes about ten
 seconds, and lets go 9 blocks up. That costs about three hearts. It looks for safe ground first, so it can
 fly farther than that. If it finds none by three times the distance it had planned, it turns back towards the
-place where it took you, and goes on looking. Then it leaves, and nothing will take you again for a minute.
+place where it took you, and goes on looking. Then it leaves, and nothing will take you again for half a
+minute.
 
 **What protects you from night-gaunts:** any roof that is not glass (a tree counts), a warding lantern placed
 within 12 blocks, being asleep, gliding, or having your head under water. Swimming at the surface is no
@@ -263,12 +266,12 @@ If it only circles above you, a screecher may be visiting, which can start by it
 The steps from here to step 9 can take longer than a night. By day no night-gaunt comes, and the reply is
 `No night-gaunt can come for ... now`. Then type `/time set night` again.
 
-**5. The quiet minute, a roof, and a dive**
+**5. The quiet half minute, a roof, and a dive**
 
-As soon as you land, call another one. It should circle above you and give up after half a minute, because nothing
-can take you for a minute after you are set down.
+As soon as you land, call another one. It should circle above you and not take you, because nothing can for half a
+minute after you are set down. Once that time is over it may, so do not stay out for longer than that.
 
-Wait for the rest of that minute. Go under a roof, such as your hut (or build a new one), and call one. It circles
+Go under a roof, such as your hut (or build a new one), and call one. It circles
 about 12 blocks above and leaves after 30 seconds. If you step outside before that, it comes for you. Glass
 is no roof: try it if you like.
 
@@ -286,7 +289,7 @@ up, so that your head is out of the water: now it takes you.
 
 **6. Make it let go**
 
-Be out in the open for this, away from any roof, and wait until a minute has passed since you were last set down.
+Be out in the open for this, away from any roof, and wait until half a minute has passed since you were last set down.
 
 ```
 /give @s minecraft:iron_sword
@@ -321,7 +324,7 @@ lantern in your hand does nothing: it must be placed.
 
 Now check that the protection ends when the lantern does. Only breaking it by hand and the command have
 been checked, and only by automated tests. Each time, place a lantern, remove it, and call a night-gaunt: it
-should take you (if your minute of grace is over).
+should take you (if your half minute of grace is over).
 
 - Break it by hand.
 - Push it with a piston. It should pop off as an item.
@@ -343,7 +346,7 @@ instead, with everything you had.
 
 **9. The edge of the world**
 
-Still on the flat land, in the open, with no warding lantern near and your minute of grace over. This puts the world's border 30 blocks from you on every side:
+Still on the flat land, in the open, with no warding lantern near and your half minute of grace over. This puts the world's border 30 blocks from you on every side:
 
 ```
 /worldborder center ~ ~
@@ -390,14 +393,11 @@ Both stranger commands can also answer `The stranger is already watching ...`, o
 near, or a night-gaunt is carrying you). No night-gaunt comes by day, in Peaceful, outside the Overworld, or if there is
 no room in the sky.
 
-## What is a proposal
+## What was a proposal
 
-These are in the game so that you can judge them, and they are waiting for your approval. The
-questions are in [the decisions](step-2-decisions.md#waiting-for-your-answer).
-
-- **All three looks of the stranger.** Pictures are in `docs/art/stranger/`.
-- **The night-gaunt's look and colour.** Pictures are in `docs/art/night-gaunt/`.
-- **The six lines on the torn pages.** They are drafts.
+Levi has since approved the stranger's three looks, chosen all three colours for the night-gaunt (only `oil-black` is
+built) and asked for no changes to the lines on the torn pages. What is still open is in
+[the decisions](step-2-decisions.md#waiting-for-your-answer).
 
 The icons of the torn page, the gaunt hide and the warding lantern, and the lantern's texture, are placeholders made
 by a script.
@@ -419,7 +419,7 @@ by a script.
 - They are drawn a little brighter than the night around them. Otherwise they were black on a black sky.
 - When one takes you, the game may say that sneaking gets you off. It does not.
 - Two that come together are both after the same player. The other one cannot take you once the first has let go,
-  because of the minute of grace.
+  because of the half minute of grace.
 - An ender pearl, chorus fruit or teleport gets you out of its grip.
 - It never drops you on a pointed dripstone by itself. If you make it let go over one, that costs up to seven and a half
   hearts, as much as its worst fall.
