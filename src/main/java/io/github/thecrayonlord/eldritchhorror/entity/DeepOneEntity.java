@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -52,6 +53,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -213,7 +215,10 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 
 	/** Whether its water was drained, or froze. What is not loaded counts as being as it was. */
 	private boolean isWithoutWater(ServerLevel level) {
-		return level.isLoaded(homeWater) && !isWater(homeWater);
+		// To ask the level itself every tick would keep the land there loaded.
+		LevelChunk chunk = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(homeWater.getX()),
+				SectionPos.blockToSectionCoord(homeWater.getZ()));
+		return chunk != null && !chunk.getFluidState(homeWater).is(FluidTags.WATER);
 	}
 
 	/** Makes the shore water that it has just come out of its own. A pond on its way is not, or it could go on from there. */
