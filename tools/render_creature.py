@@ -35,6 +35,7 @@ AMBIENT, DIFFUSE = 0.4, 0.6
 FIELD_OF_VIEW = math.radians(24)
 SMOOTHING = 2
 # Whatever is nearer than this to the camera is left out, in model units.
+WIDEST_PAGE = 1600
 NEAREST = 1
 DAYLIGHT = {"sky": ((66, 70, 78), (112, 116, 122)), "ground": (84, 87, 92), "light": (1, 1, 1)}
 NIGHT = {"sky": ((8, 10, 18), (26, 31, 44)), "ground": (20, 26, 25), "light": (0.56, 0.62, 0.8)}
@@ -209,6 +210,23 @@ def sheet(pictures, path, gap=0):
         x += picture.width + gap
     path.parent.mkdir(parents=True, exist_ok=True)
     result.save(path, optimize=True)
+    print(path)
+
+
+def page(pictures, path, across=None):
+    """As a sheet with so many pictures in a row, no wider than a page shows, in a file as small as does not show."""
+    across = across or len(pictures)
+    share = min(1, WIDEST_PAGE / (across * pictures[0][1].width))
+    wide, high = (round(side * share) for side in pictures[0][1].size)
+    result = Image.new("RGB", (across * wide, math.ceil(len(pictures) / across) * high))
+    drawing = ImageDraw.Draw(result)
+    font = ImageFont.load_default(22)
+    for at, (caption, picture) in enumerate(pictures):
+        x, y = at % across * wide, at // across * high
+        result.paste(picture.resize((wide, high), Image.Resampling.LANCZOS), (x, y))
+        drawing.text((x + 14, y + 12), caption, font=font, fill=(236, 236, 236), stroke_width=2, stroke_fill=(20, 20, 24))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    result.quantize(256, dither=Image.Dither.NONE).save(path, optimize=True)
     print(path)
 
 
@@ -512,10 +530,10 @@ def kraken():
     beside = player_faces((-26, 0, 0), PLAYER_SCALE)
     view = {"size": (800, 1300), "target": (-4, 40, -6), "tall": 112, "tilt": 6, "scene": OPEN_SEA}
     looming = tentacle("sway", 0)
-    sheet([("front, with a player's height", draw(looming + beside + sea(), 0, **view)),
+    page([("front, with a player's height", draw(looming + beside + sea(), 0, **view)),
            ("its left side", draw(looming + sea(), 90, **view)), ("back", draw(looming + sea(), 180, **view)),
            ("three-quarter", draw(looming + sea(), 38, **view))], out / "views-tentacle.png")
-    sheet([("the suckers", draw(tentacle("sway", 0), 25, -4, (1000, 1000), (0, 44, -8), 44, scene=OPEN_SEA)),
+    page([("the suckers", draw(tentacle("sway", 0), 25, -4, (1000, 1000), (0, 44, -8), 44, scene=OPEN_SEA)),
            ("the back and the waterline", draw(tentacle("sway", 0) + sea(), 205, 12, (1000, 1000), (0, 16, 0), 44,
                                                scene=OPEN_SEA))], out / "close.png")
 
@@ -526,18 +544,18 @@ def kraken():
         return [(f"{animation}, {moment} s", draw(boat + tentacle(animation, moment) + sea(), 90, **wide))
                 for moment in moments]
 
-    sheet(course("rise", (0.3, 0.6, 1.0, 1.5)), out / "pose-rise.png")
-    sheet(course("sway", (0, 1, 2, 3)), out / "pose-sway.png")
-    sheet([("gripping: its left side", draw(boat + tentacle("grip", 0) + sea(), 90, **wide)),
+    page(course("rise", (0.3, 0.6, 1.0, 1.5)), out / "pose-rise.png")
+    page(course("sway", (0, 1, 2, 3)), out / "pose-sway.png")
+    page([("gripping: its left side", draw(boat + tentacle("grip", 0) + sea(), 90, **wide)),
            ("pulled tight", draw(boat + tentacle("grip", 0.5) + sea(), 90, **wide)),
            ("three-quarter", draw(boat + tentacle("grip", 0) + sea(), 40, **{**wide, "tilt": 14})),
            ("from behind the boat", draw(boat + tentacle("grip", 0) + sea(), -25, **{**wide, "tilt": 10}))],
           out / "pose-grip.png")
-    sheet(course("cut", (0.15, 0.4, 0.8, 1.0)), out / "pose-cut.png")
-    sheet(course("sink", (0, 0.1, 0.2, 0.3)), out / "pose-sink.png")
+    page(course("cut", (0.15, 0.4, 0.8, 1.0)), out / "pose-cut.png")
+    page(course("sink", (0, 0.1, 0.2, 0.3)), out / "pose-sink.png")
 
     around = {"size": (1100, 1000), "target": (0, 28, 0), "tall": 172, "scene": OPEN_SEA}
-    sheet([("four round a boat, swaying", draw(ring("sway", 0.2) + sea(), 0, 24, **around)),
+    page([("four round a boat, swaying", draw(ring("sway", 0.2) + sea(), 0, 24, **around)),
            ("gripping", draw(ring("grip", 0.2) + sea(), 0, 24, **around))], out / "ring.png")
 
     poses = load_animations(ASSETS / "geckolib/animations/entity/kraken_shadow.animation.json")
@@ -552,7 +570,7 @@ def kraken():
         faces = plain + creature_faces(shape, mixed, pose_at(poses[animation], 1)) + boat_faces((0, 0, 0))
         return draw(faces, 90, 89, (1100, 900), (0, 0, -40), 390, scene=OPEN_SEA)
 
-    sheet([("while it swims", laid("kraken_shadow", "swim")),
+    page([("while it swims", laid("kraken_shadow", "swim")),
            ("once it has come for its prey", laid("kraken_shadow_reach", "reach"))], out / "shadow.png")
 
     form = Model.load(ASSETS / "geckolib/models/entity/kraken_shadow_body.geo.json")
@@ -573,27 +591,27 @@ def kraken():
     under = {"sky": ((34, 62, 96), (70, 112, 150)), "ground": (26, 44, 66), "light": (1.25, 1.25, 1.25)}
     whole = {"size": (1100, 800), "target": (0, -16, -60), "tall": 300, "scene": under}
     swimmer = player_faces((0, 6, 0), PLAYER_SCALE)
-    sheet([("swimming, from the side", draw(body(0), 90, 4, **{**whole, "target": (0, 0, -20)})),
+    page([("swimming, from the side", draw(body(0), 90, 4, **{**whole, "target": (0, 0, -20)})),
            ("come for a swimmer, from the side", draw(body(1, 1) + swimmer, 90, 4, **whole)),
            ("from above", draw(body(1, 1), 90, 80, **whole)),
-           ("from below", draw(body(1, 1), 60, -40, **whole))], out / "body.png")
+           ("from below", draw(body(1, 1), 60, -40, **whole))], out / "body.png", across=2)
     near = {"size": (900, 900), "target": (0, 2, 0), "tall": 92, "scene": under}
-    sheet([("its beak, closed", draw(body(1), 125, 42, **near)), ("open", draw(body(1, 1), 125, 42, **near)),
+    page([("its beak, closed", draw(body(1), 125, 42, **near)), ("open", draw(body(1, 1), 125, 42, **near)),
            ("open, from straight above", draw(body(1, 1), 125, 86, **near))], out / "beak.png")
 
     def exposed(seconds=1):
         return body(1, 1, "slack", seconds)
 
-    sheet([("guarded, with its arms up round its beak", draw(body(1), 125, 30, **{**near, "tall": 190})),
+    page([("guarded, with its arms up round its beak", draw(body(1), 125, 30, **{**near, "tall": 190})),
            ("exposed, with its arms fallen apart", draw(exposed(), 125, 30, **{**near, "tall": 190})),
            ("exposed, as a diver beside it sees it", draw(exposed(), 125, 12, **{**near, "tall": 110}))], out / "exposed.png")
     throe = {**whole, "size": (800, 800), "tall": 330, "target": (0, -10, -30)}
-    sheet([(f"{seconds} s after the last blow", draw(body(1, 1, "die", seconds), 60, 6, **throe))
-           for seconds in (0, 0.3, 1, 2, 3, 4.4)], out / "throe.png")
+    page([(f"{seconds} s after the last blow", draw(body(1, 1, "die", seconds), 60, 6, **throe))
+           for seconds in (0, 0.3, 1, 2, 3, 4.4)], out / "throe.png", across=3)
 
     lantern = Model.load(ASSETS / "geckolib/models/block/warding_float.geo.json")
     close = {"size": (700, 700), "target": (0, 9, 8), "tall": 46, "scene": OPEN_SEA}
-    sheet([(name, draw(boat_faces((0, 0, 0), 0)
+    page([(name, draw(boat_faces((0, 0, 0), 0)
                        + creature_faces(lantern, load_texture(ASSETS / f"textures/block/warding_float_{step}.png"), {}),
                        150, 22, **close))
            for step, name in ((3, "new"), (2, "a third of it used"), (1, "nearly used up"))], out / "warding-float.png")

@@ -27,7 +27,7 @@ On 2027-01-02, and built since:
 
 ## Waiting for your answer
 
-1. **The kraken's look.** All of it is a proposal. The body was made anew: a squid's body, a crown of eight arms with suckers, a fleshy mouth with a dark beak of two hooked halves, and small eyes without lids far apart on its head. You did not ask for the eyes. Is the beak right, and is anything still like a fish? Pictures of this build: `docs/art/kraken/` (start with `in-game-body-side.png`, `in-game-beak.png`, `in-game-swimmer-dragged.png` and `in-game-risen.png`).
+1. **The kraken's look.** All of it is a proposal. The body was made anew: a squid's body, a crown of eight arms with suckers, a fleshy mouth with a dark beak of two hooked halves, and small eyes without lids far apart on its head. You did not ask for the eyes. Is the beak right, and is anything still like a fish? Pictures of this build: `docs/art/kraken/` (start with `in-game-body-side.jpg`, `in-game-beak.jpg`, `in-game-swimmer-dragged.jpg` and `in-game-risen.jpg`).
 2. **Is it right how hard it is to break free?** You have not answered what the tentacle should bear. It has 28 health, where those round a boat have 16. An iron sword needs five full blows, or 2.7 seconds, and the way down takes 2.2. So whoever strikes at once is not bitten, whoever waits until the beak has half their health left, and bare hands never do it. A bite takes three hearts, once a second. The plan was 32 health, but then even the quickest sword was too late for the first bite.
 3. **The wet squish for hits** was a "maybe". Is it right once you hear it in the game?
 4. **The Deep One's voice.** You said to keep the croak for now and look for a sound of a sea creature. Five candidates were sent to you, all CC0. Which one, if any? Nothing is changed yet.
@@ -40,7 +40,7 @@ On 2027-01-02, and built since:
 7. **How the slowing and the pull feel**, and whether everything moves smoothly. Here it was only seen in still pictures and measured.
 8. **Rafts.** Nobody has tried one in a real game. Does anything look or feel wrong with one?
 9. **Is the kraken tough in the right way?** One player with an iron sword cannot kill it without healing in between, one with the best sword and the best armour can just do it, and two can do it well. The numbers are [below](#killing-the-kraken).
-10. **The warding float's look, and the kraken's death.** Both are proposals. Pictures: `docs/art/kraken/in-game-float.png`, `in-game-exposed.png` and `in-game-throe.png`.
+10. **The warding float's look, and the kraken's death.** Both are proposals. Pictures: `docs/art/kraken/in-game-float.jpg`, `in-game-exposed.jpg` and `in-game-throe.jpg`.
 11. **Which sound should the kraken make as it dies?** For now it is its own rumble and the splash, played much lower. Nobody has heard that.
 12. **What should the kraken's beak and ink be for?** They have no use yet.
 
@@ -135,7 +135,12 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **Whoever jumps out of a boat that is held is taken at once**, by the nearest tentacle, and dragged to the same beak. That one still counts towards crushing the boat, or jumping would save it. It keeps the wounds it has. Nobody is taken twice in one encounter. Cost if wrong: one rule.
 - **Whoever is put in the water as their boat breaks is not taken.** The time of peace starts, as before. Cost if wrong: one rule.
 - **Whoever is eaten gets no time of peace.** It can come again once they swim there again. Cost if wrong: one rule.
+- **Nothing done to the water or the rock round a held swimmer frees them.** A bucket, a sponge or a block in the way no longer ends it. The pull stops at a block and never goes through it, and the bites begin on time wherever the swimmer hangs, even if the beak is some blocks away. Cost if wrong: one rule.
+- **Logging out still ends the hold, but gives no time of peace** to one whom a tentacle holds. On their return the usual waiting time runs, and not 15 minutes of peace. Logging out during the warning gives the peace, as reaching the shallows does. Cost if wrong: one rule.
+- **Whoever was eaten gets no time of peace from the boat they jumped out of either**, whatever becomes of it. Cost if wrong: one rule.
 - **Diving during the warning changes nothing.** Cost if wrong: one rule.
+- **Nor does hiding under a roof**, such as an overhang, or a block put overhead. Only shallow water, land or a boat ends the warning. It cannot take you from under a roof. So if you are still there a second after the warning it goes away, but you get no time of peace. Cost if wrong: one rule.
+- **The body keeps clear of the sea bed with all its breadth**, as it passes and once it has come. It lies whichever of eight ways has the most room. Where none has room, as in a hole or a narrow channel, only the water under the swimmer or the boat counts, and its mantle is in the rock. As it passes, it also goes through any reef that comes within about 7 blocks of the surface. While it turns round between the two, nothing is checked. Cost if wrong: it would have to stay away from such places.
 - **For a diver who is deeper than its beak it hangs above them** with its arms down, and drags them up. Cost if wrong: another place for its body has to be found in deep water.
 - **An ender pearl, chorus fruit or teleport sets a swimmer free.** Cost if wrong: one rule.
 - **`/tick freeze` sets a swimmer free.** The game goes on taking a player's air while it is frozen, so they would drown. The waits and the time of peace stand still. Cost if wrong: one rule.
@@ -225,7 +230,10 @@ These were put off while building. The last round of fixes may take some of them
 - The dark squares on the water in the pictures are the game's own. They are there without the kraken too.
 - The pictures' notes and a test now state the 2.8 blocks that cannot be hit.
 - The tentacles came out of the side of the body, ended in a flat stump in open water, had a kink when stretched, and swung round sideways when one went from a boat to a swimmer. They are drawn in another way now.
-- Diving during the warning ended it, and gave 15 minutes of peace.
+- Diving during the warning ended it, and gave 15 minutes of peace. So did a roof overhead.
+- A held swimmer got free, with the time of peace, if the one block at their feet held no water for a moment.
+- A changed game could put off being dragged up to the beak for ever, by ducking and standing up again.
+- The pictures of the kraken took up 49 MB. They are smaller now and take up 8 MB.
 - The server looked for the body near each tentacle on every tick, only for the drawing.
 - The waits ran on under `/tick freeze`.
 - Two swimmers side by side could be mixed up in the drawing.

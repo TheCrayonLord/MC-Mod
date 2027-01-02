@@ -81,7 +81,7 @@ out where boats are, or it would lie over their floors. The setting for its dept
 above. Anyone under water sees the body itself, at its true depth.
 
 The darker squares on the water near the horizon are not the kraken's. They are there before it comes as well, at the
-same places (`in-game-no-kraken.png`), and elsewhere each time the game is started. So the game's own drawing of the sea
+same places (`in-game-no-kraken.jpg`), and elsewhere each time the game is started. So the game's own drawing of the sea
 makes them, at least in this client.
 
 ## Its sounds
@@ -96,7 +96,8 @@ The rumble is 8 seconds long and is played once, so it lasts about as long as th
 
 `tools/render_creature.py` draws these from the same model, animation and texture files that the game loads. They are
 not screenshots. The blocky figure is as tall as the game draws a player. In the boat it stands through the floor, so
-that as much of it shows as of someone seated.
+that as much of it shows as of someone seated. The script makes them no wider than 1600 pixels and with 256 colours,
+so they take up little room.
 
 | Picture | Shows |
 | --- | --- |
@@ -117,37 +118,37 @@ that as much of it shows as of someone seated.
 ## Taken in the game
 
 These are from Minecraft 26.4.1, from a client with no graphics card, drawing in software, on a deep ocean. The kraken
-was sent by `/eldritch kraken rise`. In those from outside the boat, the camera was moved farther back than usual. The
+was sent by `/eldritch kraken rise`. They were made smaller afterwards, to at most 1600 pixels wide. In those from outside the boat, the camera was moved farther back than usual. The
 day is noon and the night is midnight, at the default brightness.
 
 | Picture | Shows |
 | --- | --- |
-| `in-game-stirring.png` | The shadow all round the slowed boat, seen by its rider |
-| `in-game-stirring-above.png` | A little later, from above |
-| `in-game-stirring-night.png` | The shadow seen by the rider at night |
-| `in-game-risen.png`, `in-game-risen-night.png` | The tentacles risen round the boat |
-| `in-game-risen-rider.png` | The same, as the rider sees it |
-| `in-game-gripped.png`, `in-game-gripped-night.png` | Gripping the boat |
-| `in-game-cut.png` | One of them cut and thrashing while the others hold on |
-| `in-game-crush.png` | The boat is crushed and the tentacles let go and go back down |
-| `in-game-body-swimming.png` | The body passing under the boat, seen under water |
-| `in-game-rising.png` | The tentacles growing out of the crown, under the boat |
-| `in-game-body-side.png`, `in-game-body-below.png`, `in-game-body-above.png` | The body below the boat with the tentacles up, from the side, from below, and from just under the surface |
-| `in-game-crown.png`, `in-game-under-water-gripped.png` | Where the four join the crown, and on their way up to the boat that they grip |
-| `in-game-swimmer-dragged.png` | A swimmer as the tentacle rises, takes hold and drags them to the crown |
-| `in-game-beak.png` | The same swimmer at the open beak, from four sides |
-| `in-game-swimmer-view.png` | What the swimmer sees: looking down during the warning, twice; the beak on the way down; and three looks at the beak |
-| `in-game-swimmer-free.png` | Cutting the tentacle at the beak, free, and swimming up as the body sinks away |
-| `in-game-eaten.png` | Eaten, with the game's message |
-| `in-game-diver.png` | A diver taken from the sea bed, and dragged up to the beak |
-| `in-game-swimmer-jumped.png` | One who jumped out of a gripped boat, dragged down between the other tentacles |
-| `in-game-float.png` | The float on a boat, new, a third used and nearly used up: by day, from behind, and at night |
-| `in-game-exposed.png` | The beak of an exposed kraken, as a diver from the boat sees it on the way down and beside it |
-| `in-game-strike.png` | A player who strikes that beak: from behind, and two blows as they see them |
-| `in-game-throe.png` | The kraken dying, from just after the last blow, each picture a third of a second after the one before |
-| `in-game-drops.png` | What it leaves, at the surface: from above and from under it |
-| `in-game-fading.png` | Fading in and out: two rows from above the water, and two from under it |
-| `in-game-no-kraken.png` | Two views with no kraken, and the same with its shadow of an earlier build: the dark squares are in both |
+| `in-game-stirring.jpg` | The shadow all round the slowed boat, seen by its rider |
+| `in-game-stirring-above.jpg` | A little later, from above |
+| `in-game-stirring-night.jpg` | The shadow seen by the rider at night |
+| `in-game-risen.jpg`, `in-game-risen-night.jpg` | The tentacles risen round the boat |
+| `in-game-risen-rider.jpg` | The same, as the rider sees it |
+| `in-game-gripped.jpg`, `in-game-gripped-night.jpg` | Gripping the boat |
+| `in-game-cut.jpg` | One of them cut and thrashing while the others hold on |
+| `in-game-crush.jpg` | The boat is crushed and the tentacles let go and go back down |
+| `in-game-body-swimming.jpg` | The body passing under the boat, seen under water |
+| `in-game-rising.jpg` | The tentacles growing out of the crown, under the boat |
+| `in-game-body-side.jpg`, `in-game-body-below.jpg`, `in-game-body-above.jpg` | The body below the boat with the tentacles up, from the side, from below, and from just under the surface |
+| `in-game-crown.jpg`, `in-game-under-water-gripped.jpg` | Where the four join the crown, and on their way up to the boat that they grip |
+| `in-game-swimmer-dragged.jpg` | A swimmer as the tentacle rises, takes hold and drags them to the crown |
+| `in-game-beak.jpg` | The same swimmer at the open beak, from four sides |
+| `in-game-swimmer-view.jpg` | What the swimmer sees: looking down during the warning, twice; the beak on the way down; and three looks at the beak |
+| `in-game-swimmer-free.jpg` | Cutting the tentacle at the beak, free, and swimming up as the body sinks away |
+| `in-game-eaten.jpg` | Eaten, with the game's message |
+| `in-game-diver.jpg` | A diver taken from the sea bed, and dragged up to the beak |
+| `in-game-swimmer-jumped.jpg` | One who jumped out of a gripped boat, dragged down between the other tentacles |
+| `in-game-float.jpg` | The float on a boat, new, a third used and nearly used up: by day, from behind, and at night |
+| `in-game-exposed.jpg` | The beak of an exposed kraken, as a diver from the boat sees it on the way down and beside it |
+| `in-game-strike.jpg` | A player who strikes that beak: from behind, and two blows as they see them |
+| `in-game-throe.jpg` | The kraken dying, from just after the last blow, each picture a third of a second after the one before |
+| `in-game-drops.jpg` | What it leaves, at the surface: from above and from under it |
+| `in-game-fading.jpg` | Fading in and out: two rows from above the water, and two from under it |
+| `in-game-no-kraken.jpg` | Two views with no kraken, and the same with its shadow of an earlier build: the dark squares are in both |
 
 The pictures from under water are with night vision, and most of those of swimmers were taken with much more health than
 a player has, so that there was time to look.

@@ -193,7 +193,9 @@ was in it floats, and animals in it swim free. Afterwards it leaves you alone fo
 
 **As a swimmer** you get the same 8 seconds of warning. Then one tentacle takes hold of you and drags you to the beak.
 There you are bitten once a second, for three hearts without armour, **until the tentacle is cut or you are dead**. It
-never lets go by itself. Your things are left in the water where you died.
+never lets go by itself. Your things are left in the water where you died. Taking away the water round you, or putting
+blocks in the way, does not help: it holds and bites you where you are. Logging out gets you away, but without any time
+of peace afterwards.
 
 | Seconds since the first rumble | As a swimmer at the surface |
 | --- | --- |
@@ -215,7 +217,8 @@ What is left of your 20 health, measured in tests on Normal with full blows that
 **Diving is safer, not safe.** The kraken finds a swimmer by their shape against the sky. With your eyes within a block
 of the surface the 20 to 60 seconds run at full speed. They run slower the deeper you are, and from 24 blocks down at a
 tenth, so that it takes 3 to 10 minutes there. Once it has found you, diving changes nothing: you get the same warning,
-and it takes you from the sea bed as well. It hangs above you then, with its arms down.
+and it takes you from the sea bed as well. It hangs above you then, with its arms down. Hiding under a roof does not end
+the warning. If you are still under it when the warning is over the kraken goes away, but the seconds run again at once.
 
 Whoever jumps into the water from a boat that is held is taken at once, without a warning. Whoever is only put in the
 water as the boat breaks is left alone for the 15 minutes.
@@ -518,10 +521,10 @@ within 64 blocks, or a swimmer in creative. The commands ignore your stage, the 
 ## What is a proposal
 
 - **The kraken's look**, with the new body, its eight arms, its crown and its beak. The small eyes are an idea of
-  this build, and so are all its colours. Pictures: `docs/art/kraken/`. Start with `in-game-body-side.png`,
-  `in-game-beak.png`, `in-game-swimmer-dragged.png` and `in-game-risen.png`.
-- **The warding float's look**, and how the kraken lies exposed and dies: `in-game-float.png`, `in-game-exposed.png` and
-  `in-game-throe.png`. Its dying sound is its rumble and the splash, played much lower, until you pick one.
+  this build, and so are all its colours. Pictures: `docs/art/kraken/`. Start with `in-game-body-side.jpg`,
+  `in-game-beak.jpg`, `in-game-swimmer-dragged.jpg` and `in-game-risen.jpg`.
+- **The warding float's look**, and how the kraken lies exposed and dies: `in-game-float.jpg`, `in-game-exposed.jpg` and
+  `in-game-throe.jpg`. Its dying sound is its rumble and the splash, played much lower, until you pick one.
 - **The four lines on the sea idols.** To read one: `/give @s eldritchhorror:sea_idol[eldritchhorror:idol_number=1]`,
   and 2, 3 and 4. Hover over it.
 
@@ -554,6 +557,8 @@ script.
 - With `krakenStirSeconds` well below 5, the body turns and comes back in a great hurry.
 - With the "improved transparency" video setting, plain blue shows through the body while it fades, in place of the
   surface of the water.
+- In a hole or a narrow channel of deep water, where its body has no room whichever way it lies, part of it is in the
+  rock. As it passes below you, and while it turns, it can also go through a high reef.
 - While you are held under water, others see you standing upright.
 - The squares of darker water near the horizon are the game's own, and are there without the kraken too.
 - `/tick freeze` stops an encounter with a boat and the waits, but frees a swimmer, because their air would run out.
@@ -595,9 +600,9 @@ a command can make.
 
 ## Automated checks
 
-- **604 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
+- **606 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
   sounds. All passed.
-- **436 game tests**, which run in a real server world without a screen. After the last change they were run 10 times in
+- **448 game tests**, which run in a real server world without a screen. After the last change they were run 10 times in
   a row. All passed in 8 of them. In the other 2 the same one failed: the stranger at a window behind a broken pane. In 12
   more runs of the same build in a new world all passed, and so they did in 12 runs of the build before this one.
 
