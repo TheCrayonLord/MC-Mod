@@ -46,7 +46,8 @@ not screenshots. The blocky figure is as tall as the game draws a player.
 ## Taken in the game
 
 These are from Minecraft 26.4.1, from a client with no graphics card, drawing in software, at midnight and the default
-brightness, beside a lake dug for the purpose in a flat world.
+brightness, beside a lake dug for the purpose in a flat world. They were taken before the fin on its back was set deeper
+into the hump and the pupils were made rounder. The drawn ones above show both.
 
 | Picture | Shows |
 | --- | --- |

@@ -93,13 +93,13 @@ def build():
         arm(b, side, s)
         leg(b, side, s)
 
-    # The fin down its head and back, highest over the shoulders. Bones of its own tell it from the body itself.
+    # The fin down its head and back, highest over the shoulders, with its roots inside the hide. Bones of its own tell it from the body itself.
     for bone, pivot in (("head", NAPE), ("chest", WAIST), ("body", HIPS)):
         b.bone(f"{bone}_fin", pivot, bone)
     fin(b, "head_fin", ((0, 26.1, -7), (0, 26.4, -5.2), (0, 26.4, -3.4)), ((0, 27, -6.5), (0, 28.6, -4.1), (0, 29.4, -1.8)))
-    fin(b, "chest_fin", ((0, 27.1, 0.6), (0, 27.8, 2.8), (0, 25.4, 3.8), (0, 22.4, 4.8), (0, 18.6, 4.6)),
+    fin(b, "chest_fin", ((0, 26.7, 0.6), (0, 27.3, 2.6), (0, 25.1, 3.2), (0, 22.2, 3.8), (0, 18.6, 3.9)),
         ((0, 30.6, 2), (0, 31, 5), (0, 27.2, 7.2), (0, 22.8, 7.6), (0, 18.4, 7)))
-    fin(b, "body_fin", ((0, 15.8, 4.5), (0, 13.4, 4.4), (0, 11.2, 4.4)), ((0, 15.3, 6.7), (0, 12.6, 6.2), (0, 10.4, 5.5)))
+    fin(b, "body_fin", ((0, 15.8, 4.5), (0, 13.4, 4.4), (0, 11.2, 4.2)), ((0, 15.3, 6.7), (0, 12.6, 6.2), (0, 10.4, 5.5)))
     return b
 
 
@@ -253,7 +253,9 @@ class DeepOnePainter(Painter):
         color = dark + (bright - dark) * light
         low, high = np.array(colors["belly"], float)
         color += (low + (high - low) * belly - color) * pale[:, None]
-        color = np.where((is_a["eye"] & outer & (off < PUPIL))[:, None], (10, 12, 12), color)
+        # It is only four pixels wide. Those at its corners are less dark, or it would look like a plus sign.
+        pupil = (is_a["eye"] & outer) * np.select([off < PUPIL, off < 1.3 * PUPIL], [1, 0.78], 0)
+        color += (np.array((10, 12, 12)) - color) * pupil[:, None]
         shadow = 0.5 + 0.5 * smoothstep(0.08, 0.7, self.openness)
         shadow = np.where(is_a["eye"] | is_a["skin"], 1, shadow)
         return self.image(color * (shadow * self.darkening)[:, None])

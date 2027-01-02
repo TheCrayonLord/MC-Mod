@@ -283,6 +283,7 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 
 - `NightGauntEntity`: `beginHunt(player, config)` before it is added, `isLeaving()`, `isSwooping()` (synced), `course()` (null unless carrying). Animations `fly`, `swoop`, `carry`.
 - `GauntDirector`: `summon`, `tick`, `mayTake(player, config)`, `isCarried`, `onTaken(player)`, `onReleased(player, config)`, `ticksUntilNext`, `setTicksUntilNext`. A test that wants a player taken twice needs `gauntGraceSeconds` 0, or must let the grace run out through `tick`.
+- It moves by what its AI last set as its movement. A tick of AI that sets none repeats the last one, so set it to zero where it should stop.
 - `GauntDropPoint.isSafeBelow(level, x, y, z)` and `groundHeight(level, x, y, z)` look down from `y`. Pass the carried player's feet. Neither loads land.
 - In tests: `GauntScene` runs a night on land of its own within one server tick.
 
@@ -331,7 +332,7 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 ## Tests
 
 - `@GameTest(skyAccess = true)` leaves out the barrier ceiling over a test area. Anything that looks at a column from above needs it.
-- **Light within one tick:** loop `level.getChunkSource().getLightEngine().tryScheduleUpdate()` until `waitForPendingTasks(chunkX, chunkZ)` is done (`Hut.settleLight` in `StrangerWindowGameTest`). Needed before anything that uses `hasOpenSky` after a roof changes.
+- **Light within one tick:** loop `level.getChunkSource().getLightEngine().tryScheduleUpdate()` until `waitForPendingTasks(chunkX, chunkZ)` is done, for **every** chunk that was changed (`Hut.settleLight` in `StrangerWindowGameTest`). Needed before anything that uses `hasOpenSky` after a roof changes.
 - **Test players:** `ServerPlayConnectionEvents.JOIN` fires for them. They cannot be hurt until `ServerboundPlayerLoadedPacket`. After a teleport, movement is ignored until it is accepted (`TestPlayers.acceptTeleport`). One position packet is allowed per client tick (`handleClientTickEnd` resets that), and a second disconnects them. `helper.makeMockServerPlayer(GameType)` gives a `ServerPlayer` that never joined.
 - **Blocks:** `helper.placeAt(player, stack, against, side)` places one; the player's `setXRot` decides floor or hanging for a lantern. `player.gameMode.destroyBlock(pos)` breaks one. Leaves placed in a test must be persistent, or they decay.
 - **Real client:** a class implementing `FabricClientGameTest`, listed under `fabric-client-gametest`, with `enableClientGameTests = true`, run by `xvfb-run ./gradlew runClientGameTest`. It needs `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`, and `-Drenderpearl.vulkan.allowcpudevice=true` in `JAVA_TOOL_OPTIONS`.

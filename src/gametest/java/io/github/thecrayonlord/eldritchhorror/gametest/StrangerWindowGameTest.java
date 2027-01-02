@@ -26,7 +26,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -98,10 +97,15 @@ public class StrangerWindowGameTest {
 			fill(new BlockPos(-halfWidth, 0, front - 2), new BlockPos(halfWidth, ROOF - 1, front - 2), block);
 		}
 
-		/** Waits for the light, which is worked out on another thread, as the sky can seem to reach indoors until then. */
+		/**
+		 * Waits for the light, which is worked out on another thread, as the sky can seem to reach indoors until then.
+		 * Each chunk has to be waited for by itself, and a hut can stand in as many as four.
+		 */
 		void settleLight() {
 			ThreadedLevelLightEngine light = scene.level().getChunkSource().getLightEngine();
-			Stream.of(at(BlockPos.ZERO), at(outside())).map(ChunkPos::containing).distinct().forEach(chunk -> {
+			BlockPos from = at(new BlockPos(-halfWidth - 1, 0, back - 1));
+			BlockPos to = at(new BlockPos(halfWidth + 1, 0, front + 1));
+			ChunkPos.rangeClosed(ChunkPos.containing(from), ChunkPos.containing(to)).forEach(chunk -> {
 				CompletableFuture<?> lit = light.waitForPendingTasks(chunk.x(), chunk.z());
 				long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
 				while (!lit.isDone()) {

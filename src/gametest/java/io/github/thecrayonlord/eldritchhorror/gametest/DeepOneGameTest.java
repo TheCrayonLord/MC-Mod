@@ -200,7 +200,8 @@ public class DeepOneGameTest {
 
 	/** The most that it covers in a tick. Over a longer time, it loses some to finding its way afresh, by chance. */
 	private static double topPace(DeepOneScene scene, DeepOneEntity deepOne) {
-		scene.helper.assertTrue(scene.passUntil(5, () -> deepOne.getTarget() != null), "it should notice them");
+		// When it notices them by itself is up to chance, and has tests of its own.
+		deepOne.setTarget(scene.player);
 		double top = 0;
 		for (int i = 0; i < 3 * TICKS_PER_SECOND; i++) {
 			Vec3 from = deepOne.position();

@@ -167,8 +167,8 @@ do not count, and nor does water under a roof. Before stage 2 they leave you alo
 friends, the lowest stage among players within 128 blocks of each other counts.
 
 A house does not keep them from coming, but **a closed door keeps them out**. They go no farther than 24 blocks from
-their water. On a boat or far out on a pier no raid comes, because there is no land for them to cross. At dawn they go
-back.
+their water. On a boat or far out on a pier no raid comes, because there is no land for them to cross. None comes while you are
+asleep, while a night-gaunt carries you, or while the screecher is on a visit near you. At dawn they go back.
 
 **The kraken** needs an ocean and at least 21 blocks of water, counting the one at the surface. Rivers, lakes and
 shallow seas are safe. Every boat, raft and chest boat counts, and a passenger counts as the one who rows.
@@ -380,8 +380,8 @@ Get a new boat and call it again. When the tentacles rise, hit each one **where 
 end that hangs over you: that part cannot be hit. Wait for the sword to be ready between blows. A wet sound comes with
 each hit. One that is cut thrashes and goes under, and may leave a tendon floating.
 
-Once all four are cut the boat is free. Does it feel close, but fair? That is the number to judge:
-`krakenCrushSeconds`.
+Once all four are cut the boat is free. Then do it again **in survival** (`/gamemode survival`), as in creative you reach
+farther than you would in play. Does it feel close, but fair? That is the number to judge: `krakenCrushSeconds`.
 
 **9. Heed the warning**
 
@@ -419,7 +419,8 @@ and the boat should be free at once.
 
 **12. Swimming**
 
-It cannot hold a player in creative, so you need survival here. With night vision you can also look at its body:
+**Get out of the boat first**, and swim at least a few blocks from it, or the kraken comes for the boat. It cannot hold
+a player in creative, so you need survival here. With night vision you can also look at its body:
 
 ```
 /gamemode survival
@@ -459,8 +460,8 @@ Use the float while you sit in the boat, or on the boat from outside. It should 
 and ask for the status again: the seconds afloat should stand still. `/eldritch kraken rise @s` should answer `A warding
 float keeps the kraken from ...`. Get out and swim more than 6 blocks away: now the seconds of swimming should run.
 
-It lasts 20 minutes at sea, and does not wear out while you are in creative mode or in a time of peace. It goes dim after a third and after two thirds of that. To see it sooner, set
-`wardingFloatMinutes` to 1. Break the boat: you get the float back only if it was never used at sea.
+It lasts 20 minutes at sea, and does not wear out while you are in creative mode or in a time of peace. It goes dim
+after a third and after two thirds of that. To see it sooner, set `wardingFloatMinutes` to 1. Break the boat: you get the float back only if it was never used at sea.
 
 **14. Killing it**
 
@@ -506,7 +507,9 @@ near the shore.
 - **A newcomer on the beach.** Set one of you to stage 1 and the other to stage 4, and stand near the water together
   at night. With the quick-look settings, no raid should come, as the lower stage counts. The command ignores stages.
 - **Whose grudge?** Give one of you a grudge of 4. A raid called for the other should be of the usual size.
-- **Two in one boat.** It should go the same for both. If one is pulled out or leaves, it goes on for the other.
+- **Two in one boat.** It should go the same for both. If one is pulled out or leaves, it goes on for the other. The days
+  of peace after a kill are each player's own: if only one of you has them, the kraken still comes for the other, and
+  grips the boat with both of you in it.
 - **Hit one that is after the other.** It should turn on whoever hit it last.
 - **Two boats side by side.** Only one of them should be attacked. Calling it for the other answers
   `The kraken cannot rise for ... now`.
@@ -554,8 +557,6 @@ script.
 - If one is sent by `/summon` with extra data that names no `variant`, it is always grey-green.
 - Their heads and feet reach outside the area that registers hits, most of all while they swim. A blow at the feet can
   miss.
-- From close by, their pupils look a little like plus signs, and the fin on the back stands slightly off it while they
-  swim.
 
 **The kraken**
 - The part of a tentacle that lies on the boat cannot be hit, only the part that stands in the water.
@@ -570,7 +571,8 @@ script.
 - While you are held under water, others see you standing upright.
 - The squares of darker water near the horizon are the game's own, and are there without the kraken too.
 - `/tick freeze` stops an encounter with a boat and the waits, but frees a swimmer, because their air would run out.
-- From a boat, the way down to the beak takes 4 to 5 of the 20 seconds in which it lies exposed.
+- From a boat, the way down to the beak takes 4 to 5 of the 20 seconds in which it lies exposed. Two players with the
+  best swords have about a quarter of the rest to spare if it takes 4, and slightly less if it takes 5.
 - While it flinches, its beak is up to a quarter of a block from where it can be hit.
 - The coil of the tentacle round you hides part of the beak from your own eyes.
 

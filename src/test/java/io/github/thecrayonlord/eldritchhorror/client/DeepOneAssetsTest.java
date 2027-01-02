@@ -6,7 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.geckolib.loading.definition.animation.ActorAnimation;
+import com.geckolib.loading.definition.geometry.GeometryBone;
+import com.geckolib.loading.definition.geometry.GeometryCube;
 import com.geckolib.loading.definition.geometry.GeometryDefinition;
+import com.geckolib.loading.definition.geometry.GeometryUvMappingDetails;
 import io.github.thecrayonlord.eldritchhorror.client.CreatureFiles.Change;
 import io.github.thecrayonlord.eldritchhorror.entity.DeepOneVariant;
 import java.awt.image.BufferedImage;
@@ -21,6 +24,8 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import net.minecraft.core.Direction;
 import org.joml.Vector3d;
 import org.junit.jupiter.api.Test;
 
@@ -148,6 +153,61 @@ class DeepOneAssetsTest {
 		for (Vector3d corner : CreatureFiles.corners(geometry, pose, bones)) {
 			assertTrue(Math.abs(corner.x) <= reach && Math.abs(corner.z) <= reach && corner.y <= top
 					&& corner.y >= -(outside + ROUNDING) * UNITS_PER_BLOCK, what + " reaches " + corner);
+		}
+	}
+
+	/** Or it would seem to float over its back, as it did while it swam. */
+	@Test
+	void theFinOnItsBackGrowsOutOfIt() {
+		assertFinIsRooted("at rest", Map.of());
+		throughout("swim", this::assertFinIsRooted);
+	}
+
+	private void assertFinIsRooted(String moment, Map<String, Change> pose) {
+		List<Vector3d> trunk = CreatureFiles.corners(geometry, pose, TRUNK.or(HEAD));
+		List<Vector3d> fin = CreatureFiles.corners(geometry, pose, Set.of("head_fin", "chest_fin", "body_fin")::contains);
+		for (int cube = 0; cube < fin.size(); cube += 8) {
+			// Each spine, and each piece of the skin between them, stands on the middle of its lower end.
+			Vector3d root = new Vector3d(fin.get(cube)).add(fin.get(cube + 5)).mul(0.5);
+			assertTrue(IntStream.range(0, trunk.size() / 8).anyMatch(part -> isInside(root, trunk.subList(part * 8, part * 8 + 8))),
+					moment + " a part of its fin stands off its back at " + root);
+		}
+	}
+
+	private static boolean isInside(Vector3d point, List<Vector3d> corners) {
+		Vector3d off = new Vector3d(point).sub(corners.getFirst());
+		return IntStream.of(1, 2, 4).allMatch(number -> {
+			Vector3d edge = new Vector3d(corners.get(number)).sub(corners.getFirst());
+			double along = off.dot(edge) / edge.lengthSquared();
+			return along >= 0 && along <= 1;
+		});
+	}
+
+	/** A pupil only four squares wide, black with its corners cut off, looks like a plus sign. Dark grey corners round it. */
+	@Test
+	void itsPupilsAreRound() throws IOException {
+		for (DeepOneVariant variant : DeepOneVariant.values()) {
+			BufferedImage texture = CreatureFiles.texture(variant.textureName());
+			int dark = 0;
+			int lessDark = 0;
+			for (GeometryBone bone : geometry.bones()) {
+				for (GeometryCube cube : bone.name().equals("head") ? CreatureFiles.cubes(bone) : new GeometryCube[0]) {
+					// The eye's outermost piece, which alone is this thick.
+					if (Math.abs(cube.size().x - 1.7) > ROUNDING) {
+						continue;
+					}
+					GeometryUvMappingDetails outer = cube.uv().uvFaceMapping().orElseThrow().fromDirection(Direction.EAST);
+					for (int x = 0; x < outer.uvSize().u(); x++) {
+						for (int y = 0; y < outer.uvSize().v(); y++) {
+							int green = texture.getRGB((int) outer.uv().u() + x, (int) outer.uv().v() + y) >> 8 & 255;
+							dark += green < 30 ? 1 : 0;
+							lessDark += green >= 30 && green < 120 ? 1 : 0;
+						}
+					}
+				}
+			}
+			assertEquals(2 * 12, dark, variant + ": the black of its two pupils");
+			assertEquals(2 * 4, lessDark, variant + ": their corners");
 		}
 	}
 
