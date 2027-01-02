@@ -3,6 +3,7 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.ConfigIO;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.StrangerForm;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.net.StrangerPayload;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
@@ -15,14 +16,20 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -42,6 +49,11 @@ record StrangerScene(GameTestHelper helper, ServerLevel level, ServerPlayer play
 	static final double HEAD = 1.7;
 	private static final int TICKS_PER_MINUTE = 60 * TICKS_PER_SECOND;
 	private static final int WALL_HEIGHT = 3;
+	/** Biomes are kept for every 4 blocks, and what is asked for a block is blurred between neighbours. */
+	private static final int BIOME_REACH = 8;
+	/** A kind of land for each of the skins of the tall form. */
+	static final Map<ResourceKey<Biome>, StrangerForm> SKINS = Map.of(Biomes.SWAMP, StrangerForm.MOURNER,
+			Biomes.FOREST, StrangerForm.BRANCH_CROWN, Biomes.PLAINS, StrangerForm.STITCHED_HIDE);
 
 	List<BlockPos> wall() {
 		BlockPos base = BlockPos.containing(start).offset(0, 0, WALL_DISTANCE);
@@ -93,6 +105,30 @@ record StrangerScene(GameTestHelper helper, ServerLevel level, ServerPlayer play
 
 	void moveTo(Vec3 pos) {
 		player.snapTo(pos.x, pos.y, pos.z, 0, 0);
+	}
+
+	/** Runs this while the land round the player is of this kind. */
+	void inBiome(ResourceKey<Biome> biome, Runnable body) {
+		ResourceKey<Biome> before = level.getBiome(player.blockPosition()).unwrapKey().orElseThrow();
+		if (before == biome) {
+			body.run();
+			return;
+		}
+		try {
+			setBiome(biome);
+			body.run();
+		} finally {
+			setBiome(before);
+		}
+	}
+
+	private void setBiome(ResourceKey<Biome> biome) {
+		BlockPos center = BlockPos.containing(start);
+		FillBiomeCommand.fill(level, center.offset(-BIOME_REACH, -BIOME_REACH, -BIOME_REACH),
+				center.offset(BIOME_REACH, BIOME_REACH, BIOME_REACH),
+				level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(biome)).ifRight(e -> {
+					throw new IllegalStateException(e);
+				});
 	}
 
 	List<ItemEntity> pages() {

@@ -107,9 +107,10 @@ class Builder:
 # ---------------------------------------------------------------------------------------------
 # Texture layout: every face of every cube gets a rectangle of its own.
 
-def lay_out(geometry, density):
+def lay_out(geometry, density, left_out=()):
     """Fills in the "uv" of every cube, with `density` texture pixels to a model unit.
 
+    The faces in `left_out`, each a (cube number, face), get none, and the game does not draw them.
     Gives back the faces as (cube number, face, x, y, width, height).
     """
     texture_size = geometry["minecraft:geometry"][0]["description"]["texture_width"]
@@ -118,6 +119,8 @@ def lay_out(geometry, density):
     for number, cube in enumerate(cubes):
         cube["uv"] = {}
         for face in FACE_CORNERS:
+            if (number, face) in left_out:
+                continue
             width, height = (max(1, round(length * density)) for length in face_size(cube["size"], face))
             faces.append((number, face, width, height))
     # Rows of falling height, with each row's leftover height filled by stacking low faces in it.

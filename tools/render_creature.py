@@ -145,6 +145,9 @@ def triangle(image, depths, flat, away, around, texture, light):
     columns = np.clip(np.floor(spots[:, 0] + 1e-6).astype(int), 0, texture.shape[1] - 1)
     rows = np.clip(np.floor(spots[:, 1] + 1e-6).astype(int), 0, texture.shape[0] - 1)
     pixels = texture[rows, columns]
+    # A clear pixel is not there at all, and hides nothing.
+    there = pixels[:, 3] > 0
+    drawn[drawn], pixels = there, pixels[there]
     if (pixels[:, 3] == 255).all():
         image[window][drawn] = pixels[:, :3] * light
         depths[window][drawn] = closeness[drawn]
@@ -213,8 +216,11 @@ def sheet(pictures, path, gap=0):
     print(path)
 
 
-def page(pictures, path, across=None):
-    """As a sheet with so many pictures in a row, no wider than a page shows, in a file as small as does not show."""
+def page(pictures, path, across=None, every_color=False):
+    """As a sheet with so many pictures in a row, no wider than a page shows, in a file as small as does not show.
+
+    Few colours make it small, but those that little of the picture has are lost, unless `every_color` is kept.
+    """
     across = across or len(pictures)
     share = min(1, WIDEST_PAGE / (across * pictures[0][1].width))
     wide, high = (round(side * share) for side in pictures[0][1].size)
@@ -226,7 +232,7 @@ def page(pictures, path, across=None):
         result.paste(picture.resize((wide, high), Image.Resampling.LANCZOS), (x, y))
         drawing.text((x + 14, y + 12), caption, font=font, fill=(236, 236, 236), stroke_width=2, stroke_fill=(20, 20, 24))
     path.parent.mkdir(parents=True, exist_ok=True)
-    result.quantize(256, dither=Image.Dither.NONE).save(path, optimize=True)
+    (result if every_color else result.quantize(256, dither=Image.Dither.NONE)).save(path, optimize=True)
     print(path)
 
 
@@ -283,7 +289,9 @@ def box_faces(low, size, texture, light=1.0):
 # ---------------------------------------------------------------------------------------------
 # The stranger.
 
-STRANGER_FORMS = {"hat_and_coat": "hat and coat", "almost_villager": "almost a villager", "tall_pale": "tall and pale"}
+STRANGER_FORMS = {"hat_and_coat": "hat and coat", "almost_villager": "almost a villager", "mourner": "the Mourner",
+                  "branch_crown": "Branch Crown", "stitched_hide": "Stitched Hide"}
+TALL_FORMS = ("mourner", "branch_crown", "stitched_hide")
 DUSK = {"sky": ((38, 44, 62), (92, 96, 108)), "ground": (48, 54, 56), "light": (1, 1, 1)}
 MOONLIT = (0.5, 0.56, 0.7)
 
@@ -298,34 +306,34 @@ def stranger():
         return creature_faces(models[form], textures[form] * (*tint, 1), pose_at(animations[animation], seconds), **where)
 
     # To its right is to the left of whoever looks at it.
-    faces = player_faces((48, 0, 0), PLAYER_SCALE)
-    for form, x in zip(STRANGER_FORMS, (18, -14, -46)):
+    faces = player_faces((52, 0, 0), PLAYER_SCALE)
+    for form, x in zip(STRANGER_FORMS, (31, 10, -11, -32, -53)):
         faces += figure(form, place=(x, 0, 0), bearing=18)
-    sheet([("a player's height, then: " + ", ".join(STRANGER_FORMS.values()),
-            draw(faces, 0, 4, (2600, 1300), (0, 24, 0), 62))], out / "forms.png")
+    page([("a player's height, then: " + ", ".join(STRANGER_FORMS.values()),
+           draw(faces, 0, 4, (2600, 1300), (0, 24, 0), 62))], out / "forms.png", every_color=True)
 
     for form, caption in STRANGER_FORMS.items():
-        tall = 62 if form == "tall_pale" else 42
+        tall = 62 if form in TALL_FORMS else 42
         view = {"size": (760, 1300), "target": (0, tall * 0.44, 0), "tall": tall, "tilt": 4}
-        sheet([(f"{caption}: front", draw(figure(form), 0, **view)), ("its left side", draw(figure(form), 90, **view)),
-               ("back", draw(figure(form), 180, **view)), ("three-quarter", draw(figure(form), 35, **view))],
-              out / f"views-{form.replace('_', '-')}.png")
+        page([(f"{caption}: front", draw(figure(form), 0, **view)), ("its left side", draw(figure(form), 90, **view)),
+              ("back", draw(figure(form), 180, **view)), ("three-quarter", draw(figure(form), 35, **view))],
+             out / f"views-{form.replace('_', '-')}.png", every_color=True)
 
-    sheet([(caption, draw(figure(form), 20, 0, (900, 900), (0, 42 if form == "tall_pale" else 25, 0), 18))
-           for form, caption in STRANGER_FORMS.items()], out / "heads.png")
+    page([(caption, draw(figure(form), 20, 0, (900, 900), (0, 42 if form in TALL_FORMS else 25, 0), 18))
+          for form, caption in STRANGER_FORMS.items()], out / "heads.png", 3, True)
 
     # It stands one block behind the trunk's middle, with its own middle just past the trunk's edge.
     trunk = box_faces((-8, 0, -24), (16, 96, 16), BARK)
-    sheet([(f"{caption}, 30 blocks away, zoomed in",
-            draw(trunk + figure(form, place=(x, 0, 0)), 0, 1.5, (900, 1200), (x / 2, 27, 0), 62, 30 * BLOCK))
-           for (form, caption), x in zip(STRANGER_FORMS.items(), (8.8, -8.8, 8.8))], out / "peeking.png")
+    page([(f"{caption}, 30 blocks away, zoomed in",
+           draw(trunk + figure(form, place=(x, 0, 0)), 0, 1.5, (900, 1200), (x / 2, 27, 0), 62, 30 * BLOCK))
+          for (form, caption), x in zip(STRANGER_FORMS.items(), (8.8, -8.8, 8.8, -8.8, 8.8))], out / "peeking.png", 3, True)
 
-    sheet([(f"{caption}, slipping away to its left", draw(figure(form, "slip", 0.6), 0, 3, (900, 1200), (0, 25, 0), 60))
-           for form, caption in STRANGER_FORMS.items()], out / "slip.png")
+    page([(f"{caption}, slipping away to its left", draw(figure(form, "slip", 0.6), 0, 3, (900, 1200), (0, 25, 0), 60))
+          for form, caption in STRANGER_FORMS.items()], out / "slip.png", 3, True)
 
-    sheet([(caption, draw(room(figure(form, tint=MOONLIT)), bearing, 0, (1000, 860), (0, 31, -16), 54, 5 * BLOCK,
-                          scene=DUSK))
-           for (form, caption), bearing in zip(STRANGER_FORMS.items(), (-8, 8, -8))], out / "at-the-window.png", gap=16)
+    page([(caption, draw(room(figure(form, tint=MOONLIT)), bearing, 0, (1000, 860), (0, 31, -16), 54, 5 * BLOCK,
+                         scene=DUSK))
+          for (form, caption), bearing in zip(STRANGER_FORMS.items(), (-8, 8, -8, 8, -8))], out / "at-the-window.png", 3, True)
 
 
 def room(figure):

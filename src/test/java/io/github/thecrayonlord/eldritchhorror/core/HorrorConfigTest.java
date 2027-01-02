@@ -105,6 +105,7 @@ class HorrorConfigTest {
 		assertEquals(40, c.stranger().windowLifetimeSeconds());
 		assertEquals(15, c.stranger().seenAngle());
 		assertEquals(0.25, c.stranger().leaveChance());
+		assertEquals(12, c.stranger().waterDistance());
 		assertEquals(3, c.gaunt().fromStage());
 		assertEquals(240, c.gaunt().minSeconds());
 		assertEquals(600, c.gaunt().maxSeconds());
@@ -277,7 +278,8 @@ class HorrorConfigTest {
 			"strangerViewAngle, 180", "strangerSearchTries, 200", "strangerLowSanityTier, 3",
 			"strangerVillageDistance, 128", "strangerWindowChance, 1", "strangerWindowReach, 32",
 			"strangerWindowLifetimeSeconds, 600", "strangerLeaveChance, 1", "strangerDuskTicks, 6000",
-			"strangerSeenAngle, 90", "gauntFromStage, 7", "gauntMaxSeconds, 7200", "gauntPairFromStage, 8",
+			"strangerSeenAngle, 90", "strangerWaterDistance, 48",
+			"gauntFromStage, 7", "gauntMaxSeconds, 7200", "gauntPairFromStage, 8",
 			"gauntMaxNearPlayer, 8", "gauntSpawnDistance, 96", "gauntSpawnHeight, 64", "gauntHealth, 1024",
 			"gauntFlySpeed, 3", "gauntCarrySpeed, 3", "gauntGrabReach, 6", "gauntCarryHeight, 20",
 			"gauntCarryMaxDistance, 1000", "gauntCarryTurnBackFactor, 10", "gauntReleaseDamage, 1024",
@@ -449,7 +451,7 @@ class HorrorConfigTest {
 			"strangerLowSanityTier, 1", "strangerVillageDistance, 8", "strangerWindowChance, 0",
 			"strangerWindowReach, 3", "strangerWindowVanishDistance, 1", "strangerWindowLifetimeSeconds, 5",
 			"strangerLeaveChance, 0", "strangerDuskTicks, 0", "strangerVanishDistance, 1",
-			"strangerSeenAngle, 1"})
+			"strangerSeenAngle, 1", "strangerWaterDistance, 1"})
 	void sanitizedReplacesStrangerValuesBelowTheirLimit(String field, int limit) {
 		// The other halves of the pairs are moved out of the way, so that only this field's limit is at work.
 		String others = "{\"strangerMinMinutes\": 1, \"strangerMinDistance\": 8, \"strangerMaxDistance\": 48, "

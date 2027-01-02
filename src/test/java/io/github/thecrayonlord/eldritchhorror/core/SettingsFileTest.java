@@ -32,7 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class SettingsFileTest {
 	private static final int SETTINGS_OF_STEP_3 = 183;
-	private static final int SETTINGS = 187;
+	private static final int SETTINGS = 188;
 	/** Java allows a constructor 255, and every later setting needs one or two. */
 	private static final int MAX_SLOTS = 200;
 	private static final Gson GSON = new Gson();

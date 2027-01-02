@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the stranger's three models, their textures and the animations that they share. Needs
+"""Writes the stranger's five models, their textures and the animations that they share. Needs
 numpy and Pillow.
 
 Run from anywhere. It overwrites the files that the game loads, in
@@ -13,6 +13,8 @@ from pathlib import Path
 
 import numpy as np
 
+from PIL import Image
+
 from creature_assets import SIDES, Builder, Painter, animate, keys, lattice, lay_out, noise, smoothstep, wave, write_json
 from geckolib_model import Model, pose_at
 
@@ -20,8 +22,11 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/eldritchhorror"
 
 TEXTURE_SIZE = 128
-# Texture pixels to a model unit.
+# Texture pixels to a model unit: for the two forms of day and dusk, and for the three skins of the tall one.
 DENSITY = 1.5
+SKIN_DENSITY = 2
+# The sheets that the Mourner's cloth hangs in are this thick, and nothing else is as thin.
+CLOTH_THICKNESS = 0.2
 
 # The bones that every form has, so that one set of animations fits them all. The head bone carries
 # the hat, and each arm is a single bone.
@@ -148,86 +153,382 @@ def almost_villager():
     return b
 
 
-def tall_pale():
-    """A person drawn too tall and then rubbed blank: one smooth pale skin, with arms to its knees and no face."""
-    b = StrangerBuilder("tall_pale")
-    b.skeleton(legs=20.6, body=20.6, neck=34.4, head=38.9, arms=(3.4, 33.4))
+def tall(name, **heights):
+    """Starts one of the three skins of the tall form, which is a person drawn too tall."""
+    b = StrangerBuilder(name)
+    b.skeleton(**{**dict(legs=20.6, body=20.6, neck=34.4, head=38.9, arms=(3.4, 33.4)), **heights})
+    return b
 
-    # Long single cubes, so that no joint shows.
+
+def mourner():
+    """Veiled, in hanging cloth with torn edges, with nothing under the veil but two faint points."""
+    b = tall("mourner")
     for s in SIDES.values():
-        b.limb("legs", "pale", (s * 1.25, 21.5, 0.1), (s * 1.45, 0.5, 0.1), (1.9, 2.1))
-        b.add("legs", "pale", (s * 1.45, 0.55, -1), (1.85, 1.1, 4.2))
+        b.limb("legs", "skin", (s * 1.25, 21.5, 0.1), (s * 1.45, 0.5, 0.1), (1.9, 2.1))
+        b.add("legs", "skin", (s * 1.45, 0.55, -1), (1.85, 1.1, 4.2))
+    # A skirt of four hanging sheets.
+    b.add("legs", "shroud", (0, 12, -1.9), (5.6, 20, CLOTH_THICKNESS), (2, 0, 0), (0, 22, -1.9))
+    b.add("legs", "shroud", (0, 11.5, 2.1), (5.6, 21, CLOTH_THICKNESS), (-3, 0, 0), (0, 22, 2.1))
+    for s in SIDES.values():
+        b.add("legs", "shroud", (s * 2.75, 12, 0.1), (CLOTH_THICKNESS, 20, 4), (0, 0, s * -0.5), (s * 2.75, 22, 0))
+
+    for s in SIDES.values():
+        b.limb("body", "shroud", (s * 1.75, 34, 0), (s * 1.3, 20.6, 0), (2.7, 3.2))
+        b.limb("body", "shroud", (s * 0.3, 33.7, 0), (s * 3.3, 32.3, 0), (3.2, 3.1), 0.3)
+    b.add("body", "shroud", (0, 27.3, 0), (2.6, 14, 3.3))
+    b.add("body", "cord", (0, 22.6, 0), (5.7, 0.9, 3.8))
+    b.add("neck", "skin", (0, 36.6, 0.1), (1.9, 6, 1.9))
+
+    b.add("head", "void", (0, 41.9, 0.3), (4.2, 6.2, 3.9))
+    # The veil: a cap, a short fringe over the brow, and sheets down the back, the sides and beside the face.
+    b.add("head", "veil", (0, 44.8, 0), (5.5, 0.9, 5.5))
+    b.add("head", "veil", (0, 45.5, 0.1), (4.2, 0.6, 4.2))
+    b.add("head", "fringe", (0, 43.9, -2.45), (4.8, 2.2, CLOTH_THICKNESS))
+    b.add("head", "back veil", (0, 33.9, 2.6), (5.6, 21.6, CLOTH_THICKNESS), (-2, 0, 0), (0, 44.7, 2.6))
+    for s in SIDES.values():
+        b.add("head", "side veil", (s * 2.55, 39.4, 0.1), (CLOTH_THICKNESS, 10.8, 5.1), (0, 0, s * -1), (s * 2.55, 44.8, 0))
+        b.add("head", "front veil", (s * 2.05, 36.4, -2.55), (1.2, 16.8, CLOTH_THICKNESS), (1, 0, s * 2),
+              (s * 2.6, 44.8, -2.55))
+
+    for side, s in SIDES.items():
+        arm = f"arm_{side}"
+        b.limb(arm, "shroud", (s * 3.65, 33.4, 0.1), (s * 4.35, 24.4, 0.2), (1.7, 2.2), 0.1)
+        b.limb(arm, "shroud", (s * 4.35, 24.5, 0.2), (s * 4.7, 16.4, -0.1), (2, 2.8), 0.1)
+        b.limb(arm, "skin", (s * 4.6, 18, 0), (s * 4.75, 12.5, -0.3), (1, 1.3))
+        b.limb(arm, "skin", (s * 4.75, 12.8, -0.3), (s * 4.75, 10.2, -0.5), (0.9, 2.3))
+        for at in range(3):
+            z = 0.35 - at * 0.85
+            b.limb(arm, "skin", (s * 4.75, 10.4, z), (s * 4.5, 4.6 + abs(at - 1) * 0.9, z - 0.3), (0.55, 0.55))
+    return b
+
+
+def branch_crown():
+    """Like grey driftwood, with bark climbing its limbs, roots for feet and a crown of branches."""
+    b = tall("branch_crown")
+    for s in SIDES.values():
+        b.limb("legs", "bark", (s * 1.25, 21.5, 0.1), (s * 1.45, 0.5, 0.1), (1.9, 2.1))
+        b.add("legs", "bark", (s * 1.45, 0.5, -0.9), (1.5, 1, 3.6))
+        b.add("legs", "bark", (s * 2.6, 0.4, -1), (0.7, 0.8, 3.4), (0, s * -28, 0))
+        b.add("legs", "bark", (s * 0.75, 0.35, -1.6), (0.6, 0.7, 3), (0, s * 12, 0))
+        b.add("legs", "bark", (s * 1.9, 0.4, 1.7), (0.7, 0.8, 2.4), (0, s * 20, 0))
+
+    for s in SIDES.values():
+        b.limb("body", "bark", (s * 1.75, 34, 0), (s * 1.15, 20.2, 0), (2.5, 2.5))
+        b.limb("body", "bark", (s * 0.3, 33.7, 0), (s * 3.3, 32.3, 0), (3.2, 2.56), 0.3)
+    b.add("body", "bark", (0, 27.3, 0), (2.6, 15, 2.58))
+    b.add("neck", "bark", (0, 36.2, 0.1), (1.9, 6, 1.9))
+
+    # The head sits lower than that of the others, so that the crown ends where the tops of theirs are.
+    b.add("head", "bark", (0, 40.1, 0), (4.4, 5.4, 4.4))
+    b.add("head", "bark", (0, 38.1, -0.5), (3, 2.2, 3.6))
+    # Uneven, and forked only here and there, so that it is no deer's.
+    for start, end, thick in (((2, 42.5, -1.6), (3.5, 45.5, -2.4), 0.6), ((2.7, 43.8, -2), (4.6, 44.6, -1.6), 0.45),
+                              ((2.1, 42.5, 0.6), (4.7, 43.6, 0.9), 0.55), ((2, 42.5, 1.8), (2.9, 45.3, 2.9), 0.6),
+                              ((-2, 42.5, -1.4), (-4.3, 44.3, -2.2), 0.6), ((-3.2, 43.4, -1.8), (-3.3, 45.4, -1.6), 0.45),
+                              ((-2.1, 42.5, 0.9), (-3.6, 45, 1.3), 0.55), ((-1.8, 42.5, 2), (-2.8, 44.4, 3.2), 0.5),
+                              ((-1.1, 42.6, -2), (-1.3, 45.7, -2.7), 0.55), ((-1.2, 44.2, -2.4), (-0.3, 45.2, -2.9), 0.4),
+                              ((0.5, 42.6, -2), (1.4, 44.9, -2.9), 0.5), ((0.3, 42.6, 2), (-0.5, 45.5, 2.8), 0.6)):
+        b.limb("head", "twig", start, end, (thick, thick), 0.1)
+    b.add("head", "twig", (0, 42.7, 0), (4.8, 0.7, 4.8), (0, 0, 3))
+
+    for side, s in SIDES.items():
+        arm = f"arm_{side}"
+        b.limb(arm, "bark", (s * 3.65, 33.4, 0.1), (s * 4.35, 24.4, 0.2), (1.35, 1.6), 0.1)
+        b.limb(arm, "bark", (s * 4.35, 24.5, 0.2), (s * 4.75, 15, -0.2), (1.3, 1.5), 0.1)
+        b.limb(arm, "bark", (s * 4.75, 15.5, -0.2), (s * 4.75, 12.6, -0.4), (1.1, 1.8))
+        # Fingers like twigs, each of another length.
+        for at, low in enumerate((7.4, 5.6, 8.2)):
+            z = 0.25 - at * 0.65
+            b.limb(arm, "bark", (s * 4.75, 12.8, z), (s * (4.9 - 0.25 * at), low, z + (1 - at) * 0.7), (0.5, 0.5))
+    return b
+
+
+def stitched_hide():
+    """Sewn together from different hides, with arms to its knees, and its mouth sewn shut."""
+    b = tall("stitched_hide")
+    # Long single cubes, so that no joint shows but the seams.
+    for s in SIDES.values():
+        b.limb("legs", "hide", (s * 1.25, 21.5, 0.1), (s * 1.45, 0.5, 0.1), (1.9, 2.1))
+        b.add("legs", "hide", (s * 1.45, 0.55, -1), (1.85, 1.1, 4.2))
 
     # Two halves that lean apart make the torso widen evenly from the hips to the shoulders. The
     # middle covers where they meet.
     for s in SIDES.values():
-        b.limb("body", "pale", (s * 1.75, 34, 0), (s * 1.15, 20.2, 0), (2.5, 2.5))
-        b.limb("body", "pale", (s * 0.3, 33.7, 0), (s * 3.3, 32.3, 0), (3.2, 2.56), 0.3)
-    b.add("body", "pale", (0, 27.3, 0), (2.6, 15, 2.58))
+        b.limb("body", "hide", (s * 1.75, 34, 0), (s * 1.15, 20.2, 0), (2.5, 2.5))
+        b.limb("body", "hide", (s * 0.3, 33.7, 0), (s * 3.3, 32.3, 0), (3.2, 2.56), 0.3)
+    b.add("body", "hide", (0, 27.3, 0), (2.6, 15, 2.58))
 
-    b.add("neck", "pale", (0, 36.6, 0.1), (1.9, 6, 1.9))
+    b.add("neck", "hide", (0, 36.6, 0.1), (1.9, 6, 1.9))
 
-    # Only the crown is rounded off. A step at the chin would look like a mouth from below.
-    b.add("head", "pale", (0, 42.05, 0), (4.6, 6.5, 4.8))
-    b.add("head", "pale", (0, 45.5, 0), (3.9, 0.6, 4.1))
+    b.add("head", "hide", (0, 42.05, 0), (4.6, 6.5, 4.8))
+    b.add("head", "hide", (0, 45.5, 0), (3.9, 0.6, 4.1))
 
     for side, s in SIDES.items():
         arm = f"arm_{side}"
-        b.limb(arm, "pale", (s * 3.65, 33.4, 0.1), (s * 4.35, 24.4, 0.2), (1.35, 1.6), 0.1)
-        b.limb(arm, "pale", (s * 4.35, 24.5, 0.2), (s * 4.75, 15, -0.2), (1.3, 1.5), 0.1)
-        b.limb(arm, "pale", (s * 4.75, 15.5, -0.2), (s * 4.75, 9.6, -0.5), (1.1, 1.8))
+        b.limb(arm, "hide", (s * 3.65, 33.4, 0.1), (s * 4.35, 24.4, 0.2), (1.35, 1.6), 0.1)
+        b.limb(arm, "hide", (s * 4.35, 24.5, 0.2), (s * 4.75, 15, -0.2), (1.3, 1.5), 0.1)
+        b.limb(arm, "hide", (s * 4.75, 15.5, -0.2), (s * 4.75, 9.6, -0.5), (1.1, 1.8))
     return b
 
-
-# For each form its shape, and for each of its materials the darkest and the lightest colour.
-FORMS = {
-    "hat_and_coat": (hat_and_coat, {
-        "coat": ((11, 12, 17), (66, 68, 80)), "felt": ((9, 9, 12), (54, 53, 60)), "band": ((28, 12, 14), (70, 34, 34)),
-        "lining": ((4, 4, 6), (22, 21, 26)), "trousers": ((12, 12, 14), (46, 46, 52)), "shoe": ((8, 7, 7), (48, 44, 42)),
-        "button": ((60, 56, 48), (140, 130, 110)), "skin": ((92, 88, 82), (206, 199, 186)),
-    }),
-    "almost_villager": (almost_villager, {
-        "robe": ((38, 26, 20), (116, 82, 62)), "trim": ((54, 46, 32), (146, 126, 92)), "lining": ((12, 8, 7), (38, 27, 22)),
-        "shoe": ((20, 15, 12), (70, 54, 42)), "skin": ((118, 84, 68), (212, 168, 142)), "brow": ((20, 14, 11), (60, 42, 32)),
-    }),
-    "tall_pale": (tall_pale, {
-        "pale": ((172, 178, 186), (244, 247, 250)),
-    }),
-}
-# How tall the server takes each form to be, in blocks: see StrangerForm.
-HEIGHTS = {"hat_and_coat": 1.9, "almost_villager": 1.9, "tall_pale": 2.9}
 
 CLOTH = ("coat", "robe", "trim", "trousers", "lining")
 
 
 class StrangerPainter(Painter):
-    def paint(self, colors):
+    """For the forms of day and dusk. Each material has a darkest and a lightest colour."""
+
+    colors = {}
+
+    def paint(self):
         spot, up = self.spot, self.normal[:, 1]
         folds = noise(spot, (1.3, 13, 1.3), 11)
         blotches = noise(spot, (3.5, 4.5, 3.5), 23)
         speck = lattice(np.stack((*self.pixel.T, self.owner), axis=1), 5)
-        cloth, skin, pale = np.isin(self.material, CLOTH), self.material == "skin", self.material == "pale"
+        cloth, skin = np.isin(self.material, CLOTH), self.material == "skin"
         light = 0.5 + 0.1 * up + 0.3 * (blotches - 0.5) + 0.14 * (speck - 0.5) + np.where(self.edge, 0.1, 0)
         light += np.where(cloth, 0.5 * (folds - 0.5) + 0.1 * (speck - 0.5), 0)
         # Skin is paler and smoother, with thin dark veins.
         light += np.where(skin, 0.16 - 0.08 * (speck - 0.5), 0)
         veins = np.abs(noise(spot, (2.4, 5, 2.4), 37) - 0.5) < 0.018
         light -= np.where(skin & veins, 0.16, 0)
-        # The pale one's has no edges and hardly a mark, least of all where a face would be.
-        mottling = np.where(self.bone == "head", 0.15, 0.6)
-        light = np.where(pale, 0.7 + 0.08 * up + mottling * (blotches - 0.5) + 0.03 * (speck - 0.5), light)
         light = np.clip(light, 0, 1)[:, None]
 
-        dark = np.array([colors[material][0] for material in self.material], float)
-        bright = np.array([colors[material][1] for material in self.material], float)
+        dark = np.array([self.colors[material][0] for material in self.material], float)
+        bright = np.array([self.colors[material][1] for material in self.material], float)
         color = dark + (bright - dark) * light
         shadow = 0.45 + 0.55 * smoothstep(0.1, 0.85, self.openness)
-        # Shadows would draw a line wherever two of its cubes meet.
-        shadow = np.where(pale, 1, shadow)
         # Mud on what hangs near the ground.
         mud = np.where(cloth, 0.55 * (1 - smoothstep(1, 6.5, spot[:, 1] + 3 * (folds - 0.5))), 0)[:, None]
         color += (np.array((44, 36, 26)) - color) * mud
         return self.image(color * (shadow * self.darkening)[:, None])
+
+
+class HatAndCoat(StrangerPainter):
+    colors = {
+        "coat": ((11, 12, 17), (66, 68, 80)), "felt": ((9, 9, 12), (54, 53, 60)), "band": ((28, 12, 14), (70, 34, 34)),
+        "lining": ((4, 4, 6), (22, 21, 26)), "trousers": ((12, 12, 14), (46, 46, 52)), "shoe": ((8, 7, 7), (48, 44, 42)),
+        "button": ((60, 56, 48), (140, 130, 110)), "skin": ((92, 88, 82), (206, 199, 186)),
+    }
+
+
+class AlmostVillager(StrangerPainter):
+    colors = {
+        "robe": ((38, 26, 20), (116, 82, 62)), "trim": ((54, 46, 32), (146, 126, 92)), "lining": ((12, 8, 7), (38, 27, 22)),
+        "shoe": ((20, 15, 12), (70, 54, 42)), "skin": ((118, 84, 68), (212, 168, 142)), "brow": ((20, 14, 11), (60, 42, 32)),
+    }
+
+
+def rgb(*color):
+    return np.array(color, float)
+
+
+def column(values):
+    """One value for each pixel, to be multiplied with its colour."""
+    return np.asarray(values)[:, None]
+
+
+class SkinPainter(Painter):
+    """What the painters of the tall form's three skins share. `x` is to its left, as in the builder."""
+
+    def __init__(self, geometry, builder, faces):
+        super().__init__(geometry, builder, faces)
+        self.x, self.y, self.z = -self.spot[:, 0], self.spot[:, 1], self.spot[:, 2]
+        self.speck = lattice(np.stack((*self.pixel.T, self.owner), axis=1), 5)
+        self.front, self.back = self.normal[:, 2] < -0.7, self.normal[:, 2] > 0.7
+        self.head, self.body, self.legs, self.neck = (self.bone == name for name in ("head", "body", "legs", "neck"))
+        self.arms = np.char.startswith(self.bone, "arm")
+
+
+def drop_scraps(alpha):
+    """Clears, in place, what no longer hangs together with the upper edge of a sheet."""
+    hangs = np.zeros(alpha.shape, bool)
+    hangs[0] = alpha[0] > 0
+    while True:
+        near = np.pad(hangs, 1)
+        near = near[1:-1, 1:-1] | near[:-2, 1:-1] | near[2:, 1:-1] | near[1:-1, :-2] | near[1:-1, 2:]
+        near &= alpha > 0
+        if (near == hangs).all():
+            break
+        hangs = near
+    alpha[~hangs] = 0
+
+
+class Mourner(SkinPainter):
+    def __init__(self, geometry, builder, faces):
+        super().__init__(geometry, builder, faces)
+        sheets = [is_sheet(cube) for cube in cubes_of(geometry)]
+        self.sheet = np.array(sheets)[self.owner]
+        # Where the sides of the sheets are in the texture.
+        self.sides = [(slice(top, top + height), slice(left, left + width))
+                      for number, face, left, top, width, height in faces if sheets[number] and face not in ("up", "down")]
+
+    def paint(self):
+        x, y, z, material = self.x, self.y, self.z, self.material
+        folds = noise(self.spot, (0.9, 22, 0.9), 11)
+        stain = noise(self.spot, (2.5, 6, 2.5), 31)
+        skin, void = material == "skin", material == "void"
+        veil = np.isin(material, ("veil", "fringe", "back veil", "side veil", "front veil"))
+        cloth = veil | (material == "shroud")
+        light = column(np.clip(0.52 + 1.15 * (folds - 0.5) + 0.25 * (stain - 0.5) + 0.12 * (self.speck - 0.5), 0, 1))
+        color = np.where(column(veil), rgb(112, 118, 122) + rgb(126, 126, 124) * light,
+                         rgb(70, 76, 80) + rgb(112, 112, 110) * light)
+        # Water has crept up from the hem, and dried in tide lines.
+        damp = column(1 - smoothstep(3, 17, y + 7 * (stain - 0.5)))
+        color = np.where(column(cloth), color * (1 - 0.6 * damp) + rgb(20, 30, 28) * 0.6 * damp, color)
+        pale = rgb(150, 160, 164) + rgb(60, 60, 58) * column(
+            np.clip(0.5 + (stain - 0.5) + 0.3 * (self.speck - 0.5), 0, 1))
+        # Its fingers darken to their tips.
+        pale *= column(1 - 0.62 * np.where(self.arms, 1 - smoothstep(4.5, 11, y), 1 - smoothstep(0, 6, y)))
+        color = np.where(column(skin), pale, color)
+        color = np.where(column(material == "cord"), rgb(34, 32, 34) + 30 * column(self.speck), color)
+        color *= column(0.5 + 0.5 * smoothstep(0.1, 0.8, self.openness))
+        color = np.where(column(void), rgb(7, 8, 10) + 5 * column(self.speck), color)
+        # Two faint pinpoints, not quite level.
+        for eye_x, eye_y in ((0.79, 42.16), (-0.79, 41.64)):
+            color[void & self.front & (np.abs(x - eye_x) < 0.25) & (np.abs(y - eye_y) < 0.25)] = (150, 168, 172)
+        return self.torn(self.image(color * column(self.darkening)))
+
+    def torn(self, image):
+        """Clears what is torn off the sheets: strips of different lengths at their lower ends, and a few holes."""
+        x, y, z, material = self.x, self.y, self.z, self.material
+
+        def strips(to_a_unit, seed):
+            places = (np.floor((x + 30) * to_a_unit), np.floor((z + 30) * to_a_unit), self.owner)
+            return lattice(np.stack(places, axis=1), seed)
+
+        fine = strips(2, 77)
+        torn = 4.6 * strips(1, 71) + 1.6 * fine
+        # Up to the height of its chin, as the dark under the veil would show through the sides above that.
+        end = np.select([material == name for name in ("back veil", "front veil", "side veil")],
+                        [22.5 + torn, 27.7 + torn, np.minimum(33.6 + torn, 38.5)], 0)
+        end = np.where(material == "fringe", 42.7 + 1.1 * fine, end)
+        end = np.where(material == "shroud", 1.9 + 1.25 * torn, end)
+        hole = (noise(self.spot, (1.1, 2.6, 1.1), 91) > 0.79) & (y < 34) & (y > 3)
+        clear = self.pixel[self.sheet & ((y < end) | hole)]
+        pixels = np.array(image)
+        pixels[clear[:, 1], clear[:, 0], 3] = 0
+        for side in self.sides:
+            drop_scraps(pixels[side][..., 3])
+        return Image.fromarray(pixels)
+
+
+class BranchCrown(SkinPainter):
+    def paint(self):
+        x, y, body, arms = self.x, self.y, self.body, self.arms
+        twig = self.material == "twig"
+        streak = noise(self.spot, (0.55, 7, 0.55), 11)
+        blotch = noise(self.spot, (1.4, 5, 1.4), 37)
+        wood = rgb(206, 198, 180) + 40 * column(np.clip(0.5 + 0.8 * (blotch - 0.5) + 0.3 * (self.speck - 0.5), 0, 1))
+        # Fine grain, as on old driftwood.
+        wood *= column(1 - 0.24 * ((np.abs(streak - 0.5) < 0.05) & ~(body & (y > 30.5))))
+        bark = rgb(44, 36, 30) + rgb(74, 64, 54) * column(
+            np.clip(0.45 + 1.7 * (streak - 0.5) + 0.3 * (self.speck - 0.5), 0, 1))
+        # Bark climbs its legs and arms in long fingers, and creeps up the middle of its back.
+        height = np.select([arms, body, self.head], [y - 4, y + 1, 99], y)
+        bare = smoothstep(15, 17, height + 15 * (noise(self.spot, (0.8, 30, 0.8), 61) - 0.5))
+        vine = body & self.back & (np.abs(x + 0.9 * np.sin(y * 0.5)) < 0.55)
+        color = bark + (wood - bark) * column(np.where(vine, 0, bare))
+        # Ribs like split wood.
+        ribs = (np.abs(x) > 0.6) & (y > 25.5) & (y < 31.8 + 0.3 * np.abs(x)) & (np.mod(y - 0.5 * np.abs(x), 1.8) < 0.55)
+        color[body & self.front & ribs] *= 0.62
+        color[body & self.front & (np.abs(x) < 0.27) & (y > 26) & (y < 32)] *= 0.72
+        color[twig] = (rgb(58, 47, 38) + rgb(62, 54, 46) * column(0.6 * streak + 0.4 * self.speck))[twig]
+        color *= column(0.5 + 0.5 * smoothstep(0.1, 0.8, self.openness))
+
+        # The face is set pixel by pixel: hollow sockets set too wide, one longer than the other, and a split down
+        # from each. Rows go up from the chin and columns out from the middle.
+        face = self.head & self.front & ~twig
+        row, col = np.round((y - 37.65) / 0.5).astype(int), np.round(x / 0.489).astype(int)
+        color[face & (np.abs(col) >= 1) & (np.abs(col) <= 4) & (row >= 4) & (row <= 9)] *= 0.72
+        sockets = (col >= 2) & (col <= 3) & (row >= 5) & (row <= 8) | (col <= -2) & (col >= -3) & (row >= 6) & (row <= 8)
+        color[face & sockets] = (12, 9, 9)
+        splits = (col == 2) & (row == 4) | (col == -3) & (row >= 2) & (row <= 5) | (col == 3) & (row == 3)
+        color[face & splits] = (58, 46, 39)
+        return self.image(color * column(self.darkening))
+
+
+class StitchedHide(SkinPainter):
+    # The colours of the different hides.
+    HIDES = ((226, 224, 216), (206, 200, 190), (214, 218, 222), (188, 180, 172), (232, 226, 210), (196, 200, 204))
+
+    def seams(self):
+        """For each pixel the distance to the nearest seam, where along that it is, and which piece of hide it is on."""
+        x, y, z, head, body = self.x, self.y, self.z, self.head, self.body
+        # Each seam as where it can be, how far across it a place is, and where along it.
+        seams = [
+            (head, np.where(z < 0, x - 1.2 - 0.3 * (y - 42), x + 0.5), y),
+            (head & ((z > -2) | (x > 1.2 + 0.3 * (y - 42))), y - 43.5 + 0.2 * z, x + z),
+            (self.neck, y - 36.3 + 0.4 * x, x + z),
+            (body & (z < 0), x + 0.12, y),
+            (body & (z > 0), x - 0.6 - 0.12 * (y - 27), y),
+            (body, y - 31.2 + 0.55 * np.abs(x) - 0.2 * z, x + z),
+            (body, y - 24.1 - 0.35 * x + 0.2 * z, x + z),
+        ]
+        for s, heights in ((1, (29.6, 21.8, 15.3)), (-1, (27, 19.2, 15.3))):
+            seams += [(self.arms & (x * s > 0), y - at + 0.3 * s * (x - s * 4.4), x + z) for at in heights]
+        for s, heights in ((1, (17, 9.5, 3.4)), (-1, (14.2, 6.4, 1.9))):
+            seams += [(self.legs & (x * s > 0), y - at + 0.3 * x - 0.2 * z, x + z) for at in heights]
+        # A piece is numbered by which side of every seam it is on.
+        piece = np.zeros(len(x))
+        for where, across, _ in seams:
+            piece = piece * 2 + (where & (across > 0))
+        away = np.array([np.where(where, np.abs(across), 99) for where, across, _ in seams])
+        nearest = away.argmin(axis=0)
+        along = np.array([along for *_, along in seams])[nearest, np.arange(len(x))]
+        return away.min(axis=0), along, piece
+
+    def paint(self):
+        x, y, z, head, body, legs = self.x, self.y, self.z, self.head, self.body, self.legs
+        aside = np.abs(x)
+        seam, along, piece = self.seams()
+        blotch = noise(self.spot, (2.5, 3.5, 2.5), 23)
+        pick = lattice(np.stack((piece % 65536, piece // 65536, piece * 0), axis=1), 64)
+        color = np.array(self.HIDES, float)[(pick * len(self.HIDES)).astype(int)]
+        color *= column(0.93 + 0.22 * (blotch - 0.5) + 0.06 * (self.speck - 0.5))
+        # Ribs, a hollow belly, a spine and knees.
+        ribs = (y - 0.3 * aside < 30.6) & (y > 25.2 + 0.5 * (2 - np.minimum(aside, 2))) & (aside > 0.7)
+        ripple = 0.87 + 0.13 * np.cos((y - 0.42 * aside) * 2 * np.pi / 1.75)
+        color *= column(np.where(body & (self.front | self.back) & ribs, ripple, 1))
+        color *= column(1 - 0.24 * np.where(body & self.front, np.exp(-((y - 23) / 1.7) ** 2 - (x / 1.6) ** 2), 0))
+        color[body & self.back & (aside < 0.5) & (np.mod(y, 2) < 1)] *= 0.84
+        for s in SIDES.values():
+            knee = np.exp(-((y - 11.6) / 1.1) ** 2 - ((x - s * 1.35) / 0.8) ** 2)
+            color *= column(1 - 0.16 * np.where(legs & self.front, knee, 0))
+            # Where its eyes would be the hide only sinks in.
+            sink = np.exp(-((x - s * 1.15) / 0.75) ** 2 - ((y - 42.3) / 0.8) ** 2)
+            color *= column(1 - 0.42 * np.where(head & self.front, sink, 0))
+        # Puckered hide, thread across the seam, and the seam itself.
+        color *= column(1 - 0.22 * (1 - smoothstep(0.3, 1, seam)))
+        color[(seam < 0.85) & (np.mod(along + 0.13, 1.5) < 0.5)] = (104, 86, 80)
+        color[seam < 0.27] = (40, 30, 31)
+        # The mouth is set pixel by pixel: too wide, and sewn shut with long stitches.
+        face = head & (np.abs(self.normal[:, 1]) < 0.5) & (z < -1.1)
+        row = np.round((y - 40.55) / 0.5).astype(int)
+        col = np.where(self.front, np.round(x / 0.511), 1 + np.round((z + 2.16) / 0.48)).astype(int)
+        color[face & (np.abs(row) < 3)] *= 0.92
+        color[face & (col % 2 == 0) & (row <= 1) & (row >= np.where(col % 4 == 0, -2, -1))] = (88, 64, 62)
+        color[face & (row == 0)] = (18, 11, 13)
+        return self.image(color * column(self.darkening))
+
+
+def cubes_of(geometry):
+    return [cube for bone in geometry["minecraft:geometry"][0]["bones"] for cube in bone.get("cubes", ())]
+
+
+def is_sheet(cube):
+    return min(cube["size"]) <= CLOTH_THICKNESS
+
+
+# For each form its shape, its painter and its texture pixels to a model unit.
+FORMS = {
+    "hat_and_coat": (hat_and_coat, HatAndCoat, DENSITY),
+    "almost_villager": (almost_villager, AlmostVillager, DENSITY),
+    "mourner": (mourner, Mourner, SKIN_DENSITY),
+    "branch_crown": (branch_crown, BranchCrown, SKIN_DENSITY),
+    "stitched_hide": (stitched_hide, StitchedHide, SKIN_DENSITY),
+}
+# How tall the server takes each form to be, in blocks: see StrangerForm.
+HEIGHTS = {"hat_and_coat": 1.9, "almost_villager": 1.9, "mourner": 2.9, "branch_crown": 2.9, "stitched_hide": 2.9}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -301,15 +602,17 @@ def check_lean(form, geometry, animations):
 def main():
     animations = animate(CYCLES)
     write_json(ASSETS / "geckolib/animations/entity/stranger.animation.json", animations)
-    for form, (build, colors) in FORMS.items():
+    for form, (build, painter, density) in FORMS.items():
         shape = build()
         geometry = shape.geometry()
-        faces = lay_out(geometry, DENSITY)
+        # The lower ends of the sheets are all torn away, so their undersides would show nothing.
+        undersides = {(number, "down") for number, cube in enumerate(cubes_of(geometry)) if is_sheet(cube)}
+        faces = lay_out(geometry, density, undersides)
         check_height(form, geometry, animations["animations"])
         check_lean(form, geometry, animations["animations"])
         write_json(ASSETS / f"geckolib/models/entity/stranger_{form}.geo.json", geometry)
         texture = ASSETS / f"textures/entity/stranger_{form}.png"
-        StrangerPainter(geometry, shape, faces).paint(colors).save(texture, optimize=True)
+        painter(geometry, shape, faces).paint().save(texture, optimize=True)
 
 
 if __name__ == "__main__":

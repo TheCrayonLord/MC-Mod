@@ -196,14 +196,17 @@ public final class StrangerDirector {
 		}
 	}
 
-	/** Chosen before the place, as a taller form needs taller cover. So the village is one near the player. */
+	/**
+	 * Chosen before the place, as a taller form needs taller cover. So the village is one near the player,
+	 * and the land is that where they stand.
+	 */
 	private static StrangerForm form(ServerPlayer p, HorrorConfig c) {
 		ServerLevel level = p.level();
 		// The start of the night, which would otherwise count as night and never as dusk.
 		boolean dusk = NightTracker.isDusk(level, c.stranger().duskTicks());
 		return StrangerForm.choose(NightTracker.isNight(level) && !dusk, dusk,
 				StrangerCover.nearVillage(level, p.blockPosition(), c.stranger().villageDistance()),
-				SanityModel.tier(PlayerHorror.get(p).sanity(), c), c);
+				SanityModel.tier(PlayerHorror.get(p).sanity(), c), Lands.strangerPlace(p, c), c);
 	}
 
 	private static void tickSighting(ServerPlayer p, Sighting sighting, HorrorConfig c) {

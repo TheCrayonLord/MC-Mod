@@ -25,7 +25,7 @@ public record StrangerSettings(
 		int viewAngle,
 		/* How many places to try before giving up. */
 		int searchTries,
-		/* The sanity tier from which it takes its tall pale form by day. */
+		/* The sanity tier from which it takes its tall form by day. */
 		int lowSanityTier,
 		/* How long the start of the night counts as dusk, when it looks almost like a villager. */
 		int duskTicks,
@@ -40,7 +40,9 @@ public record StrangerSettings(
 		/* How near to it, in degrees, the player must look to have seen it at the window. */
 		int seenAngle,
 		/* The chance, from 0 to 1, that it leaves something behind. */
-		double leaveChance) {
+		double leaveChance,
+		/* How near water, in blocks, a player must be for it to come as the Mourner. */
+		int waterDistance) {
 
 	private static final int MAX_STRANGER_MINUTES = 600;
 	/* For each of the stranger's times that is counted in seconds. */
@@ -51,9 +53,11 @@ public record StrangerSettings(
 	/* About half of the night. */
 	private static final int MAX_DUSK_TICKS = 6000;
 	private static final int MAX_SANITY_TIER = 3;
+	private static final int MAX_WATER_DISTANCE = 48;
 
 	public static StrangerSettings defaults() {
-		return new StrangerSettings(20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25);
+		return new StrangerSettings(20, 45, 30, 24, 48, 18, 8, 30, 90, 70, 24, 2, 1200, 48, 0.5, 10, 3, 40, 15, 0.25,
+				12);
 	}
 
 	/** These settings with every unusable value replaced by its default. */
@@ -103,6 +107,7 @@ public record StrangerSettings(
 				windowVanish,
 				between(windowLifetimeSeconds, 5, MAX_STRANGER_SECONDS, d.windowLifetimeSeconds),
 				between(seenAngle, 1, 90, d.seenAngle),
-				notNegative(leaveChance, 1, d.leaveChance));
+				notNegative(leaveChance, 1, d.leaveChance),
+				between(waterDistance, 1, MAX_WATER_DISTANCE, d.waterDistance));
 	}
 }
