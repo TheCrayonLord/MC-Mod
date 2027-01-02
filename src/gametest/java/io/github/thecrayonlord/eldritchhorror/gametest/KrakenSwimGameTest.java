@@ -476,7 +476,8 @@ public class KrakenSwimGameTest {
 				sea.board(friend, sea.boat(EntityTypes.OAK_BOAT, way.x, way.z));
 			} else {
 				sea.pass(50);
-				Vec3 away = sea.player.position().subtract(tentacle.position()).multiply(1, 0, 1).normalize().scale(-3.5);
+				// Right beside its hitbox the game would aim at the swimmer behind it.
+				Vec3 away = sea.player.position().subtract(tentacle.position()).multiply(1, 0, 1).normalize().scale(-4.2);
 				sea.dive(friend, away.x, AT_BEAK, away.z);
 			}
 			helper.assertValueEqual(KrakenDirector.visits(sea.level).size(), 1, "encounters");

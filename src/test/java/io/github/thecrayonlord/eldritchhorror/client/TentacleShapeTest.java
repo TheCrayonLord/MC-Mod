@@ -140,7 +140,7 @@ class TentacleShapeTest {
 			TentacleShape shape = swimmer(feet, 1, 3);
 			assertEquals(0, shape.places()[0].distanceTo(RIM), 1e-6);
 			Vec3 waist = feet.add(0, TentaclePlace.WAIST, 0);
-			for (int i = joints.length - 4; i < joints.length; i++) {
+			for (int i = joints.length - 7; i < joints.length; i++) {
 				double off = shape.places()[i].distanceTo(waist);
 				assertTrue(off > 0.35 && off < 0.7, "its end is " + off + " from the waist of one " + up + " above the beak");
 			}
