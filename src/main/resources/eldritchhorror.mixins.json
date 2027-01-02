@@ -5,6 +5,7 @@
 	"mixins": [
 		"EntityMixin",
 		"LeavesBlockMixin",
+		"PlayerMixin",
 		"ProjectileUtilMixin",
 		"ServerPlayerMixin",
 		"VehicleEntityMixin"

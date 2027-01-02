@@ -1,9 +1,11 @@
 package io.github.thecrayonlord.eldritchhorror.client;
 
 import io.github.thecrayonlord.eldritchhorror.core.PhantomRules;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherBody;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -11,8 +13,10 @@ import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
@@ -93,14 +97,32 @@ public final class PhantomManager {
 			return rules.vanishes(distanceTo(player), ticksStared, age, hit);
 		}
 
-		/** Whether the middle of the player's view is on it, with no block of this kind in between. */
+		/** Its head follows the player, as that of a real one would. It goes nowhere. */
+		@Override
+		public void tick() {
+			LocalPlayer player = Minecraft.getInstance().player;
+			if (player != null) {
+				Vec3 way = player.getEyePosition().subtract(getEyePosition());
+				yHeadRot = Mth.approachDegrees(yHeadRot, (float) Math.toDegrees(Math.atan2(-way.x, way.z)), getHeadRotSpeed());
+				setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
+			}
+			super.tick();
+		}
+
+		/** Whether the middle of the player's view is on its body, its head or a claw, with no block of this kind in between. */
 		private boolean isAimedAtBy(LocalPlayer player, ClipContext.Block obstacles) {
 			Vec3 eyes = player.getEyePosition();
 			double reach = eyes.distanceTo(position()) + getBbHeight();
-			return getBoundingBox().clip(eyes, eyes.add(player.getViewVector(1).scale(reach)))
-					.map(point -> level().clip(new ClipContext(eyes, point, obstacles, ClipContext.Fluid.NONE, player))
-							.getType() == HitResult.Type.MISS)
-					.orElse(false);
+			Vec3 end = eyes.add(player.getViewVector(1).scale(reach));
+			return Stream.concat(Stream.of(getBoundingBox()), motion().parts().stream().map(Phantom::toAabb))
+					.flatMap(box -> box.clip(eyes, end).stream())
+					.anyMatch(point -> level().clip(new ClipContext(eyes, point, obstacles, ClipContext.Fluid.NONE, player))
+							.getType() == HitResult.Type.MISS);
+		}
+
+		private static AABB toAabb(ScreecherBody.Box box) {
+			double half = box.width() / 2;
+			return new AABB(box.x() - half, box.y(), box.z() - half, box.x() + half, box.y() + box.height(), box.z() + half);
 		}
 
 		@Override

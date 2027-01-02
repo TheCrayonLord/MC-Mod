@@ -11,7 +11,9 @@ import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
 import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherBody;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherColour;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherGait;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
 import io.github.thecrayonlord.eldritchhorror.core.settings.ScreecherSettings;
 import io.github.thecrayonlord.eldritchhorror.entity.ai.ScreecherClimb;
@@ -23,9 +25,12 @@ import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.Lands;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
@@ -118,14 +123,14 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	private static final int GAIT_BLEND_TICKS = 4;
 	private static final String ATTACK_ANIMATION = "attack";
 	private static final String SCREECH_ANIMATION = "screech";
-	private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
-	private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
-	private static final RawAnimation RUN = RawAnimation.begin().thenLoop("run");
-	private static final RawAnimation FLEE = RawAnimation.begin().thenLoop("flee");
+	private static final Map<ScreecherGait, RawAnimation> GAITS = Arrays.stream(ScreecherGait.values()).collect(
+			Collectors.toUnmodifiableMap(Function.identity(), gait -> RawAnimation.begin().thenLoop(gait.animation())));
 
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	private final Map<DamageKind, Double> damageThisVisit = new EnumMap<>(DamageKind.class);
 	private final ScreecherRoom room = new ScreecherRoom(this);
+	private final ScreecherMotion motion = new ScreecherMotion(this);
+	private final ScreecherParts parts = new ScreecherParts(this);
 	/** Made with its goals, which the game does before any field here is set. */
 	private ScreecherClimb climb;
 	private @Nullable ScreecherSettings movementSettings;
@@ -227,8 +232,12 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 			burnCooldownTime--;
 		}
 		super.tick();
+		motion.tick();
 		if (level() instanceof ServerLevel level && !isRemoved()) {
 			tickVisit(level);
+			if (!isRemoved()) {
+				parts.tick(level);
+			}
 		}
 	}
 
@@ -308,6 +317,9 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	@Override
 	public void onRemoval(Entity.RemovalReason reason) {
 		super.onRemoval(reason);
+		if (level() instanceof ServerLevel level) {
+			parts.remove(level, reason);
+		}
 		if (quarry != null && !visitEnded) {
 			visitEnded = true;
 			VISIT_ENDED.invoker().onVisitEnded(this);
@@ -538,6 +550,21 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		}
 	}
 
+	/** How it is seen to move. Clients know it too. */
+	public ScreecherMotion motion() {
+		return motion;
+	}
+
+	@Override
+	public int getMaxHeadYRot() {
+		return (int) ScreecherBody.MAX_HEAD_YAW;
+	}
+
+	@Override
+	public int getMaxHeadXRot() {
+		return (int) ScreecherBody.MAX_HEAD_PITCH;
+	}
+
 	/** On a wall its body keeps facing the wall, wherever it looks. */
 	@Override
 	protected void tickHeadTurn(float bodyYaw) {
@@ -688,14 +715,10 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 		controllers.add(new AnimationController<ScreecherEntity>(MOVEMENT_CONTROLLER, GAIT_BLEND_TICKS, test -> {
-			ScreecherEntity screecher = test.animatable();
-			if (!test.isMoving()) {
-				return test.setAndContinue(IDLE);
-			}
-			if (screecher.isLeaving()) {
-				return test.setAndContinue(FLEE);
-			}
-			return test.setAndContinue(screecher.isAggressive() ? RUN : WALK);
+			PlayState state = test.setAndContinue(GAITS.get(motion.gait()));
+			// At a standstill it would never get from one way of moving to the next.
+			test.controller().setAnimationSpeed(test.controller().isTransitioning() ? 1 : motion.rate());
+			return state;
 		}));
 		controllers.add(new AnimationController<ScreecherEntity>(ACTION_CONTROLLER, test -> PlayState.STOP)
 				.triggerableAnim(ATTACK_ANIMATION, RawAnimation.begin().thenPlay(ATTACK_ANIMATION))

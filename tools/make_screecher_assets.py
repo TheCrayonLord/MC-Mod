@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Writes the screecher's model, animations and texture. Needs numpy and Pillow.
+"""Writes the screecher's model, animations and textures. Needs numpy and Pillow.
 
-Run from anywhere. It overwrites the three files that the game loads, in
-src/main/resources/assets/eldritchhorror, and every version of the texture in
-docs/art/screecher/textures. VARIANT below says which version the game gets.
+Run from anywhere. It overwrites the files that the game loads, in
+src/main/resources/assets/eldritchhorror, with a texture for each colour in VARIANTS.
 Draw them afterwards with tools/render_screecher.py.
 
 Lengths are in model units, 16 to a block. +X is the screecher's left and -Z its front.
@@ -22,11 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/main/resources/assets/eldritchhorror"
 GEOMETRY = ASSETS / "geckolib/models/entity/screecher.geo.json"
 ANIMATIONS = ASSETS / "geckolib/animations/entity/screecher.animation.json"
-TEXTURE = ASSETS / "textures/entity/screecher.png"
-VARIANT_TEXTURES = ROOT / "docs/art/screecher/textures"
-
-# The texture that the game gets: one of the names in VARIANTS.
-VARIANT = "bone-grey"
+TEXTURES = ASSETS / "textures/entity"
 
 TEXTURE_SIZE = 128
 # Texture pixels to a model unit.
@@ -289,23 +284,23 @@ def head(b):
 # Painting. Every pixel is worked out from the place on the body that it covers, so the grain
 # and the shadows run on from one cube to the next.
 
-# For each material its darkest and its lightest colour.
+# For each of the colours in ScreecherColour, and each material, its darkest and its lightest colour.
 VARIANTS = {
-    "bone-grey": {
+    "bone_grey": {
         "bone": ((74, 76, 82), (196, 196, 192)), "joint": ((46, 46, 52), (126, 125, 128)),
         "sinew": ((58, 46, 50), (136, 116, 116)), "gut": ((40, 24, 26), (112, 74, 70)),
         "dark": ((8, 5, 7), (40, 18, 21)), "mouth": ((52, 4, 8), (150, 22, 26)),
         "tooth": ((150, 138, 112), (236, 228, 204)), "claw": ((20, 19, 23), (98, 94, 96)),
         "stain": (58, 20, 18),
     },
-    "grave-pale": {
+    "grave_pale": {
         "bone": ((92, 76, 56), (214, 202, 170)), "joint": ((58, 42, 32), (140, 112, 86)),
         "sinew": ((74, 40, 34), (156, 100, 84)), "gut": ((54, 30, 24), (132, 84, 68)),
         "dark": ((12, 6, 5), (48, 22, 18)), "mouth": ((60, 4, 6), (164, 26, 24)),
         "tooth": ((140, 120, 78), (226, 210, 166)), "claw": ((30, 22, 16), (106, 86, 68)),
         "stain": (70, 26, 16),
     },
-    "ash-black": {
+    "ash_black": {
         "bone": ((26, 27, 32), (112, 114, 122)), "joint": ((10, 10, 13), (50, 50, 56)),
         "sinew": ((34, 22, 26), (88, 64, 68)), "gut": ((28, 10, 14), (82, 34, 38)),
         "dark": ((3, 2, 3), (22, 9, 11)), "mouth": ((70, 4, 8), (186, 24, 26)),
@@ -372,13 +367,45 @@ def bend(start, end, first, second, backwards):
     return upper, math.degrees(math.atan2(rest[0], -rest[1]))
 
 
+# How each bone that `limb` places was turned in the moment before, in this animation.
+BEFORE = {}
+
+
+def unit(vector):
+    return np.array(vector, float) / np.linalg.norm(vector)
+
+
+def facing(along, front):
+    """The turn that points a bone that hangs down along one way, with its front as near as can be to another."""
+    down = unit(along)
+    ahead = unit(np.array(front, float) - np.dot(front, down) * down)
+    return np.stack((np.cross(ahead, -down), -down, -ahead), axis=1)
+
+
+def file_turn(matrix):
+    """The turn of a matrix as the files give it: around X, then Y, then Z, in degrees."""
+    x, z = math.atan2(matrix[2, 1], matrix[2, 2]), math.atan2(matrix[1, 0], matrix[0, 0])
+    return np.degrees((-x, math.asin(np.clip(matrix[2, 0], -1, 1)), z))
+
+
+def begins(time):
+    if time == 0:
+        BEFORE.clear()
+
+
 class Pose:
-    """One moment of an animation. Turns tilts into the turns from the rest position that the file holds."""
+    """One moment of an animation. Turns tilts into the turns from the rest position that the file holds.
+
+    Limbs that leave the plane in which tilts turn are placed with `limb` instead, once the rest of the body is.
+    Places for that are as in the game: +X is the screecher's right.
+    """
 
     def __init__(self, tilts=None, drop=0.0, shift=0.0):
         self.tilts = dict(TILTS)
         self.turns = {}
         self.scales = {}
+        self.moves = {}
+        self.aimed = {}
         self.hips = np.array((HIP_BACK + shift, HIP_HEIGHT - drop))
         self.tilt(tilts or {})
 
@@ -438,6 +465,48 @@ class Pose:
                      for cube in SKELETON.cubes if cube.bone == f"fingers_{side}" for corner in np.ndindex(2, 2, 2))
         return np.array(((matrix @ (x, y, z, 1))[2], lowest))
 
+    def hold(self, side, tip, palm, fingers, across, hinge, root=(0, 0, 0)):
+        """Puts the claws of a hand somewhere: which way its palm and its fingers point, and which way they lie side by side."""
+        knuckles = np.array(tip, float) - unit(fingers) * FINGERS
+        self.limb(side, ("arm_{}_upper", "arm_{}_lower", "hand_{}", "fingers_{}"), (ARM, FOREARM, PALM),
+                  (knuckles, palm), hinge, (across, fingers, across), -1, root)
+
+    def tread(self, side, ball, instep, toes, sole, hinge, root=(0, 0, 0)):
+        """Puts the ball of a foot somewhere: which way its instep comes to it, its toes point and its sole faces."""
+        self.limb(side, ("leg_{}_upper", "leg_{}_lower", "foot_{}", "toes_{}"), (THIGH, SHIN, INSTEP),
+                  (ball, instep), hinge, (np.cross((1, 0, 0), instep), sole, toes), 1, root)
+
+    def limb(self, side, bones, lengths, ends, hinge, fronts, bends, root):
+        """Places a limb of four bones: two long ones that bend around `hinge`, and the two of its hand or foot.
+
+        `ends` is where the last joint is and which way the third bone points to it. `fronts` are the ways that the last
+        two bones point and face, as (third's front, fourth's way, fourth's front). The joint of the first two
+        is on the side to which the limb turns around the hinge, and their front too if `bends` is 1. `root` moves the limb
+        at its root, outwards, up and back.
+        """
+        names = [bone.format(side) for bone in bones]
+        if any(root):
+            # Of the body's own position, and with X as the files have it. What moves a bone is turned with its parent.
+            turned = SKELETON.bone_matrices(self.channels(tuple(TILTS)))[PARENTS[names[0]]][:3, :3]
+            x, y, z = turned.T @ (-SIDES[side] * root[0], root[1], root[2])
+            self.moves[names[0]] = (-x, y, z)
+        placed = SKELETON.bone_matrices(self.channels(tuple(TILTS)))
+        first = SKELETON.bones[names[0]]["pivot"]
+        start = (placed[names[0]] @ (-first[0], first[1], first[2], 1))[:3]
+        last, third = np.array(ends[0], float), unit(ends[1])
+        across = last - third * lengths[2] - start
+        distance = np.clip(np.linalg.norm(across), abs(lengths[0] - lengths[1]) + 0.05, sum(lengths[:2]) - 0.05)
+        aim = unit(across)
+        along = (lengths[0] ** 2 + distance ** 2 - lengths[1] ** 2) / (2 * distance)
+        aside = unit(np.cross(hinge, aim)) * math.sqrt(max(0, lengths[0] ** 2 - along ** 2))
+        joint, wrist = start + aim * along + aside, start + aim * distance
+        turns = [facing(way, np.cross(hinge, way) * bends) for way in (joint - start, wrist - joint)] + [
+            facing(third, fronts[0]), facing(fronts[1], fronts[2])]
+        parent = placed[PARENTS[names[0]]][:3, :3]
+        for name, turn in zip(names, turns):
+            self.aimed[name] = file_turn(parent.T @ turn)
+            parent = turn
+
     def channels(self, bones):
         pose = {}
         for bone in bones:
@@ -445,7 +514,17 @@ class Pose:
             lean = self.tilts[bone] - TILTS[bone]
             if parent:
                 lean -= self.tilts[parent] - TILTS[parent]
-            pose[bone] = {"rotation": (lean, *self.turns.get(bone, (0, 0)))}
+            if bone in self.aimed:
+                rest = SHAPE.bones[bone].get("rotation", (0, 0, 0))
+                # The same turn can be written in two ways. This is the one nearer to that of the moment before.
+                before = BEFORE.get(bone, np.zeros(3))
+                ways = (self.aimed[bone] - rest - before, self.aimed[bone] * (1, -1, 1) + 180 - rest - before)
+                BEFORE[bone] = before + min(((way + 180) % 360 - 180 for way in ways), key=np.linalg.norm)
+                pose[bone] = {"rotation": tuple(BEFORE[bone])}
+            else:
+                pose[bone] = {"rotation": (lean, *self.turns.get(bone, (0, 0)))}
+            if bone in self.moves:
+                pose[bone]["position"] = self.moves[bone]
             if bone in self.scales:
                 pose[bone]["scale"] = self.scales[bone]
         if "hips" in bones:
@@ -500,11 +579,11 @@ def walk(time, length):
     pose.jaws(8 + wave(phase * 2, 3))
     for side, s in SIDES.items():
         own = phase + (0 if side == "l" else 0.5)
-        z, height, _ = step(own, -9, 15, 6 if side == "l" else 4, 0.62)
+        z, height, _ = step(own, -11, 19, 6 if side == "l" else 4, 0.62)
         pose.foot(side, z, height, instep=-18 + 34 * float(smoothstep(0.4, 0.66, own % 1))
                   * (1 - float(smoothstep(0.7, 0.95, own % 1))), toes=height * 4)
         pose.spread(side, 3)
-        z, height, _ = step(own + 0.5, -26, -2, 7, 0.55)
+        z, height, _ = step(own + 0.5, -28, -1.4, 7, 0.55)
         pose.claws(side, z, height, hand=-10 + height * 2, fingers=-28 + height * 5)
     return pose
 
@@ -547,6 +626,83 @@ def flee(time, length):
         pose.spread(side, 20, -24)
         z, height, _ = step(own + 0.5, -46, -16, 9, 0.42)
         pose.claws(side, z, height, hand=-30 + height * 3, fingers=-65 + height * 7)
+    return pose
+
+
+def stroke(phase, front, back, grounded):
+    """As `step`, with how far it is lifted as a share, and off the ground at once, as such low steps need."""
+    at, height, _ = step(phase, front, back, 1, grounded)
+    return at, max(0, height) ** 0.5
+
+
+def stoop(time, length):
+    """Folded down to the height of a doorway: it creeps on all fours with its back bent and its head hung low in front."""
+    begins(time)
+    phase = time / length
+    pose = Pose({"hips": 66, "torso": 84 + wave(phase * 2, 2), "chest": 79 + wave(phase * 2 - 0.1, 2), "shoulders": 86,
+                 "neck": 52 + wave(phase * 2 - 0.2, 4), "neck_upper": 116 + wave(phase * 2 - 0.25, 4),
+                 "head": 8 + wave(phase * 2 - 0.3, 3)},
+                drop=HIP_HEIGHT - 18 - wave(phase * 2 + 0.1, 0.4), shift=16)
+    pose.turn("chest", yaw=wave(phase, -4))
+    pose.turn("head", roll=wave(phase + 0.1, 5))
+    pose.jaws(8 + wave(phase * 2, 3))
+    for side, s in SIDES.items():
+        own, out = phase + (0 if side == "l" else 0.5), -s
+        z, lift = stroke(own, 13, 32, 0.58)
+        pose.tread(side, (out * 5, SOLE + 3 * lift, z), (0, -1, -0.1 + (z - 22.5) * 0.08), (0, -0.3 * lift, -1),
+                   (0, -1, 0.3 * lift), (1, 0, out * 0.07))
+        z, lift = stroke(own + 0.5, -18.5, 0.5, 0.58)
+        pose.hold(side, (out * 4, 1 + 2.4 * lift, z - 9), (0, -1, -1), (0, -0.25 - 0.3 * lift, -1), (-out, 0, 0),
+                  (-1, 0, out * 0.08), root=(-2.6, 1, 0))
+    return pose
+
+
+def crawl(time, length):
+    """Flat on the ground. There is no room for its limbs but folded under it, so it shuffles them to and fro from the
+    shoulders and the hips."""
+    begins(time)
+    phase = time / length
+    pose = Pose({"hips": 88, "torso": 91 + wave(phase * 2, 0.6), "chest": 90, "shoulders": 90,
+                 "neck": 92 + wave(phase * 2 - 0.2, 2), "neck_upper": 88 + wave(phase * 2 - 0.25, 2),
+                 "head": 3 + wave(phase * 2 - 0.3, 2)},
+                drop=HIP_HEIGHT - 8, shift=28)
+    pose.turn("head", yaw=wave(phase, 4), roll=wave(phase + 0.1, 6))
+    pose.jaws(7 + wave(phase * 2, 3))
+    for side, s in SIDES.items():
+        own, out = phase + (0 if side == "l" else 0.5), -s
+        z, lift = stroke(own, -6, 6, 0.58)
+        pose.tread(side, (out * 5.4, SOLE + 1.5 * lift, z + 45.8), (0, -3, 10.5), (0, 0, -1), (0, -1, 0),
+                   (1, 0, out * 0.1), root=(0, 1, z))
+        z, lift = stroke(own + 0.5, -6, 6, 0.58)
+        pose.hold(side, (out * 4, 1 + 1.5 * lift, z - 8), (0, -0.1, -1), (0, -0.2, -1), (-out, 0, 0),
+                  (-1, 0, out * 0.05), root=(-2.6, 3, z))
+    return pose
+
+
+# How far in front of the middle of its body the wall is that it climbs.
+WALL = 10.4
+
+
+def climb(time, length):
+    """Up a wall like a spider, hung out from it on its long arms, with its elbows and knees to the sides."""
+    begins(time)
+    phase = time / length
+    pose = Pose({"hips": -6, "torso": -12, "chest": -14, "shoulders": -4, "neck": 22 + wave(phase * 2 - 0.2, 3),
+                 "neck_upper": 2 + wave(phase * 2 - 0.25, 3), "head": -8 + wave(phase * 2 - 0.3, 3)},
+                drop=HIP_HEIGHT - 28 - wave(phase * 2, 1), shift=-7)
+    pose.turn("hips", roll=wave(phase, 5))
+    pose.turn("torso", yaw=wave(phase + 0.25, 5), roll=wave(phase, -7))
+    pose.turn("chest", roll=wave(phase, 5))
+    pose.turn("head", roll=wave(phase + 0.1, 5))
+    pose.jaws(8 + wave(phase * 2, 3))
+    for side, s in SIDES.items():
+        own, out = phase + (0 if side == "l" else 0.5), -s
+        y, lift = stroke(own, 22, 2, 0.58)
+        pose.tread(side, (out * 11, y, SOLE - WALL + 5 * lift), (out * 0.2, -1, -0.5), (out * 0.3, 1, 0), (0, 0, -1),
+                   (0, 0, out))
+        y, lift = stroke(own + 0.5, 77, 57, 0.58)
+        pose.hold(side, (out * 13, y, 0.6 - WALL + 5 * lift), (0, 0.5, -1), (out * 0.12, 1, -0.2), (out, 0, 0),
+                  (0, -out, -out))
     return pose
 
 
@@ -595,13 +751,14 @@ def screech(time, length):
 UPPER_BODY = tuple(bone for bone in TILTS
                    if bone not in ("root", "hips") and not bone.startswith(("leg", "foot", "toes")))
 WHOLE_BODY = tuple(bone for bone in TILTS if bone != "root")
-# At the default speed of 9.5 blocks a second, feet on the ground stay put in run and flee. Walk is
-# slower than that, as it is meant for a stalk.
+# Each way of moving is made for one speed, at which feet on the ground or the wall stay put. The game has to know them,
+# so they are in ScreecherGait.java, and ScreecherAssetsTest.java compares the two.
 # Each animation with its length in seconds, whether it loops, and the bones that it moves.
 CYCLES = {
     "idle": (idle, 6.0, True, WHOLE_BODY), "walk": (walk, 1.2, True, WHOLE_BODY), "run": (run, 0.6, True, WHOLE_BODY),
     "flee": (flee, 0.5, True, WHOLE_BODY), "attack": (attack, 0.8, False, UPPER_BODY),
-    "screech": (screech, 2.2, False, UPPER_BODY),
+    "screech": (screech, 2.2, False, UPPER_BODY), "stoop": (stoop, 0.8, True, WHOLE_BODY),
+    "crawl": (crawl, 0.5, True, WHOLE_BODY), "climb": (climb, 0.8, True, WHOLE_BODY),
 }
 
 
@@ -617,13 +774,9 @@ def main():
     write_json(GEOMETRY, GEOMETRY_DATA)
     write_json(ANIMATIONS, animate(CYCLES))
     painter = ScreecherPainter(GEOMETRY_DATA, SHAPE, FACES)
-    VARIANT_TEXTURES.mkdir(parents=True, exist_ok=True)
-    TEXTURE.parent.mkdir(parents=True, exist_ok=True)
+    TEXTURES.mkdir(parents=True, exist_ok=True)
     for name, colors in VARIANTS.items():
-        image = painter.paint(colors)
-        image.save(VARIANT_TEXTURES / f"{name}.png", optimize=True)
-        if name == VARIANT:
-            image.save(TEXTURE, optimize=True)
+        painter.paint(colors).save(TEXTURES / f"screecher_{name}.png", optimize=True)
 
 
 if __name__ == "__main__":

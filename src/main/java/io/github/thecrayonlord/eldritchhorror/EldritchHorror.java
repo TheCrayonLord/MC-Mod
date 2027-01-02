@@ -5,6 +5,7 @@ import io.github.thecrayonlord.eldritchhorror.command.EldritchCommand;
 import io.github.thecrayonlord.eldritchhorror.core.ConfigIO;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
+import io.github.thecrayonlord.eldritchhorror.entity.ScreecherPart;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.net.BoatHoldPayload;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
@@ -52,6 +53,7 @@ public class EldritchHorror implements ModInitializer {
 		ModItems.register();
 		WardingLanterns.register();
 		ModEntities.register();
+		ScreecherPart.register();
 		PhantomPayload.register();
 		StrangerPayload.register();
 		BoatHoldPayload.register();

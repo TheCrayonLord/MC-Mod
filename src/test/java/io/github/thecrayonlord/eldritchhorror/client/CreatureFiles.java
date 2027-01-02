@@ -130,6 +130,11 @@ final class CreatureFiles {
 		}
 	}
 
+	/** How long an animation is, in seconds. */
+	static double length(ActorAnimation animation) {
+		return animation.animLength();
+	}
+
 	/** How far a bone is turned and moved from how it rests, as the files give it. */
 	record Change(Vec3 turn, Vec3 move) {
 		static final Change NONE = new Change(Vec3.ZERO, Vec3.ZERO);

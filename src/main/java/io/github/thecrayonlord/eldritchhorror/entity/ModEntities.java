@@ -13,6 +13,8 @@ import net.minecraft.world.entity.MobCategory;
 public final class ModEntities {
 	private static final ResourceKey<EntityType<?>> SCREECHER_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
 			EldritchHorror.id("screecher"));
+	private static final ResourceKey<EntityType<?>> SCREECHER_PART_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
+			EldritchHorror.id("screecher_part"));
 	private static final ResourceKey<EntityType<?>> STRANGER_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
 			EldritchHorror.id("stranger"));
 	private static final ResourceKey<EntityType<?>> NIGHT_GAUNT_KEY = ResourceKey.create(Registries.ENTITY_TYPE,
@@ -37,6 +39,18 @@ public final class ModEntities {
 					.noLootTable()
 					.notInPeaceful()
 					.build(SCREECHER_KEY));
+
+	/** Its size is set as it is placed. Each side places it by itself, so that no moves are sent. Seen from as far as its owner. */
+	public static final EntityType<ScreecherPart> SCREECHER_PART = Registry.register(BuiltInRegistries.ENTITY_TYPE,
+			SCREECHER_PART_KEY, EntityType.Builder.<ScreecherPart>of(ScreecherPart::new, MobCategory.MISC)
+					.sized(0.9F, 1.0F)
+					.clientTrackingRange(10)
+					.updateInterval(Integer.MAX_VALUE)
+					.fireImmune()
+					.noSave()
+					.noSummon()
+					.noLootTable()
+					.build(SCREECHER_PART_KEY));
 
 	/** Only ever made by a client, to show its player. So it is never saved, and no command can summon it. */
 	public static final EntityType<StrangerEntity> STRANGER = Registry.register(BuiltInRegistries.ENTITY_TYPE,

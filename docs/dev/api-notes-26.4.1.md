@@ -156,11 +156,12 @@ Read the diff. The remaining constants are the tick interval and the audibility 
 - **GeckoLib 5.6:** package `com.geckolib`. The entity implements `com.geckolib.animatable.GeoEntity`, with
   `registerControllers(AnimatableManager.ControllerRegistrar)` and `getAnimatableInstanceCache()` from
   `GeckoLibUtil.createInstanceCache(this)`. Handlers take an `AnimationTest` and return a `PlayState`.
-  - Controller `movement` loops `idle`, `walk`, `run`, `flee`, chosen from movement, `isLeaving()` and `isAggressive()`
-    (both synced). Controller `action` plays `attack` and `screech`, set off by the server with `triggerAnim`.
+  - Controller `movement` loops `idle`, `walk`, `run`, `flee`, `stoop`, `crawl` and `climb`, chosen by
+    `ScreecherGait` from posture, climbing, `isLeaving()` and speed. Controller `action` plays `attack` and `screech`, set
+    off by the server with `triggerAnim`.
   - Renderer (client source set): extend `com.geckolib.renderer.GeoEntityRenderer<ScreecherEntity, R>`, whose constructor
     takes `(context, entityType)` or `(context, geoModel)`. `DefaultedEntityGeoModel(entityType)` resolves model and
-    animation ids to `eldritchhorror:entity/screecher` and the texture to `textures/entity/screecher.png`. Not tried.
+    animation ids to `eldritchhorror:entity/screecher`. `ScreecherModel` picks the texture by its colour.
   - Do not call `triggerAnimation` on a controller on the server; it uses client classes. `triggerAnim` is safe.
 - **Tests:** use environment `eldritchhorror-gametest:screecher_night`. Test players join in creative and cannot be hurt
   until `player.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket())`; see `joinPrey`. Their immunity

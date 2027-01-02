@@ -14,8 +14,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Finds the screecher's files by its id: {@code geckolib/models/entity/screecher.geo.json} and
  * {@code geckolib/animations/entity/screecher.animation.json}, written by {@code tools/make_screecher_assets.py}.
- * The texture is that of its colour, such as {@code textures/entity/screecher_ash_black.png}. For now all three are
- * copies of the one that the script writes, {@code screecher.png}.
+ * The texture is that of its colour, such as {@code textures/entity/screecher_ash_black.png}, from the same script.
  */
 public class ScreecherModel extends DefaultedEntityGeoModel<ScreecherEntity> {
 	private static final DataTicket<ScreecherColour> COLOUR = DataTickets.create("eldritchhorror_screecher_colour",

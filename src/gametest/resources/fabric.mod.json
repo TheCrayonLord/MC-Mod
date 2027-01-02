@@ -18,6 +18,7 @@
 			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherCrawlGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherClimbGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherFireGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherPartGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.ScreecherDirectorGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.PhantomGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.LandsGameTest",
