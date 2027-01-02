@@ -3,6 +3,7 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.ENVIRONMENT;
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.HEAD;
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.MIDNIGHT;
+import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.SKINS;
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.TICKS_PER_SECOND;
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.actions;
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.assertFreshCountdown;
@@ -323,14 +324,16 @@ public class StrangerWindowGameTest {
 		BlockState lowerHalf = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
 		withHut(helper, hut -> {
 			setSanity(hut.scene, EldritchHorror.config().sanity().tier2Below() - 1);
-			for (BlockState opening : List.of(Blocks.AIR.defaultBlockState(), upperHalf, lowerHalf)) {
-				hut.appear();
-				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while the wall above the glass is whole");
-				hut.set(hut.window().above(), opening);
-				helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent with " + opening + " above");
-				hut.assertNone("with " + opening + " above the glass");
-				hut.set(hut.window().above(), Blocks.STONE);
-			}
+			SKINS.forEach((biome, form) -> hut.scene.inBiome(biome, () -> {
+				for (BlockState opening : List.of(Blocks.AIR.defaultBlockState(), upperHalf, lowerHalf)) {
+					helper.assertValueEqual(StrangerForm.values()[hut.appear().form()], form, "form");
+					helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while the wall above the glass is whole");
+					hut.set(hut.window().above(), opening);
+					helper.assertValueEqual(hut.scene.pass(1), List.of(StrangerPayload.GONE), "sent with " + opening + " above");
+					hut.assertNone("with " + opening + " above the glass");
+					hut.set(hut.window().above(), Blocks.STONE);
+				}
+			}));
 		});
 	}
 
@@ -400,20 +403,25 @@ public class StrangerWindowGameTest {
 		HorrorConfig c = EldritchHorror.config();
 		withHut(helper, hut -> {
 			BlockPos aboveItsShoulders = hut.outside().above(2);
-			setSanity(hut.scene, c.sanity().tier2Below() - 1);
-			StrangerPayload seen = hut.appear();
-			helper.assertValueEqual(StrangerForm.values()[seen.form()], StrangerForm.TALL_PALE, "form");
-			helper.assertFalse(StrangerCover.canSee(hut.scene.player(), seen.peek(), StrangerForm.TALL_PALE.height() - 0.2),
-					"its head should be out of sight");
-			helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while they look at it");
-			StrangerDirector.end(hut.scene.player());
+			SKINS.forEach((biome, form) -> hut.scene.inBiome(biome, () -> {
+				setSanity(hut.scene, c.sanity().tier2Below() - 1);
+				StrangerPayload seen = hut.appear();
+				helper.assertValueEqual(StrangerForm.values()[seen.form()], form, "form");
+				helper.assertFalse(StrangerCover.canSee(hut.scene.player(), seen.peek(), form.height() - 0.2),
+						"its head should be out of sight");
+				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while they look at it");
+				StrangerDirector.end(hut.scene.player());
 
-			// Glass, as anything else would keep the sky from the spot.
-			hut.set(aboveItsShoulders, Blocks.GLASS);
-			hut.settleLight();
-			hut.assertNone("in its tall form where there is room for two blocks only");
-			setSanity(hut.scene, c.sanity().sanityMax());
-			hut.appear();
+				// Glass, as anything else would keep the sky from the spot.
+				hut.set(aboveItsShoulders, Blocks.GLASS);
+				hut.settleLight();
+				hut.assertNone("as " + form + " where there is room for two blocks only");
+				setSanity(hut.scene, c.sanity().sanityMax());
+				hut.appear();
+				StrangerDirector.end(hut.scene.player());
+				hut.set(aboveItsShoulders, Blocks.AIR);
+				hut.settleLight();
+			}));
 		});
 	}
 

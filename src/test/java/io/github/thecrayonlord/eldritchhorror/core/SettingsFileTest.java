@@ -1,6 +1,5 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -33,6 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class SettingsFileTest {
 	private static final int SETTINGS_OF_STEP_3 = 183;
+	private static final int SETTINGS = SETTINGS_OF_STEP_3 + 1;
 	/** Java allows a constructor 255, and every later setting needs one or two. */
 	private static final int MAX_SLOTS = 200;
 	private static final Gson GSON = new Gson();
@@ -73,15 +73,6 @@ class SettingsFileTest {
 		return PRETTY.toJson(old);
 	}
 
-	/** Only until a setting is added. {@link #oldKeysKeepTheirOrderAndValues} holds after that too. */
-	@Test
-	void defaultsAreWrittenAsBefore() throws IOException {
-		Path file = dir.resolve("eldritchhorror.json");
-		ConfigIO.load(file, warnings::add);
-		assertArrayEquals(resource("settings-step-3.json"), Files.readAllBytes(file));
-		assertEquals(List.of(), warnings);
-	}
-
 	@Test
 	void oldKeysKeepTheirOrderAndValues() throws IOException {
 		assertEquals(SETTINGS_OF_STEP_3, stepThreeDefaults().size());
@@ -92,8 +83,8 @@ class SettingsFileTest {
 	void everySettingHasOneKey() {
 		List<String> written = List.copyOf(GSON.toJsonTree(HorrorConfig.defaults()).getAsJsonObject().keySet());
 		assertEquals(written, List.copyOf(SettingsFile.keys().keySet()));
-		assertEquals(SETTINGS_OF_STEP_3, written.size());
-		assertEquals(SETTINGS_OF_STEP_3, Arrays.stream(HorrorConfig.class.getRecordComponents())
+		assertEquals(SETTINGS, written.size());
+		assertEquals(SETTINGS, Arrays.stream(HorrorConfig.class.getRecordComponents())
 				.mapToInt(group -> group.getType().getRecordComponents().length).sum());
 	}
 

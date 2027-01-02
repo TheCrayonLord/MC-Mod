@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Finds the files of the form that the stranger has taken, such as
- * {@code geckolib/models/entity/stranger_tall_pale.geo.json} and {@code textures/entity/stranger_tall_pale.png}.
+ * {@code geckolib/models/entity/stranger_mourner.geo.json} and {@code textures/entity/stranger_mourner.png}.
  * The forms share {@code geckolib/animations/entity/stranger.animation.json}. All of them are written by
  * {@code tools/make_stranger_assets.py}.
  */

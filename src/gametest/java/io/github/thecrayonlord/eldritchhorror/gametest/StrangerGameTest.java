@@ -13,17 +13,25 @@ import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.setS
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.startVisit;
 import static io.github.thecrayonlord.eldritchhorror.gametest.StrangerScene.withPlayer;
 
+import com.mojang.authlib.GameProfile;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.StrangerForm;
+import io.github.thecrayonlord.eldritchhorror.core.StrangerPlace;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.net.StrangerPayload;
+import io.github.thecrayonlord.eldritchhorror.world.Lands;
+import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
+import io.github.thecrayonlord.eldritchhorror.world.Shoreline;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerCover;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import io.netty.buffer.Unpooled;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -32,6 +40,8 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.Entity;
@@ -39,9 +49,15 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -146,7 +162,7 @@ public class StrangerGameTest {
 		HorrorConfig c = EldritchHorror.config();
 		withWall(helper, scene -> {
 			setSanity(scene, c.sanity().tier2Below() - 1);
-			assertHalfHidden(scene, scene.appear(), StrangerForm.TALL_PALE);
+			assertHalfHidden(scene, scene.appear(), StrangerForm.STITCHED_HIDE);
 			scene.topOfWall(Blocks.AIR);
 			helper.assertValueEqual(scene.pass(1), List.of(StrangerPayload.GONE), "sent once the wall is too low");
 			assertNone(scene, "in its tall form behind a wall two blocks high");
@@ -550,10 +566,10 @@ public class StrangerGameTest {
 		HorrorConfig c = EldritchHorror.config();
 		withWall(helper, scene -> {
 			assertForm(scene, NOON, c.sanity().sanityMax(), StrangerForm.HAT_AND_COAT);
-			assertForm(scene, NOON, c.sanity().tier2Below() - 1, StrangerForm.TALL_PALE);
+			assertForm(scene, NOON, c.sanity().tier2Below() - 1, StrangerForm.STITCHED_HIDE);
 			assertForm(scene, DUSK, c.sanity().sanityMax(), StrangerForm.ALMOST_VILLAGER);
-			assertForm(scene, DUSK + c.stranger().duskTicks(), c.sanity().sanityMax(), StrangerForm.TALL_PALE);
-			assertForm(scene, MIDNIGHT, c.sanity().sanityMax(), StrangerForm.TALL_PALE);
+			assertForm(scene, DUSK + c.stranger().duskTicks(), c.sanity().sanityMax(), StrangerForm.STITCHED_HIDE);
+			assertForm(scene, MIDNIGHT, c.sanity().sanityMax(), StrangerForm.STITCHED_HIDE);
 		});
 	}
 
@@ -585,6 +601,188 @@ public class StrangerGameTest {
 		});
 	}
 
+	/** Blocks that a test changes round the player, counted from the one that the player stands in. */
+	private record Land(StrangerScene scene, Map<BlockPos, BlockState> before) {
+		private static final int GROUND = -1;
+
+		void fill(BlockPos from, BlockPos to, Block block) {
+			BlockPos feet = BlockPos.containing(scene.start());
+			BlockPos.betweenClosedStream(feet.offset(from), feet.offset(to)).map(BlockPos::immutable).forEach(pos -> {
+				before.putIfAbsent(pos, scene.level().getBlockState(pos));
+				scene.level().setBlockAndUpdate(pos, block.defaultBlockState());
+			});
+		}
+
+		/** Water one block deep, level with the ground. */
+		void dig(int x0, int z0, int x1, int z1) {
+			fill(new BlockPos(x0, GROUND, z0), new BlockPos(x1, GROUND, z1), Blocks.WATER);
+		}
+
+		void restore() {
+			before.forEach(scene.level()::setBlockAndUpdate);
+			before.clear();
+		}
+
+		/** Digs this water, says whether it makes the place one by the water, and fills it up again. */
+		void assertWater(boolean expected, String what, int x0, int z0, int x1, int z1) {
+			dig(x0, z0, x1, z1);
+			assertPlace(expected ? StrangerPlace.WATER : StrangerPlace.ELSEWHERE, what);
+			restore();
+		}
+
+		void assertPlace(StrangerPlace place, String what) {
+			scene.helper().assertValueEqual(Lands.strangerPlace(scene.player(), EldritchHorror.config()), place, what);
+		}
+	}
+
+	private static void withLand(GameTestHelper helper, Consumer<Land> body) {
+		withWall(helper, scene -> {
+			Land land = new Land(scene, new LinkedHashMap<>());
+			float rain = scene.level().getRainLevel(1);
+			try {
+				scene.level().setRainLevel(0);
+				body.accept(land);
+			} finally {
+				scene.level().setRainLevel(rain);
+				land.restore();
+			}
+		});
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void eachSkinHasItsPlace(GameTestHelper helper) {
+		withLand(helper, land -> {
+			StrangerScene scene = land.scene();
+			assertSkin(scene, Biomes.PLAINS, StrangerForm.STITCHED_HIDE);
+			assertSkin(scene, Biomes.SWAMP, StrangerForm.MOURNER);
+			assertSkin(scene, Biomes.MANGROVE_SWAMP, StrangerForm.MOURNER);
+			assertSkin(scene, Biomes.FOREST, StrangerForm.BRANCH_CROWN);
+			assertSkin(scene, Biomes.TAIGA, StrangerForm.BRANCH_CROWN);
+
+			land.dig(-10, 6, 10, 16);
+			assertSkin(scene, Biomes.PLAINS, StrangerForm.MOURNER);
+			assertForm(scene, NOON, EldritchHorror.config().sanity().sanityMax(), StrangerForm.HAT_AND_COAT);
+			land.restore();
+			land.dig(4, 4, 6, 6);
+			assertSkin(scene, Biomes.FOREST, StrangerForm.MOURNER);
+			land.restore();
+
+			scene.level().setRainLevel(1);
+			assertSkin(scene, Biomes.PLAINS, StrangerForm.MOURNER);
+			assertSkin(scene, Biomes.FOREST, StrangerForm.MOURNER);
+			assertSkin(scene, Biomes.SNOWY_PLAINS, StrangerForm.STITCHED_HIDE);
+			assertSkin(scene, Biomes.SNOWY_TAIGA, StrangerForm.BRANCH_CROWN);
+			assertSkin(scene, Biomes.DESERT, StrangerForm.STITCHED_HIDE);
+			scene.level().setRainLevel(0);
+			assertSkin(scene, Biomes.PLAINS, StrangerForm.STITCHED_HIDE);
+		});
+	}
+
+	/** The form at midnight, while the land round the player is of this kind. */
+	private static void assertSkin(StrangerScene scene, ResourceKey<Biome> biome, StrangerForm form) {
+		scene.inBiome(biome, () -> {
+			scene.helper().setTime(MIDNIGHT);
+			scene.helper().assertValueEqual(StrangerForm.values()[scene.appear().form()], form,
+					"skin in " + biome.identifier() + " with rain at " + scene.level().getRainLevel(1));
+			StrangerDirector.end(scene.player());
+		});
+	}
+
+	/** Rain on the roof still brings the one that it drips from. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void rainCountsIndoors(GameTestHelper helper) {
+		withLand(helper, land -> land.scene().inBiome(Biomes.PLAINS, () -> {
+			land.fill(new BlockPos(-1, 3, -1), new BlockPos(1, 3, 1), Blocks.STONE);
+			land.scene().level().setRainLevel(1);
+			land.assertPlace(StrangerPlace.WATER, "a roof in the rain");
+			land.scene().level().setRainLevel(0);
+			land.assertPlace(StrangerPlace.ELSEWHERE, "a roof with no rain");
+		}));
+	}
+
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void aPuddleIsNotWater(GameTestHelper helper) {
+		int reach = EldritchHorror.config().stranger().waterDistance();
+		withLand(helper, land -> {
+			land.assertPlace(StrangerPlace.ELSEWHERE, "dry land");
+			land.assertWater(false, "one block of water", 3, 3, 3, 3);
+			land.assertWater(false, "a pool 2 by 2", 3, 3, 4, 4);
+			land.assertWater(false, "a ditch 2 wide", -8, 3, 8, 4);
+			land.assertWater(true, "a pool 3 by 3", 3, 3, 5, 5);
+			land.assertWater(true, "a pool whose near edge is just within reach", -1, reach - 1, 1, reach + 1);
+			land.assertWater(false, "a pool just beyond reach", -1, reach + 1, 1, reach + 3);
+
+			land.dig(3, 3, 5, 5);
+			land.fill(new BlockPos(4, Land.GROUND, 4), new BlockPos(4, Land.GROUND, 4), Blocks.STONE);
+			land.assertPlace(StrangerPlace.ELSEWHERE, "a ditch round a stone");
+			land.restore();
+
+			land.dig(3, 3, 5, 5);
+			land.fill(new BlockPos(3, 3, 3), new BlockPos(5, 3, 5), Blocks.STONE);
+			land.assertPlace(StrangerPlace.ELSEWHERE, "a pool under a roof");
+		});
+	}
+
+	/** One chunk of land with none loaded round it, and water at its edge that would go on beyond. */
+	@GameTest
+	public void placeIsJudgedWithoutLoadingLand(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		ChunkPos chunk = ChunkPos.containing(helper.absolutePos(BlockPos.ZERO).offset(320_000, 0, 320_000));
+		level.getChunk(chunk.x(), chunk.z());
+		int ground = level.getHeight(Heightmap.Types.WORLD_SURFACE, chunk.getMinBlockX(), chunk.getMinBlockZ()) - 1;
+		BlockPos corner = new BlockPos(chunk.getMinBlockX(), ground, chunk.getMinBlockZ());
+		ServerPlayer player = (ServerPlayer) helper.makeMockServerPlayer(GameType.SURVIVAL);
+		player.setPos(Vec3.atBottomCenterOf(corner.offset(5, 1, 8)));
+		Map<BlockPos, BlockState> before = new LinkedHashMap<>();
+		try {
+			for (int width = 2; width <= 3; width++) {
+				for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(width - 1, 0, 15))) {
+					before.putIfAbsent(pos.immutable(), level.getBlockState(pos));
+					setQuietly(level, pos, Blocks.WATER.defaultBlockState());
+				}
+				boolean wide = width == 3;
+				helper.assertTrue(Shoreline.isPoolNear(level, player.position(), 12, 3) == wide,
+						width + " blocks of water at the edge should " + (wide ? "" : "not ") + "count");
+				StrangerPlace place = Lands.strangerPlace(player, EldritchHorror.config());
+				helper.assertTrue((place == StrangerPlace.WATER) == wide, "nor make it " + place);
+			}
+			ChunkPos.rangeClosed(chunk, 3).filter(other -> !other.equals(chunk)).forEach(other -> helper.assertFalse(
+					level.hasChunk(other.x(), other.z()), "asking should not load " + other + " by " + chunk));
+		} finally {
+			before.forEach((pos, state) -> setQuietly(level, pos, state));
+		}
+		helper.succeed();
+	}
+
+	/** Without these, the game itself would look at the blocks beyond the edge. */
+	private static void setQuietly(ServerLevel level, BlockPos pos, BlockState state) {
+		level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE);
+	}
+
+	/** Two friends side by side, of whom one has lost more sanity. */
+	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
+	public void onlyTheWatchedPlayerIsSentTheForm(GameTestHelper helper) {
+		double low = EldritchHorror.config().sanity().tier2Below() - 1;
+		withWall(helper, scene -> scene.inBiome(Biomes.FOREST, () -> {
+			ServerPlayer friend = TestPlayers.join(helper, new GameProfile(UUID.randomUUID(), "friend"));
+			try {
+				friend.snapTo(scene.start().x + 1, scene.start().y, scene.start().z, 0, 0);
+				PlayerHorror.set(friend, PlayerHorror.get(friend).withSanity(low));
+				TestPlayers.takeStrangersSentTo(friend);
+				assertHalfHidden(scene, scene.appear(), StrangerForm.HAT_AND_COAT);
+				helper.assertValueEqual(TestPlayers.takeStrangersSentTo(friend), List.of(), "sent to the friend");
+
+				helper.assertTrue(StrangerDirector.appear(friend), "it should appear to the friend too");
+				List<StrangerPayload> sent = TestPlayers.takeStrangersSentTo(friend);
+				helper.assertValueEqual(sent.size(), 1, "messages to the friend");
+				helper.assertValueEqual(StrangerForm.values()[sent.getFirst().form()], StrangerForm.BRANCH_CROWN, "form");
+				helper.assertValueEqual(TestPlayers.takeStrangersSentTo(scene.player()), List.of(), "sent to the first");
+			} finally {
+				TestPlayers.leave(friend);
+			}
+		}));
+	}
+
 	@GameTest
 	public void tornPageShowsItsLine(GameTestHelper helper) {
 		helper.assertValueEqual(ModItems.TORN_PAGE.getDefaultMaxStackSize(), 1, "largest stack");
@@ -603,7 +801,7 @@ public class StrangerGameTest {
 	@GameTest
 	public void strangerSurvivesTheConnection(GameTestHelper helper) {
 		StrangerPayload sent = new StrangerPayload(StrangerPayload.SLIP, new Vec3(-1000.4, 64, 2000.5),
-				new Vec3(-1000.5, 64, 2001.1), -123.5F, StrangerForm.TALL_PALE.ordinal(), 30);
+				new Vec3(-1000.5, 64, 2001.1), -123.5F, StrangerForm.STITCHED_HIDE.ordinal(), 30);
 		RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
 		StrangerPayload.CODEC.encode(buffer, sent);
 		helper.assertValueEqual(StrangerPayload.CODEC.decode(buffer), sent, "what arrives");

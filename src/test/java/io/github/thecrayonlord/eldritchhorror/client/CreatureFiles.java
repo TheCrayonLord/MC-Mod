@@ -89,25 +89,42 @@ final class CreatureFiles {
 	}
 
 	static void assertEveryFaceHasItsOwnPaintedPart(GeometryDefinition geometry, BufferedImage texture) {
+		assertEveryFaceHasItsOwnPaintedPart(geometry, texture, cube -> false);
+	}
+
+	/**
+	 * Of a torn cube, a face may be clear in places, but no more than half of it, unless it is an edge of one pixel. A
+	 * torn cube may also lack a face.
+	 */
+	static void assertEveryFaceHasItsOwnPaintedPart(GeometryDefinition geometry, BufferedImage texture,
+			Predicate<GeometryCube> torn) {
 		String[][] owners = new String[texture.getHeight()][texture.getWidth()];
 		for (GeometryBone bone : geometry.bones()) {
 			for (int number = 0; number < cubes(bone).length; number++) {
+				GeometryCube cube = cubes(bone)[number];
 				for (Direction face : Direction.values()) {
 					String owner = bone.name() + " cube " + number + " " + face;
-					GeometryUvMappingDetails uv = cubes(bone)[number].uv().uvFaceMapping().orElseThrow().fromDirection(face);
+					GeometryUvMappingDetails uv = cube.uv().uvFaceMapping().orElseThrow().fromDirection(face);
+					if (uv == null && torn.test(cube)) {
+						continue;
+					}
 					int left = (int) uv.uv().u();
 					int top = (int) uv.uv().v();
 					int right = left + (int) uv.uvSize().u();
 					int bottom = top + (int) uv.uvSize().v();
 					assertTrue(left >= 0 && top >= 0 && left < right && top < bottom
 							&& right <= texture.getWidth() && bottom <= texture.getHeight(), owner + " is off the texture");
+					int clear = 0;
 					for (int y = top; y < bottom; y++) {
 						for (int x = left; x < right; x++) {
 							assertEquals(null, owners[y][x], owner + " overlaps another");
-							assertEquals(0xFF, texture.getRGB(x, y) >>> 24, owner + " is not painted");
+							int alpha = texture.getRGB(x, y) >>> 24;
+							assertTrue(alpha == 0xFF || alpha == 0 && torn.test(cube), owner + " is not painted");
+							clear += alpha == 0 ? 1 : 0;
 							owners[y][x] = owner;
 						}
 					}
+					assertTrue(right - left == 1 || 2 * clear <= (right - left) * (bottom - top), owner + " is mostly clear");
 				}
 			}
 		}

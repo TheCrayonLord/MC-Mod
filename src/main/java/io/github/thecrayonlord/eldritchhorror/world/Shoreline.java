@@ -91,6 +91,34 @@ public final class Shoreline {
 		return Optional.ofNullable(nearest);
 	}
 
+	/**
+	 * Whether there is surface water, however shallow, within this distance that is part of a level square this wide.
+	 * The rest of the square may be farther off.
+	 */
+	public static boolean isPoolNear(ServerLevel level, Vec3 pos, int distance, int width) {
+		BlockPos center = BlockPos.containing(pos);
+		for (BlockPos column : BlockPos.betweenClosed(center.offset(-distance, 0, -distance),
+				center.offset(distance, 0, distance))) {
+			Optional<BlockPos> surface = surfaceWaterAt(level, column);
+			if (surface.isPresent() && Vec3.atCenterOf(surface.get()).closerThan(pos, distance)
+					&& isPartOfPool(level, surface.get(), width)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether some square this wide with this block in it is all surface water. */
+	private static boolean isPartOfPool(ServerLevel level, BlockPos surface, int width) {
+		for (BlockPos corner : BlockPos.betweenClosed(surface.offset(1 - width, 0, 1 - width), surface)) {
+			if (BlockPos.betweenClosedStream(corner, corner.offset(width - 1, 0, width - 1))
+					.allMatch(pos -> isSurfaceWater(level, pos))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** The surface right over this place, where that is water open to the sky and at least two blocks deep. */
 	public static Optional<BlockPos> surfaceOver(ServerLevel level, BlockPos pos) {
 		return surfaceWaterAt(level, pos).filter(surface -> isDeep(level, surface));
