@@ -253,6 +253,11 @@ final class KrakenScene {
 	 * there, as their client does, if their weapon is ready. False if that is not what they aim at.
 	 */
 	boolean aimAndStrike(ServerPlayer striker, Entity tentacle) {
+		return aimAndStrike(striker, tentacle, striker.getAttackStrengthScale(0) >= 1);
+	}
+
+	/** As the other, but says itself whether they strike, however little their weapon is ready. */
+	boolean aimAndStrike(ServerPlayer striker, Entity tentacle, boolean strikes) {
 		AABB box = tentacle.getBoundingBox();
 		Vec3 eye = striker.getEyePosition();
 		Vec3 way = new Vec3(tentacle.getX(), Math.clamp(eye.y, box.minY, box.maxY), tentacle.getZ()).subtract(eye);
@@ -267,7 +272,7 @@ final class KrakenScene {
 		if (hit == null || hit.getEntity() != tentacle) {
 			return false;
 		}
-		if (striker.getAttackStrengthScale(0) >= 1) {
+		if (strikes) {
 			striker.connection.handleAttack(new ServerboundAttackPacket(hit.getEntity().getId()));
 		}
 		return true;

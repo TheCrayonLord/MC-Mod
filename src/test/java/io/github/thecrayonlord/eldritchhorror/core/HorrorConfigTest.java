@@ -197,9 +197,9 @@ class HorrorConfigTest {
 		assertEquals(24, c.krakenSilhouetteDepth());
 		assertEquals(6, c.wardingFloatRadius());
 		assertEquals(20, c.wardingFloatMinutes());
-		assertEquals(350, c.krakenHealth());
-		assertEquals(0.25, c.krakenGuardedFactor());
-		assertEquals(15, c.krakenExposedSeconds());
+		assertEquals(430, c.krakenHealth());
+		assertEquals(0.15, c.krakenGuardedFactor());
+		assertEquals(20, c.krakenExposedSeconds());
 		assertEquals(2, c.krakenInkMin());
 		assertEquals(4, c.krakenInkMax());
 		assertEquals(4, c.krakenKillTendonMin());

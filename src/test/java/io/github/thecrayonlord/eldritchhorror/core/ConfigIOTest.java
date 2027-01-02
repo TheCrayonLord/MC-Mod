@@ -116,7 +116,7 @@ class ConfigIOTest {
 		HorrorConfig config = load(json.toString());
 		assertEquals(3, config.krakenBiteDamage());
 		assertEquals(20, config.wardingFloatMinutes());
-		assertEquals(350, config.krakenHealth());
+		assertEquals(430, config.krakenHealth());
 		assertEquals(5, config.krakenKillQuietDays());
 		assertEquals(List.of(), warnings);
 	}

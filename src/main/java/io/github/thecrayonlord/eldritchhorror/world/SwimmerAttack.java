@@ -341,11 +341,8 @@ public final class SwimmerAttack implements KrakenVisit {
 			tentacle.sink();
 		}
 		shade.open(0);
-		if (!partOfAnother && state.end() != End.CUT) {
+		if (!partOfAnother && !(state.end() == End.CUT && KrakenExposed.begin(level, shade, c))) {
 			shade.sink();
-		} else if (!partOfAnother) {
-			// Else the body is left where it is. It sinks away by itself a moment later.
-			KrakenExposed.begin(level, shade, c);
 		}
 		tell(SwimmerHoldPayload.FREE);
 	}

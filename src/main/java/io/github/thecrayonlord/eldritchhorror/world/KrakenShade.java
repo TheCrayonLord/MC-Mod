@@ -126,7 +126,8 @@ final class KrakenShade {
 			shadow = ModEntities.KRAKEN_SHADOW.create(level, EntitySpawnReason.EVENT);
 			if (shadow != null) {
 				shadow.snapTo(place, yaw, 0);
-				shadow.whenStruck(life::strike);
+				KrakenShadowEntity body = shadow;
+				shadow.whenStruck((source, damage) -> life.strike(source, damage, body.tickCount));
 				level.addFreshEntity(shadow);
 				KrakenAttack.playRumble(level, place);
 			}

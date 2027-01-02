@@ -29,6 +29,8 @@ final class KrakenLife {
 	private @Nullable ServerPlayer killer;
 	/** For how many ticks each of those whom it can bite has been within its reach. */
 	private final Map<UUID, Integer> ticksInReach = new HashMap<>();
+	/** The last blow that counted of each player who struck it, by hand or with what they shot or threw. */
+	private final Map<UUID, KrakenKill.Blow> blows = new HashMap<>();
 	/** For how many more ticks it takes each of those who struck it by hand to be near enough. */
 	private final Map<UUID, Integer> strikers = new HashMap<>();
 
@@ -59,17 +61,27 @@ final class KrakenLife {
 		exposed = true;
 	}
 
-	/** To be called as its beak is hit. Only what a player does hurts it. */
-	boolean strike(DamageSource source, float damage) {
+	/**
+	 * To be called as its beak is hit. Only what a player does hurts it.
+	 *
+	 * @param now a count of ticks that runs on while the game does
+	 */
+	boolean strike(DamageSource source, float damage, int now) {
 		if (isDead() || damage <= 0 || !(source.getEntity() instanceof ServerPlayer p)) {
 			return false;
 		}
-		health = KrakenKill.healthAfter(health, damage, exposed, c);
-		if (health <= 0) {
-			killer = p;
-		}
 		if (source.isDirect()) {
 			strikers.put(p.getUUID(), KrakenGrab.biteTicks(c));
+		}
+		KrakenKill.Blow last = blows.getOrDefault(p.getUUID(), KrakenKill.Blow.NONE);
+		blows.put(p.getUUID(), KrakenKill.Blow.after(last, damage, now));
+		double counted = KrakenKill.Blow.counted(last, damage, now);
+		if (counted <= 0) {
+			return false;
+		}
+		health = KrakenKill.healthAfter(health, counted, exposed, c);
+		if (health <= 0) {
+			killer = p;
 		}
 		return true;
 	}
@@ -85,9 +97,9 @@ final class KrakenLife {
 			double reach = c.krakenBiteReach();
 			boolean near = struck != null
 					|| p.getBoundingBox().distanceToSqr(body.getBoundingBox()) <= reach * reach;
-			// Where there is less water it may lie right below the boat, whose riders it leaves to the tentacles.
-			boolean swims = p.isInWater() && !p.isPassenger();
-			if (!near || !swims || !p.isAlive() || p.isCreative() || p.isSpectator() || held.test(p)) {
+			// Where there is less water it may lie right below the boat. Its riders it leaves to the tentacles, until they strike it.
+			boolean fair = p.isInWater() && !p.isPassenger() || blows.containsKey(p.getUUID());
+			if (!near || !fair || !p.isAlive() || p.isCreative() || p.isSpectator() || held.test(p)) {
 				ticksInReach.remove(p.getUUID());
 				continue;
 			}

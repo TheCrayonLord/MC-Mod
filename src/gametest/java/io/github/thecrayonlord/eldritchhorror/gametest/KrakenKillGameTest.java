@@ -12,9 +12,13 @@ import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
+import io.github.thecrayonlord.eldritchhorror.world.KrakenVisit;
 import io.github.thecrayonlord.eldritchhorror.world.SwimmerAttack;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.Registries;
@@ -92,7 +96,7 @@ public class KrakenKillGameTest {
 			helper.assertValueEqual(sea.tentacles().size(), DEFAULTS.krakenTentacles(), "tentacles that rise");
 			helper.assertTrue(body(sea).isPickable() && body(sea).canBeHitByProjectile(), "now it can be aimed at");
 			helper.assertTrue(strike(sea, sea.player, 40), "now a blow should tell");
-			helper.assertValueEqual(health(sea), DEFAULTS.krakenHealth() - 10, "health after a guarded blow");
+			helper.assertValueEqual(health(sea), DEFAULTS.krakenHealth() - 6, "health after a guarded blow");
 			helper.assertValueEqual(body(sea).hurts(), 1, "how often it was seen to flinch");
 
 			var sources = sea.level.damageSources();
@@ -100,9 +104,10 @@ public class KrakenKillGameTest {
 					sources.explosion(null, null), sources.mobAttack(sea.tentacles().getFirst()))) {
 				helper.assertFalse(body(sea).hurtServer(sea.level, source, 50), "it should not be hurt by " + source);
 			}
+			sea.pass(10);
 			Arrow arrow = new Arrow(sea.level, sea.player, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
-			helper.assertTrue(body(sea).hurtServer(sea.level, sources.arrow(arrow, sea.player), 4), "an arrow should tell");
-			helper.assertValueEqual(health(sea), DEFAULTS.krakenHealth() - 11, "health after the arrow");
+			helper.assertTrue(body(sea).hurtServer(sea.level, sources.arrow(arrow, sea.player), 20), "an arrow should tell");
+			helper.assertValueEqual(health(sea), DEFAULTS.krakenHealth() - 9, "health after the arrow");
 		});
 	}
 
@@ -153,7 +158,7 @@ public class KrakenKillGameTest {
 			helper.assertTrue(striker.getHealth() < 20, "so should one who strikes it by hand from as far as they can");
 			helper.assertValueEqual(aside.getHealth(), 20F, "health of one who keeps off and does nothing");
 			helper.assertValueEqual(sea.player.getHealth(), 20F, "health of the one in the boat");
-			helper.assertTrue(health(sea) < DEFAULTS.krakenHealth(), "the blows should tell");
+			helper.assertTrue(body(sea).hurts() > 0, "the blows should tell");
 
 			cutAll(sea);
 			near.setHealth(20);
@@ -163,6 +168,23 @@ public class KrakenKillGameTest {
 				sea.tick();
 			}
 			helper.assertValueEqual(near.getHealth() + striker.getHealth(), 40F, "health while it is exposed");
+		});
+	}
+
+	/** In shallow water it lies right below the boat. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void bitesARiderOnlyOnceTheyHaveStruckIt(GameTestHelper helper) {
+		KrakenScene.run(helper, 9, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			ServerPlayer friend = sea.scene.join(sea.scene.start, 1);
+			sea.board(friend, boat);
+			sea.riseToTheSurface(StrangerScene.configWith("{\"krakenMinDepth\": 6, \"krakenBiteReach\": 4, \"krakenCrushSeconds\": 120}"));
+			sea.pass(3 * TICKS_PER_SECOND);
+			helper.assertValueEqual(sea.player.getHealth() + friend.getHealth(), 40F, "health of riders who leave it alone");
+			strike(sea, sea.player, 5);
+			sea.pass(3 * TICKS_PER_SECOND);
+			helper.assertTrue(sea.player.getHealth() < 20, "one who struck it should be bitten");
+			helper.assertValueEqual(friend.getHealth(), 20F, "health of the one beside them");
 		});
 	}
 
@@ -184,7 +206,7 @@ public class KrakenKillGameTest {
 			sea.tentacles().stream().skip(1).forEach(tentacle -> KrakenGameTest.cut(sea, tentacle));
 			sea.tick();
 			strike(sea, sea.player, 40);
-			helper.assertValueEqual(health(sea), DEFAULTS.krakenHealth() - 10, "health with one tentacle left");
+			helper.assertValueEqual(health(sea), DEFAULTS.krakenHealth() - 6, "health with one tentacle left");
 			cutAll(sea);
 			helper.assertTrue(KrakenDirector.graceLeft(sea.player) > 0, "the grace should begin at once");
 			assertExposedFor(sea, WINDOW);
@@ -197,7 +219,8 @@ public class KrakenKillGameTest {
 		GameTestHelper helper = sea.helper;
 		helper.assertTrue(body(sea).isExposed() && body(sea).opens() == 1, "it should be seen to be exposed");
 		int before = health(sea);
-		strike(sea, sea.player, 40);
+		ServerPlayer other = sea.scene.join(sea.scene.start.add(0, 0, 12), 1);
+		strike(sea, other, 40);
 		helper.assertValueEqual(health(sea), before - 40, "health after a blow that counts in full");
 		Vec3 at = body(sea).position();
 		sea.pass(ticks - 1);
@@ -224,6 +247,7 @@ public class KrakenKillGameTest {
 			cutAll(sea);
 			helper.assertTrue(KrakenDirector.visits(sea.level).isEmpty(), "it should be over at once");
 			helper.assertFalse(body(sea).isExposed(), "and not be exposed");
+			helper.assertFalse(body(sea).isStrikable() || strike(sea, sea.player, 5), "nor be there to be struck");
 			sea.assertNothingLeft("without that time");
 		});
 	}
@@ -245,10 +269,40 @@ public class KrakenKillGameTest {
 			sea.pass(30);
 			int before = health(sea);
 			strike(sea, sea.player, 40);
-			helper.assertValueEqual(health(sea), before - 10, "health while it holds on");
+			helper.assertValueEqual(health(sea), before - 6, "health while it holds on");
 			KrakenGameTest.cut(sea, holding);
 			sea.tick();
 			assertExposedFor(sea, WINDOW);
+		});
+	}
+
+	/** The boat is crushed already, and then the last one whom it held is lost to it in another way than by being cut free. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void cannotBeStruckOnceTheLastWhoJumpedIsGone(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			HorrorConfig c = StrangerScene.configWith("{\"krakenBiteDamage\": 1, \"krakenGraceSeconds\": 0}");
+			HorrorConfig notExposed = StrangerScene.configWith("{\"krakenBiteDamage\": 1, \"krakenGraceSeconds\": 0, \"krakenExposedSeconds\": 0}");
+			Map<String, Runnable> ends = new LinkedHashMap<>();
+			ends.put("carried off", () -> sea.player.teleportTo(sea.scene.start.x, sea.scene.start.y + 30, sea.scene.start.z));
+			ends.put("the game is frozen", () -> KrakenDirector.visits(sea.level).forEach(KrakenVisit::onFrozen));
+			ends.put("cut free", () -> KrakenGameTest.cut(sea, sea.tentacles().stream()
+					.filter(KrakenTentacleEntity::isForSwimmer).findFirst().orElseThrow()));
+			ends.put("eaten", () -> sea.player.kill(sea.level));
+			ends.forEach((how, end) -> {
+				AbstractBoat boat = sea.boatWithPlayer();
+				sea.riseToTheSurface(how.equals("cut free") ? notExposed : c);
+				sea.pass(20);
+				breatheWater(sea.player);
+				sea.player.stopRiding();
+				sea.swim(sea.player, 1.5, 0);
+				helper.assertTrue(sea.passUntil(20, boat::isRemoved), "the boat should be crushed");
+				helper.assertValueEqual(sea.attack().swimmers().size(), 1, "those who are held");
+				end.run();
+				sea.tick();
+				helper.assertTrue(KrakenDirector.visits(sea.level).isEmpty(), "it should be over once they are " + how);
+				helper.assertFalse(body(sea).isStrikable(), "and its beak not be there to strike once they are " + how);
+				sea.pass(200);
+			});
 		});
 	}
 
@@ -279,7 +333,7 @@ public class KrakenKillGameTest {
 			sea.riseToTheSurface(DEFAULTS);
 			sea.pass(6 * TICKS_PER_SECOND);
 			Vec3 beak = body(sea).position();
-			helper.assertTrue(strike(sea, diver, 4 * DEFAULTS.krakenHealth()), "the last blow");
+			helper.assertTrue(strike(sea, diver, 10 * DEFAULTS.krakenHealth()), "the last blow");
 			sea.tick();
 			helper.assertTrue(KrakenDirector.visits(sea.level).isEmpty(), "it should be over");
 			helper.assertTrue(body(sea).isDying() && !body(sea).isStrikable(), "it should be seen to die");
@@ -310,7 +364,7 @@ public class KrakenKillGameTest {
 			ServerPlayer diver = diver(sea, 7, -3, 7);
 			sea.riseToTheSurface(DEFAULTS);
 			sea.pass(6 * TICKS_PER_SECOND);
-			helper.assertTrue(strike(sea, diver, 4 * DEFAULTS.krakenHealth()), "the last blow");
+			helper.assertTrue(strike(sea, diver, 10 * DEFAULTS.krakenHealth()), "the last blow");
 			sea.tick();
 			// Nobody is there to pick them up.
 			sea.player.stopRiding();
@@ -356,7 +410,7 @@ public class KrakenKillGameTest {
 		KrakenScene.run(helper, DEEP, sea -> {
 			SwimmerAttack grab = sea.pull(DEFAULTS);
 			sea.pass(20);
-			strike(sea, sea.player, 4 * DEFAULTS.krakenHealth());
+			strike(sea, sea.player, 10 * DEFAULTS.krakenHealth());
 			sea.tick();
 			helper.assertTrue(grab.isOver(), "they should be free");
 			float health = sea.player.getHealth();
@@ -420,11 +474,12 @@ public class KrakenKillGameTest {
 			sea.riseToTheSurface(DEFAULTS);
 			strike(sea, sea.player, 30);
 			int full = DEFAULTS.krakenHealth();
-			helper.assertValueEqual(ask.get(), "The kraken near " + name + " has " + (full - 7) + " of " + full + " health",
-					"reply with one that lost 7.5");
+			helper.assertValueEqual(ask.get(), "The kraken near " + name + " has " + (full - 4) + " of " + full + " health",
+					"reply with one that lost 4.5");
+			sea.pass(10);
 			cutAll(sea);
 			strike(sea, sea.player, 30);
-			helper.assertValueEqual(ask.get(), "The kraken near " + name + " has " + (full - 37) + " of " + full + " health",
+			helper.assertValueEqual(ask.get(), "The kraken near " + name + " has " + (full - 34) + " of " + full + " health",
 					"reply while it is exposed");
 			KrakenDirector.end(sea.player);
 			sea.pass(40);
@@ -435,6 +490,78 @@ public class KrakenKillGameTest {
 	}
 
 	/* How tough it is, with the real time that a weapon takes to be ready again */
+
+	/** So much of its full damage counts as full, as the game's own reckoning falls short of it by a hair. */
+	private static final float FULL_CHARGE = 0.99F;
+
+	/** At the first moment at which the game gives a blow its full damage, which no player can do better than. */
+	private static boolean strikesAtFullCharge(KrakenScene sea, ServerPlayer p, Entity target) {
+		return sea.aimAndStrike(p, target, p.getAttackStrengthScale(0.5F) >= FULL_CHARGE);
+	}
+
+	/** The game gives a blow a fifth of its damage at least, and there is no limit to how fast a program clicks. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void clickingFasterDoesNotHurtItMore(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			for (ItemStack sword : List.of(new ItemStack(Items.IRON_SWORD),
+					enchanted(sea, Items.NETHERITE_SWORD, Enchantments.SHARPNESS, 5))) {
+				sea.pull(StrangerScene.configWith("""
+						{"krakenExposedSeconds": 120, "krakenHealth": 5000, "krakenGraceSeconds": 0, "krakenBiteDamage": 1}"""));
+				breatheWater(sea.player);
+				sea.pass(60);
+				cutAll(sea);
+				sea.player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+				sea.pass(20);
+				int full = lostIn(sea, () -> sea.player.getAttackStrengthScale(0.5F) >= FULL_CHARGE);
+				for (int each : new int[] {1, 2, 3, 5, 7, 9, 10}) {
+					sea.pass(20);
+					int[] ticks = {0};
+					int lost = lostIn(sea, () -> ticks[0]++ % each == 0);
+					LOGGER.info("Kraken lost {} to a blow every {} ticks, and {} to full ones, of {}", lost, each, full, sword);
+					helper.assertTrue(lost > 0 && lost <= full, lost + " lost to a blow every " + each + " ticks, not " + full);
+				}
+				KrakenDirector.end(sea.player);
+				sea.stop(sea.client);
+				sea.pass(60);
+			}
+		});
+	}
+
+	/** What it loses in ten seconds to one who strikes at each of these times. */
+	private static int lostIn(KrakenScene sea, BooleanSupplier strikes) {
+		int before = health(sea);
+		for (int i = 0; i < 10 * TICKS_PER_SECOND; i++) {
+			sea.helper.assertTrue(sea.aimAndStrike(sea.player, body(sea), strikes.getAsBoolean()), "they should find it");
+			sea.tick();
+		}
+		return before - health(sea);
+	}
+
+	/** As with anything that lives: of two blows within half a second, only what the greater one is greater by. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void onlyTheGreatestOfAPlayersBlowsInHalfASecondCounts(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			sea.boatWithPlayer();
+			ServerPlayer other = sea.scene.join(sea.scene.start.add(0, 0, 12), 1);
+			sea.riseToTheSurface(DEFAULTS);
+			cutAll(sea);
+			int full = DEFAULTS.krakenHealth();
+			helper.assertTrue(strike(sea, sea.player, 10), "the first should tell");
+			helper.assertFalse(strike(sea, sea.player, 10), "the same again should not");
+			helper.assertTrue(strike(sea, other, 10), "one of another player should");
+			helper.assertValueEqual(health(sea), full - 20, "health after one blow of each");
+			helper.assertValueEqual(body(sea).hurts(), 2, "how often it was seen to flinch");
+			sea.pass(9);
+			helper.assertTrue(strike(sea, sea.player, 14), "a greater one should tell");
+			helper.assertValueEqual(health(sea), full - 24, "health after that");
+			Arrow arrow = new Arrow(sea.level, other, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+			helper.assertFalse(body(sea).hurtServer(sea.level, sea.level.damageSources().arrow(arrow, other), 8),
+					"nor should what they shoot, so soon after");
+			sea.pass(1);
+			helper.assertTrue(strike(sea, sea.player, 10), "once half a second is over it should tell again");
+			helper.assertValueEqual(health(sea), full - 34, "health in the end");
+		});
+	}
 
 	private static ItemStack enchanted(KrakenScene sea, Item item, ResourceKey<Enchantment> enchantment, int level) {
 		ItemStack stack = new ItemStack(item);
@@ -485,7 +612,7 @@ public class KrakenKillGameTest {
 					int ticks = 0;
 					while (!sea.shadows().isEmpty() && !body(sea).isDying()) {
 						sea.player.setHealth(20);
-						helper.assertTrue(sea.aimAndStrike(sea.player, body(sea)), "they should find it where they aim");
+						helper.assertTrue(strikesAtFullCharge(sea, sea.player, body(sea)), "they should find it where they aim");
 						sea.tick();
 						ticks++;
 					}
@@ -536,7 +663,7 @@ public class KrakenKillGameTest {
 			cuts |= first.getHealth() <= bearsUntil || ticks > mostSeconds * TICKS_PER_SECOND;
 			for (ServerPlayer p : all) {
 				if (p.isAlive()) {
-					sea.helper.assertTrue(sea.aimAndStrike(p, cuts && !grab.isOver() && p == first ? tentacle : body(sea)),
+					sea.helper.assertTrue(strikesAtFullCharge(sea, p, cuts && !grab.isOver() && p == first ? tentacle : body(sea)),
 							"they should find it where they aim");
 				}
 			}
@@ -570,6 +697,7 @@ public class KrakenKillGameTest {
 			}
 			helper.assertTrue(hunt(sea, best, 1, 20, 120).left > 50, "nor the best without taking bites");
 			helper.assertTrue(hunt(sea, plain, 1, 8, 120).left > 0, "nor without the best armour");
+			helper.assertTrue(hunt(sea, best, 1, 14, 120).left > 0, "nor if they take few bites");
 			Hunt alone = hunt(sea, best, 1, 8, 120);
 			helper.assertTrue(alone.left == 0 && alone.health > 0 && alone.health < 10, "the best should just do it");
 			helper.assertValueEqual(hunt(sea, trident, 1, 8, 120).left, 0, "left by one with the best trident");
@@ -581,23 +709,25 @@ public class KrakenKillGameTest {
 
 	/** Four seconds are gone by the time they are at the beak: that is how long it took in a real client. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
-	public void twoWhoDiveFromTheirBoatCanJustDoIt(GameTestHelper helper) {
+	public void twoWhoDiveFromTheirBoatDoItWithTimeToSpare(GameTestHelper helper) {
 		KrakenScene.run(helper, DEEP, sea -> {
 			sea.boatWithPlayer();
 			Kit kit = new Kit("Sharpness V netherite sword", enchanted(sea, Items.NETHERITE_SWORD, Enchantments.SHARPNESS, 5), List.of());
 			sea.riseToTheSurface(DEFAULTS);
 			sea.pass(30);
 			cutAll(sea);
-			sea.pass(4 * TICKS_PER_SECOND);
 			List<ServerPlayer> divers = List.of(diver(sea, 2.2, BEAK_HIGH, 0), diver(sea, -2.2, BEAK_HIGH, 0));
 			divers.forEach(kit::give);
+			sea.pass(4 * TICKS_PER_SECOND);
 			int ticks = 0;
 			while (body(sea).isStrikable()) {
-				divers.forEach(diver -> helper.assertTrue(sea.aimAndStrike(diver, body(sea)), "they should find it where they aim"));
+				divers.forEach(diver -> helper.assertTrue(strikesAtFullCharge(sea, diver, body(sea)), "they should find it where they aim"));
 				sea.tick();
 				ticks++;
 			}
 			helper.assertTrue(body(sea).isDying(), "two should do it");
+			double had = (DEFAULTS.krakenExposedSeconds() - 4) * TICKS_PER_SECOND;
+			helper.assertTrue(ticks <= 0.75 * had, "a quarter of their time should be left, and not " + (1 - ticks / had));
 			LOGGER.info("Kraken killed by two from a boat {} s after they reached it, of {}", ticks / 20.0,
 					DEFAULTS.krakenExposedSeconds() - 4);
 			divers.forEach(diver -> helper.assertValueEqual(diver.getHealth(), 20F, "health, as it bites nobody"));

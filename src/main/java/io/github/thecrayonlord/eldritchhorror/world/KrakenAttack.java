@@ -263,6 +263,9 @@ public final class KrakenAttack implements KrakenVisit {
 	@Override
 	public void onFrozen() {
 		jumpers.end();
+		if (isBoatDone()) {
+			shade.sink();
+		}
 	}
 
 	@Override
@@ -278,8 +281,8 @@ public final class KrakenAttack implements KrakenVisit {
 		} else if (!swimmers().isEmpty()) {
 			// The boat is gone, but the body stays for as long as it has someone at its beak.
 			shade.stay();
-		} else if (holdsSomeone && jumpers.lastWasCutFree()) {
-			KrakenExposed.begin(level, shade, c);
+		} else if (holdsSomeone && !(jumpers.lastWasCutFree() && KrakenExposed.begin(level, shade, c))) {
+			shade.sink();
 		}
 		if (!isOver()) {
 			shade.guard(p -> swimmers().stream().anyMatch(swimmer -> swimmer.isFor(p)));
