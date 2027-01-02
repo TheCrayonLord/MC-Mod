@@ -102,6 +102,19 @@ public final class DeepWater {
 		return true;
 	}
 
+	/** Whether there is water on the straight way between these places, with nothing in it that a blow would hit, as kelp. */
+	public static boolean isClearBetween(ServerLevel level, Vec3 from, Vec3 to) {
+		int steps = Math.max(1, (int) Math.ceil(from.distanceTo(to) / 0.25));
+		for (int i = 0; i <= steps; i++) {
+			BlockPos pos = BlockPos.containing(from.lerp(to, (double) i / steps));
+			LevelChunk chunk = loadedChunk(level, pos);
+			if (chunk == null || !isWater(chunk, pos) || !chunk.getBlockState(pos).getShape(chunk, pos).isEmpty()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** Whether there is water here that one can be in. */
 	public static boolean isWater(ServerLevel level, Vec3 place) {
 		BlockPos pos = BlockPos.containing(place);

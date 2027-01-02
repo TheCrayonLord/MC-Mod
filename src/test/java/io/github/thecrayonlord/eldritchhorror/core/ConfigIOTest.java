@@ -95,6 +95,16 @@ class ConfigIOTest {
 		assertEquals(List.of(), warnings);
 	}
 
+	/** As one of the first builds of step 3 wrote it, with two settings that there are no more. */
+	@Test
+	void aFileWithSettingsThatAreGoneKeepsItsValuesAndGainsTheNewOnes() throws IOException {
+		HorrorConfig config = load("{\"krakenPullDepth\": 20, \"krakenHoldSeconds\": 30, \"krakenPullSpeed\": 0.5}");
+		assertEquals(0.5, config.krakenPullSpeed());
+		assertEquals(14, config.krakenBeakDepth());
+		assertEquals(6, config.krakenBiteDamage());
+		assertEquals(List.of(), warnings);
+	}
+
 	@Test
 	void loadWarnsOnceForEachCrossedStrangerPair() throws IOException {
 		for (String bad : List.of("{\"strangerMinMinutes\": 30, \"strangerMaxMinutes\": 25}",

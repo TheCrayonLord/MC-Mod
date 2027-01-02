@@ -24,9 +24,11 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.PositionAndRotation;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
@@ -82,6 +84,7 @@ final class KrakenScene {
 	private final List<Swimmer> swimmers = new ArrayList<>();
 	private final Map<UUID, List<BoatHoldPayload>> holds = new HashMap<>();
 	private final Map<UUID, List<SoundEvent>> sounds = new HashMap<>();
+	private final Map<UUID, Component> deaths = new HashMap<>();
 	/** The client of the player whom {@link #pull} had taken. */
 	Swimmer client;
 	/** Whether the kraken is there to see to its tentacles. */
@@ -283,10 +286,10 @@ final class KrakenScene {
 		return KrakenDirector.visits(level).isEmpty();
 	}
 
-	/** That the encounter is over, and that within two seconds nothing is left of it. */
+	/** That the encounter is over, and that within three seconds nothing is left of it. */
 	void assertNothingLeft(String when) {
 		helper.assertTrue(isOver(), "it should be over " + when);
-		pass(2 * GauntScene.TICKS_PER_SECOND);
+		pass(3 * GauntScene.TICKS_PER_SECOND);
 		helper.assertTrue(isOver(), "no other should begin " + when);
 		helper.assertValueEqual(tentacles().size(), 0, "tentacles left " + when);
 		helper.assertValueEqual(shadows().size(), 0, "shadows left " + when);
@@ -295,6 +298,11 @@ final class KrakenScene {
 	/** What this player's client was told of its boat, from first to last. */
 	List<Float> factorsSentTo(ServerPlayer present) {
 		return holds.getOrDefault(present.getUUID(), List.of()).stream().map(BoatHoldPayload::factor).toList();
+	}
+
+	/** What everyone is told of how this player died, or null if they have not. */
+	@Nullable Component toldOfDeath(ServerPlayer present) {
+		return deaths.get(present.getUUID());
 	}
 
 	/** What this player's client was told to play, from first to last. */
@@ -362,6 +370,8 @@ final class KrakenScene {
 					&& custom.payload() instanceof BoatHoldPayload hold) {
 				told.add(hold);
 				forRower.add(hold);
+			} else if (packet instanceof ClientboundPlayerCombatKillPacket death) {
+				deaths.put(present.getUUID(), death.message());
 			} else if (packet instanceof ClientboundSoundPacket sound) {
 				sounds.computeIfAbsent(present.getUUID(), id -> new ArrayList<>()).add(sound.getSound().value());
 			}

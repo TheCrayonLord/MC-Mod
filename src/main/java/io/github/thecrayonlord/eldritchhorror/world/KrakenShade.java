@@ -1,33 +1,55 @@
 package io.github.thecrayonlord.eldritchhorror.world;
 
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenBody;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Moves the shadow of one encounter: under its prey from one side to the other as a warning, and then back below it. It
- * is there by the time the tentacles rise, as they come out of it.
+ * Moves the body of the kraken in one encounter: under its prey from one side to the other as a warning, mantle first,
+ * and then back until its beak is right below them. It is there by the time the tentacles rise, as they grow from the
+ * crown round the beak. Where it is always means where its beak is.
  */
 final class KrakenShade {
 	private static final int TICKS_PER_SECOND = 20;
-	/** How far off the shadow comes from, and how far past its prey it goes, in blocks. */
-	private static final double FROM = 12;
+	/** How far off its beak comes from, and how far past its prey it goes, in blocks. Its mantle goes ahead of it. */
+	private static final double FROM = 20;
 	private static final double BEYOND = 8;
 	/** How much of the warning it takes to pass. The rest is for it to come about. */
 	private static final double PASSING = 0.5;
+	/** How long it takes to turn round and to come back from as far beyond its prey as it goes, in ticks. */
+	private static final int TURNING = 50;
+	private static final int COMING_BACK = 25;
+	/** The farthest it goes to pass in a tick, which a short warning leaves it less way for. */
+	private static final double PASSING_SPEED = 0.5;
+	/** How often it is looked at again which way its mantle has room to lie, in ticks. */
+	private static final int LOOK_INTERVAL = 20;
+	/** How far apart the ways are that it may lie, in degrees, and the places along it that the bed is looked at. */
+	private static final float WAYS_APART = 45;
+	private static final int STEP_ALONG = 2;
+	/** Half the width of a player. */
+	private static final double HALF_WIDTH = 0.3;
 
 	private final ServerLevel level;
 	private final HorrorConfig c;
 	private final float yaw;
-	/** The way the prey points at first, along which the shadow passes. */
+	/** The way the prey points at first, along which the body passes. */
 	private final Vec3 heading;
 	private @Nullable KrakenShadowEntity shadow;
+	private double surface;
+	/** Where its beak is to be. Null before it ever came. */
+	private @Nullable Vec3 beak;
+	/** Which way its mantle is to lie, or null if there is room for it to lie the way it comes back. */
+	private @Nullable Float lie;
+	private boolean settled;
+	private boolean below;
 
 	KrakenShade(ServerLevel level, float yaw, HorrorConfig c) {
 		this.level = level;
@@ -38,11 +60,58 @@ final class KrakenShade {
 
 	/** To be called every tick with where the prey is. It comes, and is heard, in the first phase only. */
 	void passUnder(Vec3 prey, Phase phase, int ticksInPhase) {
-		int depth = DeepWater.depthBelow(level, prey.x, prey.y, prey.z, c.krakenShadowDepth());
-		double passed = ticksInPhase / (PASSING * c.krakenStirSeconds() * TICKS_PER_SECOND);
-		double along = phase == Phase.STIRRING && passed <= 1 ? -FROM + (FROM + BEYOND) * passed : 0;
-		Vec3 place = prey.add(heading.scale(along)).add(0, -depth, 0);
-		if (shadow == null && phase == Phase.STIRRING && level.isPositionEntityTicking(BlockPos.containing(place))) {
+		surface = DeepWater.openSurfaceOver(level, prey).orElse(beak == null ? prey.y : surface);
+		double stir = c.krakenStirSeconds() * TICKS_PER_SECOND;
+		double passing = PASSING * stir;
+		double passed = ticksInPhase / passing;
+		if (phase == Phase.STIRRING && passed <= 1) {
+			double beyond = BEYOND * Math.clamp((stir - passing - TURNING) / COMING_BACK, 0, 1);
+			double from = Math.min(FROM, PASSING_SPEED * passing - beyond);
+			Vec3 under = prey.add(heading.scale(-from + (from + beyond) * passed));
+			beak = new Vec3(under.x, KrakenBody.passingHeight(prey.y, surface, bedUnder(prey), c), under.z);
+			come(beak);
+			glide(null);
+			return;
+		}
+		if (phase == Phase.STIRRING) {
+			if (beak == null || (ticksInPhase - (int) passing) % LOOK_INTERVAL == 1) {
+				lie = wayToLie(prey);
+			}
+			settle(prey);
+			come(beak);
+		} else if (!settled) {
+			// From now on it keeps its depth, as it has hold of its prey.
+			settle(prey);
+			settled = true;
+		} else {
+			beak = new Vec3(prey.x, beak.y, prey.z);
+		}
+		stay();
+	}
+
+	/** To be called every tick in which the prey has no say any more in where it is. */
+	void stay() {
+		glide(lie);
+		if (shadow != null) {
+			shadow.reach(below ? KrakenShadowEntity.Crown.REACHING_DOWN : KrakenShadowEntity.Crown.REACHING_UP);
+		}
+	}
+
+	/** The way that it comes back to its prey, if that has not moved. */
+	private float back() {
+		return Mth.wrapDegrees(yaw + 180);
+	}
+
+	private void settle(Vec3 prey) {
+		double alone = bedUnder(prey);
+		double bed = Math.max(alone, bedAlong(prey, lie == null ? back() : lie));
+		// With rock on all sides there is no way for it to lie, and its beak comes all the same.
+		beak = new Vec3(prey.x, KrakenBody.beakHeight(surface, KrakenBody.hasRoom(surface, bed) ? bed : alone, c), prey.z);
+		below = prey.y < beak.y;
+	}
+
+	private void come(Vec3 place) {
+		if (shadow == null && level.isPositionEntityTicking(BlockPos.containing(place))) {
 			shadow = ModEntities.KRAKEN_SHADOW.create(level, EntitySpawnReason.EVENT);
 			if (shadow != null) {
 				shadow.snapTo(place, yaw, 0);
@@ -50,9 +119,95 @@ final class KrakenShade {
 				KrakenAttack.playRumble(level, place);
 			}
 		}
+	}
+
+	private void glide(@Nullable Float way) {
 		if (shadow != null) {
-			shadow.glideTo(place);
+			shadow.glideTo(beak, way);
 		}
+	}
+
+	/** Where its beak comes to lie, which is where it is once it has come about. */
+	Vec3 beak() {
+		return beak;
+	}
+
+	/** Whether its prey is below it, as a diver can be, and its beak opens down to them. */
+	boolean isAbovePrey() {
+		return below;
+	}
+
+	/** Its id among the entities, or 0 if it is not to be seen. */
+	int id() {
+		return shadow == null ? 0 : shadow.getId();
+	}
+
+	/** Has the beak open this far, from 0 to 1, for someone who comes near to it. */
+	void open(double share) {
+		if (shadow != null) {
+			shadow.open((float) share);
+		}
+	}
+
+	void bite() {
+		if (shadow != null) {
+			shadow.bite();
+		}
+	}
+
+	/** Whether no part of its prey is over a reef or a ledge, which its body would be in. */
+	boolean isOverDeepWater(Vec3 prey) {
+		return Mth.floor(surface - 0.01) - bedUnder(prey) >= Math.min(c.krakenMinDepth(), lookedAt());
+	}
+
+	/* The sea bed */
+
+	/** How high the bed is below someone here, under any part of them. */
+	private double bedUnder(Vec3 prey) {
+		double bed = Double.NEGATIVE_INFINITY;
+		for (int corner = 0; corner < 4; corner++) {
+			bed = Math.max(bed, bedAt(prey.x + (corner % 2 == 0 ? -HALF_WIDTH : HALF_WIDTH),
+					prey.z + (corner < 2 ? -HALF_WIDTH : HALF_WIDTH)));
+		}
+		return bed;
+	}
+
+	/** How high the bed is where it is the highest under its mantle, if that lies this way. */
+	private double bedAlong(Vec3 prey, float way) {
+		Vec3 ahead = Vec3.directionFromRotation(0, way);
+		double bed = Double.NEGATIVE_INFINITY;
+		for (int off = STEP_ALONG; off <= KrakenBody.LENGTH; off += STEP_ALONG) {
+			bed = Math.max(bed, bedAt(prey.x + ahead.x * off, prey.z + ahead.z * off));
+		}
+		return bed;
+	}
+
+	/** How high the bed is here, or as high as makes no difference if that is lower. */
+	private double bedAt(double x, double z) {
+		double top = surface - 0.01;
+		return Mth.floor(top) - DeepWater.depthBelow(level, x, top, z, lookedAt());
+	}
+
+	/** How far down it is looked at how deep the water is: so far that it makes no difference how deep it is below. */
+	private int lookedAt() {
+		return Mth.ceil(Math.max(c.krakenBeakDepth(), c.krakenShadowDepth()) + KrakenBody.BELOW) + 2;
+	}
+
+	/** The way to lie with the most room that is the nearest to the way that it comes back. Null if that is this. */
+	private @Nullable Float wayToLie(Vec3 prey) {
+		Float best = null;
+		double lowest = bedAlong(prey, back());
+		double enough = surface - c.krakenBeakDepth() - KrakenBody.lowestOver(0, KrakenBody.BELOW);
+		for (int i = 1; i < 360 / WAYS_APART && lowest > enough; i++) {
+			// To one side and the other in turn, and ever farther.
+			float way = Mth.wrapDegrees(back() + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * WAYS_APART);
+			double bed = bedAlong(prey, way);
+			if (bed < lowest) {
+				lowest = bed;
+				best = way;
+			}
+		}
+		return best;
 	}
 
 	void sink() {

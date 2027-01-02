@@ -8,7 +8,7 @@ import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
 class SwimmerHoldPayloadTest {
-	private static final SwimmerHoldPayload HOLD = new SwimmerHoldPayload(new Vec3(10, 50, 10), 0.25);
+	private static final SwimmerHoldPayload HOLD = new SwimmerHoldPayload(true, new Vec3(10, 50, 10), 0.25);
 
 	@Test
 	void pullsDownNoFasterThanTold() {
@@ -16,11 +16,12 @@ class SwimmerHoldPayloadTest {
 	}
 
 	@Test
-	void pullsToTheSideAndDownAtOnce() {
-		Vec3 step = HOLD.step(new Vec3(7, 60, 6));
-		assertEquals(0.25, step.horizontalDistance(), 1e-9);
-		assertEquals(-0.25, step.y);
+	void pullsStraightToThePlaceFromWhereverTheyAre() {
+		Vec3 step = HOLD.step(new Vec3(7, 54, 10));
 		assertEquals(0.15, step.x, 1e-9);
+		assertEquals(-0.2, step.y, 1e-9);
+		assertEquals(0, step.z);
+		assertEquals(new Vec3(0, 0.25, 0), HOLD.step(new Vec3(10, 40, 10)), "up, for a diver who is below it");
 	}
 
 	@Test
@@ -31,8 +32,8 @@ class SwimmerHoldPayloadTest {
 	}
 
 	@Test
-	void liftsNobody() {
-		assertEquals(0, HOLD.step(new Vec3(10, 48, 10)).y);
+	void keepsThemWhereTheyAreUntilItPulls() {
+		assertEquals(0, new SwimmerHoldPayload(true, HOLD.place(), 0).step(new Vec3(10, 60, 10)).length());
 	}
 
 	@Test

@@ -20,7 +20,7 @@ public sealed interface KrakenVisit permits KrakenAttack, SwimmerAttack {
 
 	/**
 	 * To be called every tick while an operator has the game frozen, in place of {@link #tick}. Players go on as ever
-	 * then, and so does their air, so nobody is held under water.
+	 * then, and so does their air, so nobody is held under water, where no time would pass for them to be freed in.
 	 */
 	void onFrozen();
 

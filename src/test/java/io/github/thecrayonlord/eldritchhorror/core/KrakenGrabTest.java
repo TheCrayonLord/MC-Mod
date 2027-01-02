@@ -1,10 +1,14 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab.End;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab.State;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntPredicate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -20,8 +24,21 @@ class KrakenGrabTest {
 		return s;
 	}
 
+	/** On which of these ticks, counted from 1, one who is held gets bitten. */
+	private static List<Integer> bites(HorrorConfig c, int ticks, IntPredicate atTheBeak) {
+		List<Integer> bites = new ArrayList<>();
+		State s = KrakenGrab.at(Phase.GRIPPING);
+		for (int i = 1; i <= ticks; i++) {
+			s = KrakenGrab.next(s, true, true, false, atTheBeak.test(i), c);
+			if (s.bitten()) {
+				bites.add(i);
+			}
+		}
+		return bites;
+	}
+
 	@Test
-	void warnsThenRisesThenPullsThenLetsGo() {
+	void warnsThenRisesThenPullsAndNeverLetsGo() {
 		State s = ticks(KrakenGrab.at(Phase.STIRRING), 8 * 20 - 1, true);
 		assertEquals(Phase.STIRRING, s.phase());
 		s = ticks(s, 1, true);
@@ -30,9 +47,7 @@ class KrakenGrabTest {
 		assertEquals(Phase.RISING, s.phase());
 		s = ticks(s, 1, true);
 		assertEquals(KrakenGrab.at(Phase.GRIPPING), s);
-		s = ticks(s, 15 * 20 - 1, true);
-		assertEquals(Phase.GRIPPING, s.phase());
-		assertEquals(KrakenGrab.ended(End.LET_GO), ticks(s, 1, true));
+		assertEquals(Phase.GRIPPING, ticks(s, 10 * 60 * 20, true).phase());
 	}
 
 	@Test
@@ -69,24 +84,31 @@ class KrakenGrabTest {
 	}
 
 	@Test
-	void letsGoOfOneWhoHasNoAirLeftOnceItHasHold() {
-		for (Phase phase : new Phase[] {Phase.RISING, Phase.GRIPPING}) {
-			assertEquals(KrakenGrab.ended(End.LET_GO), KrakenGrab.next(KrakenGrab.at(phase), true, true, false, true, C));
+	void bitesOnceAnIntervalAtTheBeakAndNotOnArriving() {
+		assertEquals(List.of(), bites(C, 200, tick -> false));
+		assertEquals(List.of(30, 50, 70), bites(C, 80, tick -> tick > 10));
+		assertEquals(List.of(5, 10, 15, 20), bites(TestConfigs.with("krakenBiteSeconds", 0.25), 20, tick -> true));
+	}
+
+	@Test
+	void oneWhoIsPushedAsideForAMomentGainsNoMore() {
+		assertEquals(List.of(25, 45), bites(C, 50, tick -> tick <= 10 || tick > 15));
+	}
+
+	@Test
+	void bitesNobodyBeforeItHasHold() {
+		for (Phase phase : new Phase[] {Phase.STIRRING, Phase.RISING}) {
+			State s = KrakenGrab.at(phase);
+			for (int i = 0; i < 39; i++) {
+				s = KrakenGrab.next(s, true, true, false, true, C);
+				assertFalse(s.bitten());
+			}
 		}
-		assertEquals(Phase.STIRRING, KrakenGrab.next(KrakenGrab.at(Phase.STIRRING), true, true, false, true, C).phase());
 	}
 
 	@Test
 	void theEndIsTheEnd() {
 		State over = KrakenGrab.ended(End.CUT);
 		assertEquals(over, KrakenGrab.next(over, false, false, false, true, C));
-	}
-
-	@Test
-	void pullsToTheDepthButNotIntoTheFloorNorUp() {
-		assertEquals(50, KrakenGrab.bottom(61, 62, 20, C));
-		assertEquals(56, KrakenGrab.bottom(61, 62, 55, C), "a block above the floor");
-		assertEquals(40, KrakenGrab.bottom(40, 62, 20, C), "a diver who is lower already");
-		assertEquals(55.5, KrakenGrab.bottom(55.5, 62, 55, C), "one who is at the floor already");
 	}
 }

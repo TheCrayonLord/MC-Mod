@@ -15,6 +15,7 @@ import com.geckolib.loading.definition.geometry.GeometryUvMappingDetails;
 import com.google.gson.JsonParser;
 import io.github.thecrayonlord.eldritchhorror.client.CreatureFiles.Change;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenBody;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +34,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
@@ -61,7 +63,7 @@ class KrakenAssetsTest {
 			"sink", new Reach(0.45, 1.9, 0),
 			"cut", new Reach(0.9, 3.2, 3));
 	/** Of a gripping one, what stands up out of the water before it arches over. */
-	private static final Predicate<String> TRUNK = Pattern.compile("skin_[4-8]").asMatchPredicate();
+	private static final Predicate<String> TRUNK = Pattern.compile("skin_(9|1[0-3])").asMatchPredicate();
 	private static final Reach GRIPPING_TRUNK = new Reach(0.45, 0.45, 0.5);
 
 	/** How far the end of a gripping one lies outside its hitbox, towards the boat, in blocks. None of that can be hit. */
@@ -74,9 +76,6 @@ class KrakenAssetsTest {
 	private final Map<String, ActorAnimation> animations = CreatureFiles.animations(TENTACLE);
 	private final double width = size("KrakenTentacleEntity::new", 1);
 	private final double height = size("KrakenTentacleEntity::new", 2);
-
-	/** How far forward its foot is, by the animations, in model units. */
-	private final double rootForward = -CreatureFiles.pose(animations.get("grip"), 0).get("arm").move().z;
 
 	KrakenAssetsTest() throws IOException {
 	}
@@ -182,91 +181,6 @@ class KrakenAssetsTest {
 		assertEquals(GRIPPING_END, Collections.max(farthest), 0.1);
 	}
 
-	/* Holding a swimmer */
-
-	/** At this and above it, a swimmer is beside it. Their feet are so far below its own place, in blocks. */
-	private static final double FEET = -1.2;
-	/** It can be struck from as far as this outside its hitbox (see KrakenTentacleEntity.getPickRadius). */
-	private static final double PICK_RADIUS = 1;
-	/** Every depth that the setting for it allows, and what it passes on the way there. */
-	private static final double[] DEPTHS = {0, 0.5, 1, 2, 3, 4, 6, 8, 11, 16, 24, 36, 48};
-
-	/** Its foot and the end that holds stay where they are, and its trunk runs up to the surface inside its hitbox. */
-	@Test
-	void isSeenFromTheSurfaceToTheSwimmer() {
-		drawnOut(0, (moment, deep, before, after) -> {
-			for (int joint : new int[] {0, 17, 18, 19}) {
-				assertArrayEquals(before[joint], after[joint], 1e-6, moment + " joint " + joint);
-			}
-			double highest = Arrays.stream(after).mapToDouble(place -> place[1]).max().orElseThrow();
-			assertTrue(highest > deep + 0.5 && highest < Math.max(5, deep + 3), moment + " stands " + highest + " high");
-			assertTrunkCanBeStruck(moment, after);
-		});
-	}
-
-	/** One that has no body below comes to an end beside the swimmer, and trails nothing below their feet. */
-	@Test
-	void drawsInItsRoot() {
-		drawnOut(1, (moment, deep, before, after) -> {
-			assertTrunkCanBeStruck(moment, after);
-			for (int joint = 0; joint < after.length; joint++) {
-				assertTrue(after[joint][1] > FEET, moment + " joint " + joint + " is at " + after[joint][1]);
-			}
-		});
-	}
-
-	/** All of it from a swimmer's feet up to where it bends over: its middle is no farther out than what makes up for. */
-	private void assertTrunkCanBeStruck(String moment, double[][] places) {
-		for (int joint = 0; joint < 7; joint++) {
-			for (double share = 0; share <= 1; share += 0.05) {
-				double forward = places[joint][0] + share * (places[joint + 1][0] - places[joint][0]);
-				double up = places[joint][1] + share * (places[joint + 1][1] - places[joint][1]);
-				if (up >= FEET) {
-					assertTrue(Math.abs(forward) + width / 2 < width / 2 + PICK_RADIUS,
-							moment + " is " + forward + " off its middle at a height of " + up);
-				}
-			}
-		}
-	}
-
-	private interface Drawn {
-		void at(String moment, double deep, double[][] before, double[][] after);
-	}
-
-	private void drawnOut(double rootless, Drawn check) {
-		double[] joints = segments().mapToDouble(bone -> bone.pivot().y).toArray();
-		for (double deep : DEPTHS) {
-			throughout("grip", (moment, pose) -> {
-				TentacleReach reach = reach(pose, DEFAULTS.krakenRingRadius());
-				double[] turns = turns(pose);
-				Arrays.setAll(turns, i -> turns[i] + reach.turns()[i]);
-				double[] ones = new double[turns.length];
-				Arrays.fill(ones, 1);
-				double foot = joints[0] + reach.lift();
-				double[][] before = places(turns, joints, ones, rootForward, foot);
-				TentacleStretch stretch = TentacleStretch.raising(turns, joints, foot, deep * UNITS_PER_BLOCK, rootless);
-				double[] bent = new double[turns.length];
-				Arrays.setAll(bent, i -> turns[i] + stretch.turns()[i]);
-				check.at(moment + " " + deep + " deep,", deep, before,
-						places(bent, joints, stretch.lengths(), rootForward + stretch.forward(), foot + stretch.up()));
-			});
-		}
-	}
-
-	/** How far forward and how high the foot of each segment is, in blocks. */
-	private static double[][] places(double[] turns, double[] joints, double[] lengths, double forward, double up) {
-		double[][] places = new double[turns.length][];
-		places[0] = new double[] {forward / UNITS_PER_BLOCK, up / UNITS_PER_BLOCK};
-		double lean = 0;
-		for (int i = 0; i + 1 < turns.length; i++) {
-			lean += turns[i];
-			double length = (joints[i + 1] - joints[i]) * lengths[i] / UNITS_PER_BLOCK;
-			places[i + 1] = new double[] {places[i][0] + length * Math.sin(Math.toRadians(lean)),
-					places[i][1] + length * Math.cos(Math.toRadians(lean))};
-		}
-		return places;
-	}
-
 	private void assertWithin(String moment, List<Vector3d> corners, Reach reach) {
 		for (Vector3d corner : corners) {
 			Vector3d at = new Vector3d(corner).div(UNITS_PER_BLOCK);
@@ -308,9 +222,9 @@ class KrakenAssetsTest {
 
 	/** How far each corner of its last few segments is from the middle of the near side of the boat, in blocks. */
 	private Stream<Double> boatParts(Map<String, Change> pose, double off) {
-		Vector3d side = new Vector3d(0, BOAT_HEIGHT + TentacleGrip.BOAT_RIM,
-				-(off - TentacleGrip.BOAT_SIDE));
-		return CreatureFiles.corners(geometry, pose, Set.of("skin_17", "skin_18")::contains).stream()
+		Vector3d side = new Vector3d(0, BOAT_HEIGHT + TentacleReach.BOAT_RIM,
+				-(off - TentacleReach.BOAT_SIDE));
+		return CreatureFiles.corners(geometry, pose, Set.of("skin_22", "skin_23")::contains).stream()
 				.map(corner -> new Vector3d(corner).div(UNITS_PER_BLOCK).distance(side));
 	}
 
@@ -319,12 +233,12 @@ class KrakenAssetsTest {
 
 	private TentacleReach reach(Map<String, Change> pose, double off) {
 		double[] joints = segments().mapToDouble(bone -> bone.pivot().y).toArray();
-		return TentacleReach.towards(turns(pose), joints, (off - TentacleGrip.BOAT_SIDE) * UNITS_PER_BLOCK,
-				(BOAT_HEIGHT + TentacleGrip.BOAT_RIM) * UNITS_PER_BLOCK);
+		return TentacleReach.towards(turns(pose), joints, (off - TentacleReach.BOAT_SIDE) * UNITS_PER_BLOCK,
+				(BOAT_HEIGHT + TentacleReach.BOAT_RIM) * UNITS_PER_BLOCK);
 	}
 
 	private double[] turns(Map<String, Change> pose) {
-		return segments().mapToDouble(bone -> pose.get(bone.name()).turn().x).toArray();
+		return segments().mapToDouble(bone -> pose.getOrDefault(bone.name(), Change.NONE).turn().x).toArray();
 	}
 
 	/** A pose as the renderer bends it for a boat this far off. */
@@ -334,7 +248,7 @@ class KrakenAssetsTest {
 		List<String> names = segments().map(GeometryBone::name).toList();
 		IntStream.range(0, names.size()).forEach(i -> bent.computeIfPresent(names.get(i),
 				(name, change) -> new Change(change.turn().add(reach.turns()[i], 0, 0), change.move())));
-		bent.put("arm", new Change(Vec3.ZERO, new Vec3(0, reach.lift(), pose.get("arm").move().z)));
+		bent.put("arm", new Change(Vec3.ZERO, new Vec3(0, reach.lift(), 0)));
 		return bent;
 	}
 
@@ -344,6 +258,14 @@ class KrakenAssetsTest {
 
 	private List<Vector3d> aboveWater(Map<String, Change> pose, Predicate<String> bones) {
 		return CreatureFiles.corners(geometry, pose, bones).stream().filter(corner -> corner.y > 0).toList();
+	}
+
+	/** The renderer has to know where it ends, and a model does not say. */
+	@Test
+	void itsLastSegmentIsAsLongAsTheRendererTakesItToBe() {
+		GeometryBone last = Arrays.stream(geometry.bones()).filter(bone -> bone.name().startsWith("skin_")).toList().getLast();
+		GeometryCube hide = last.cubes()[0];
+		assertEquals(KrakenTentacleRenderer.TIP, 2 * (hide.origin().y + hide.size().y / 2 - last.pivot().y), 0.01);
 	}
 
 	private double highest(Map<String, Change> pose) {
@@ -361,29 +283,84 @@ class KrakenAssetsTest {
 		}
 	}
 
-	/* The shadow */
+	/* The body and its shade */
 
 	@Test
-	void theShadowSwimsInBothItsShapes() throws IOException {
-		Map<String, ActorAnimation> swimming = CreatureFiles.animations(SHADOW);
+	void theBodyAndItsShadeMoveTogether() throws IOException {
+		Map<String, ActorAnimation> both = CreatureFiles.animations(SHADOW);
 		assertEquals(named("thenLoop\\(\"(\\w+)\"\\)", CreatureFiles.source("main", "entity/KrakenShadowEntity.java")),
-				swimming.keySet());
+				both.keySet());
+		Set<String> bones = CreatureFiles.boneNames(CreatureFiles.geometry(SHADOW));
+		bones.addAll(CreatureFiles.boneNames(CreatureFiles.geometry(SHADOW_BODY)));
+		both.forEach((name, animation) -> assertTrue(bones.containsAll(animation.boneAnimations().keySet()), name));
 		for (String shape : List.of(SHADOW, SHADOW_BODY)) {
-			GeometryDefinition shadow = CreatureFiles.geometry(shape);
-			CreatureFiles.assertEveryParentIsABone(shadow);
-			assertTrue(CreatureFiles.boneNames(shadow).containsAll(swimming.get("swim").boneAnimations().keySet()), shape);
-			List<Vector3d> corners = CreatureFiles.corners(shadow, Map.of(), ALL);
-			double length = (corners.stream().mapToDouble(corner -> corner.z).max().orElseThrow()
-					- corners.stream().mapToDouble(corner -> corner.z).min().orElseThrow()) / UNITS_PER_BLOCK;
-			assertTrue(length > 18 && length < 28, shape + " is " + length + " long");
+			CreatureFiles.assertEveryParentIsABone(CreatureFiles.geometry(shape));
 		}
+	}
+
+	@Test
+	void everyFaceOfTheBodyIsPainted() throws IOException {
+		GeometryDefinition body = CreatureFiles.geometry(SHADOW_BODY);
+		BufferedImage texture = CreatureFiles.texture(SHADOW_BODY);
+		CreatureFiles.assertTextureIsOfTheStatedSize(body, texture);
+		CreatureFiles.assertEveryFaceHasItsOwnPaintedPart(body, texture);
+		// The renderer turns these.
+		assertTrue(CreatureFiles.boneNames(body).containsAll(Set.of("body", "head", "mantle_1", "beak_upper", "beak_lower")));
+	}
+
+	/** The server finds a place for it by these figures. */
+	@Test
+	void theBodyTakesNoMoreRoomThanItIsGiven() {
+		GeometryDefinition body = CreatureFiles.geometry(SHADOW_BODY);
+		Map<String, ActorAnimation> both = CreatureFiles.animations(SHADOW);
+		for (int turned : new int[] {0, 1, -1}) {
+			ActorAnimation animation = both.get(turned == 0 ? "swim" : "reach");
+			for (double time = 0; time <= animation.animLength(); time += 0.25) {
+				List<Vector3d> corners = CreatureFiles.corners(body, turned(CreatureFiles.pose(animation, time), turned), ALL);
+				double lowest = corners.stream().mapToDouble(corner -> corner.y).min().orElseThrow() / UNITS_PER_BLOCK;
+				double front = corners.stream().mapToDouble(corner -> -corner.z).max().orElseThrow() / UNITS_PER_BLOCK;
+				assertTrue(lowest >= -(turned == 0 ? KrakenBody.BELOW_SWIMMING : KrakenBody.BELOW) - 0.05,
+						"turned " + turned + " it goes " + lowest + " down after " + time);
+				assertTrue(front > KrakenBody.LENGTH - 2.5 && front < KrakenBody.LENGTH + 0.3, "turned " + turned + " it is " + front);
+			}
+		}
+	}
+
+	/** Up to the prey, or down to them, and not to the side. */
+	@Test
+	void itsBeakStaysAtItsPlaceAndPointsToItsPrey() {
+		GeometryDefinition body = CreatureFiles.geometry(SHADOW_BODY);
+		for (int turned : new int[] {1, -1}) {
+			List<Vector3d> beak = CreatureFiles.corners(body, turned(Map.of(), turned), Set.of("beak_upper", "beak_lower")::contains);
+			double farthest = beak.stream().mapToDouble(corner -> turned * corner.y).max().orElseThrow() / UNITS_PER_BLOCK;
+			assertTrue(farthest > 1 && farthest < 2.2, "it reaches " + farthest + " to its prey");
+			assertTrue(beak.stream().allMatch(corner -> Math.hypot(corner.x, corner.z) < 1.5 * UNITS_PER_BLOCK), "it should be in the middle");
+		}
+	}
+
+	/** As the renderer turns it. The files' turns are the other way about from the game's. */
+	private static Map<String, Change> turned(Map<String, Change> pose, int turned) {
+		double up = turned * Math.PI / 2;
+		Map<String, Change> all = new HashMap<>(pose);
+		all.put("body", new Change(Vec3.ZERO, new Vec3(0, KrakenShadowRenderer.HEAD * (1 - Math.sin(up)),
+				-KrakenShadowRenderer.HEAD * Math.cos(up))));
+		all.put("head", new Change(new Vec3(turned * 90 - 90, 0, 0), Vec3.ZERO));
+		Change mantle = pose.getOrDefault("mantle_1", Change.NONE);
+		all.put("mantle_1", new Change(mantle.turn().add(KrakenShadowRenderer.MANTLE_SLOPES * turned, 0, 0), mantle.move()));
+		return all;
 	}
 
 	/** What overlapped would be darker, and what is darkest at an edge would show that edge. */
 	@Test
 	void theShadeIsOneFlatShapeWithoutAnEdge() throws IOException {
 		GeometryDefinition shadow = CreatureFiles.geometry(SHADOW);
-		BufferedImage texture = CreatureFiles.texture(SHADOW);
+		assertIsOneFlatShape(shadow, CreatureFiles.texture(SHADOW));
+		try (var spread = getClass().getResourceAsStream("/assets/eldritchhorror/textures/entity/kraken_shadow_reach.png")) {
+			assertIsOneFlatShape(shadow, ImageIO.read(spread));
+		}
+	}
+
+	private static void assertIsOneFlatShape(GeometryDefinition shadow, BufferedImage texture) {
 		CreatureFiles.assertTextureIsOfTheStatedSize(shadow, texture);
 		double end = Double.NEGATIVE_INFINITY;
 		int darkest = 0;

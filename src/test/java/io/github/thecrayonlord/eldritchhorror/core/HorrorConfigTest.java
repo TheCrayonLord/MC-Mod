@@ -188,8 +188,13 @@ class HorrorConfigTest {
 		assertEquals(20, c.krakenSwimMinSeconds());
 		assertEquals(60, c.krakenSwimMaxSeconds());
 		assertEquals(0.25, c.krakenPullSpeed());
-		assertEquals(12, c.krakenPullDepth());
-		assertEquals(15, c.krakenHoldSeconds());
+		assertEquals(14, c.krakenBeakDepth());
+		assertEquals(1.5, c.krakenBiteReach());
+		assertEquals(1.0, c.krakenBiteSeconds());
+		assertEquals(6.0, c.krakenBiteDamage());
+		assertEquals(28.0, c.krakenSwimTentacleHealth());
+		assertEquals(0.1, c.krakenDeepSwimRate());
+		assertEquals(24, c.krakenSilhouetteDepth());
 	}
 
 	@Test
@@ -273,7 +278,8 @@ class HorrorConfigTest {
 				"krakenCrushSeconds, 120", "krakenEscapeDistance, 96", "krakenGraceSeconds, 7200",
 				"krakenShadowDepth, 32", "krakenTendonMax, 4", "krakenHorrorDistance, 64",
 				"krakenSeparation, 256", "krakenLoseSeconds, 120", "krakenSwimMaxSeconds, 600", "krakenPullSpeed, 1",
-				"krakenPullDepth, 48", "krakenHoldSeconds, 120"})
+				"krakenBeakDepth, 48", "krakenBiteReach, 4", "krakenBiteSeconds, 10", "krakenBiteDamage, 40",
+				"krakenSwimTentacleHealth, 200", "krakenDeepSwimRate, 1", "krakenSilhouetteDepth, 128"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -608,7 +614,8 @@ class HorrorConfigTest {
 			"krakenShadowDepth, 3, 2", "krakenTendonMin, 0, -1", "krakenTendonMax, 0, -1",
 			"krakenHorrorDistance, 0, -1", "krakenSeparation, 16, 15", "krakenLoseSeconds, 1, 0",
 			"krakenSwimMinSeconds, 5, 4", "krakenSwimMaxSeconds, 5, 4", "krakenPullSpeed, 0.05, 0.04",
-			"krakenPullDepth, 2, 1", "krakenHoldSeconds, 1, 0"})
+			"krakenBeakDepth, 4, 3", "krakenBiteReach, 0.5, 0.4", "krakenBiteSeconds, 0.25, 0.2", "krakenBiteDamage, 1, 0.9",
+			"krakenSwimTentacleHealth, 1, 0.9", "krakenDeepSwimRate, 0, -0.1", "krakenSilhouetteDepth, 2, 1"})
 	void sanitizedReplacesKrakenValuesBelowTheirLimit(String field, double limit, double below) {
 		// The other half of the pair is moved out of the way, so that only this field's limit is at work.
 		JsonObject json = GSON.fromJson("{\"krakenMinSeconds\": 10, \"krakenSwimMinSeconds\": 5}", JsonObject.class);

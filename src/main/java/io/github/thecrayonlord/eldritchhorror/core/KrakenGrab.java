@@ -4,7 +4,7 @@ import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 
 /**
  * The course of the kraken's taking one swimmer: something stirs below them, then a tentacle rises and holds them,
- * and then grips them, which is to say that it pulls them down and keeps them there until it is cut or lets go.
+ * and then grips them, which is to say that it pulls them to its beak and bites them there until it is cut or they die.
  */
 public final class KrakenGrab {
 	private static final int TICKS_PER_SECOND = 20;
@@ -12,15 +12,20 @@ public final class KrakenGrab {
 	static final int TICKS_ASIDE = 20;
 
 	public enum End {
-		NONE, SHALLOWS, CUT, LET_GO, SWIMMER_GONE
+		NONE, SHALLOWS, CUT,
+		/** It did not come after all, or was sent away. It never lets go by itself. */
+		LET_GO,
+		SWIMMER_GONE
 	}
 
 	/**
 	 * @param ticksInPhase ticks since the phase began
 	 * @param ticksAside ticks for which the swimmer has been out of deep water, while it stirs
+	 * @param ticksAtBeak ticks for which the swimmer has been within reach of the beak, since it gripped them
+	 * @param bitten whether they are bitten in this tick
 	 * @param end why it ended, or {@code NONE} while it goes on
 	 */
-	public record State(Phase phase, int ticksInPhase, int ticksAside, End end) {
+	public record State(Phase phase, int ticksInPhase, int ticksAside, int ticksAtBeak, boolean bitten, End end) {
 	}
 
 	private KrakenGrab() {
@@ -28,23 +33,23 @@ public final class KrakenGrab {
 
 	/** At the start of a phase. */
 	public static State at(Phase phase) {
-		return new State(phase, 0, 0, End.NONE);
+		return new State(phase, 0, 0, 0, false, End.NONE);
 	}
 
 	public static State ended(End end) {
-		return new State(Phase.ENDED, 0, 0, end);
+		return new State(Phase.ENDED, 0, 0, 0, false, end);
 	}
 
 	/**
 	 * The state one tick on.
 	 *
 	 * @param swimmerThere false once they are dead, gone, or out of the water in some way not their own doing
-	 * @param inDeepWater whether they swim where it comes, and not too far down. Once it has hold of them this changes
+	 * @param inDeepWater whether they swim where it comes, however far down. Once it has hold of them this changes
 	 *                    nothing
-	 * @param outOfAir whether their air has run out. It lets go then, before they begin to drown
+	 * @param atBeak whether its beak can reach them
 	 */
-	public static State next(State s, boolean swimmerThere, boolean inDeepWater, boolean tentacleCut,
-			boolean outOfAir, HorrorConfig c) {
+	public static State next(State s, boolean swimmerThere, boolean inDeepWater, boolean tentacleCut, boolean atBeak,
+			HorrorConfig c) {
 		if (s.phase() == Phase.ENDED) {
 			return s;
 		}
@@ -59,29 +64,21 @@ public final class KrakenGrab {
 			}
 			// It takes nobody who is out of deep water just then, but waits for them.
 			return inDeepWater && ticks >= c.krakenStirSeconds() * TICKS_PER_SECOND
-					? at(Phase.RISING) : new State(Phase.STIRRING, ticks, aside, End.NONE);
+					? at(Phase.RISING) : new State(Phase.STIRRING, ticks, aside, 0, false, End.NONE);
 		}
 		if (tentacleCut) {
 			return ended(End.CUT);
 		}
-		if (outOfAir) {
-			return ended(End.LET_GO);
-		}
 		if (s.phase() == Phase.RISING) {
 			return ticks >= c.krakenRiseSeconds() * TICKS_PER_SECOND
-					? at(Phase.GRIPPING) : new State(Phase.RISING, ticks, 0, End.NONE);
+					? at(Phase.GRIPPING) : new State(Phase.RISING, ticks, 0, 0, false, End.NONE);
 		}
-		return ticks >= c.krakenHoldSeconds() * TICKS_PER_SECOND
-				? ended(End.LET_GO) : new State(Phase.GRIPPING, ticks, 0, End.NONE);
+		int ticksAtBeak = s.ticksAtBeak() + (atBeak ? 1 : 0);
+		return new State(Phase.GRIPPING, ticks, 0, ticksAtBeak, atBeak && ticksAtBeak % biteTicks(c) == 0, End.NONE);
 	}
 
-	/**
-	 * How low a swimmer is pulled, as the height of their feet. Nobody is pulled into the floor, and nobody up.
-	 *
-	 * @param feet where their feet are
-	 * @param floor the top of the floor below them
-	 */
-	public static double bottom(double feet, double surface, double floor, HorrorConfig c) {
-		return Math.min(feet, Math.max(surface - c.krakenPullDepth(), floor + 1));
+	/** Ticks from one bite to the next. */
+	public static int biteTicks(HorrorConfig c) {
+		return Math.max(1, (int) Math.round(c.krakenBiteSeconds() * TICKS_PER_SECOND));
 	}
 }

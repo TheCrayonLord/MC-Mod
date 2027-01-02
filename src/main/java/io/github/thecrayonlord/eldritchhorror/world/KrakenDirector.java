@@ -42,6 +42,10 @@ public final class KrakenDirector {
 	private static final AttachmentType<Integer> SWIM_COUNTDOWN = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_swim_countdown"), builder -> builder.persistent(Codec.INT).copyOnDeath());
 
+	/** What was left over of a tick at the last one that it came nearer, as it looks for divers more slowly. Not saved. */
+	private static final AttachmentType<Double> PART_OF_A_TICK = AttachmentRegistry.create(
+			EldritchHorror.id("kraken_part_of_a_tick"));
+
 	/** Ticks for which the player is still left alone. Absent if they are not. */
 	private static final AttachmentType<Integer> GRACE = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_grace"), builder -> builder.persistent(Codec.INT).copyOnDeath());
@@ -79,8 +83,14 @@ public final class KrakenDirector {
 
 	/* The countdown */
 
-	/** Brings the player's next encounter one tick nearer, if the kraken could come for them now. */
+	/**
+	 * Brings the player's next encounter one tick nearer, if the kraken could come for them now, or less than that if they
+	 * are far down. Not while an operator has the game frozen.
+	 */
 	public static void tick(ServerPlayer p) {
+		if (!p.level().tickRateManager().runsNormally()) {
+			return;
+		}
 		HorrorConfig c = EldritchHorror.config();
 		tickGrace(p);
 		if (mayCome(p, c)) {
@@ -91,7 +101,9 @@ public final class KrakenDirector {
 			}
 			setTicksUntilNext(p, left);
 		} else if (mayTake(p, graceLeft(p) > 0, c)) {
-			int left = ticksUntilTaken(p) - 1;
+			double passed = p.getAttachedOrElse(PART_OF_A_TICK, 0.0) + searchRate(p, c);
+			p.setAttached(PART_OF_A_TICK, passed - (int) passed);
+			int left = ticksUntilTaken(p) - (int) passed;
 			if (left <= 0) {
 				beginForSwimmer(p, c);
 				left = untilTaken(p.getRandom(), c);
@@ -114,13 +126,18 @@ public final class KrakenDirector {
 				c.krakenMaxSeconds() * TICKS_PER_SECOND);
 	}
 
-	/** The ticks of swimming until it next comes for the player. Draws them if nothing is saved for this player. */
+	/** The ticks of swimming at the surface until it next comes for the player. Draws them if nothing is saved for this player. */
 	public static int ticksUntilTaken(ServerPlayer p) {
 		return p.getAttachedOrCreate(SWIM_COUNTDOWN, () -> untilTaken(p.getRandom(), EldritchHorror.config()));
 	}
 
 	public static void setTicksUntilTaken(ServerPlayer p, int ticks) {
 		p.setAttached(SWIM_COUNTDOWN, ticks);
+	}
+
+	private static double searchRate(ServerPlayer p, HorrorConfig c) {
+		double surface = DeepWater.openSurfaceOver(p.level(), p.position()).orElse(p.getEyeY());
+		return KrakenRules.searchRate(surface - p.getEyeY(), c);
 	}
 
 	private static int untilTaken(RandomSource random, HorrorConfig c) {
@@ -139,6 +156,10 @@ public final class KrakenDirector {
 		if (c.krakenGraceSeconds() > 0) {
 			p.setAttached(GRACE, c.krakenGraceSeconds() * TICKS_PER_SECOND);
 		}
+	}
+
+	static void endGrace(ServerPlayer p) {
+		p.removeAttached(GRACE);
 	}
 
 	private static void tickGrace(ServerPlayer p) {
@@ -173,32 +194,31 @@ public final class KrakenDirector {
 	private static boolean mayTake(ServerPlayer p, boolean inGrace, HorrorConfig c) {
 		// Asked every tick for everyone, so what takes longest to find out comes last.
 		return !inGrace && !p.isPassenger() && p.isInWater() && p.isAlive()
-				&& mayTake(p, false, nearest(p.level(), p.position(), c).isPresent(), p.isCreative() || p.isSpectator(),
+				&& mayTake(p, nearest(p.level(), p.position(), c).isPresent(), p.isCreative() || p.isSpectator(),
 						p.level().getDifficulty() == Difficulty.PEACEFUL, c);
 	}
 
-	private static boolean mayTake(ServerPlayer p, boolean atAnyDepth, boolean encounterNear, boolean creativeOrSpectator,
+	private static boolean mayTake(ServerPlayer p, boolean encounterNear, boolean creativeOrSpectator,
 			boolean peaceful, HorrorConfig c) {
 		ServerLevel level = p.level();
 		OptionalDouble surface = DeepWater.openSurfaceOver(level, p.position());
 		// Within the highest block of the water, where a boat would float.
 		double afloat = surface.orElse(p.getY()) - 0.01;
-		double feetBelowSurface = atAnyDepth ? 0 : surface.orElse(p.getY()) - p.getY();
 		return KrakenRules.mayTakeSwimmer(surface.isPresent(), p.isPassenger(),
 				level.dimension() == Level.OVERWORLD,
 				DeepWater.isOcean(level, BlockPos.containing(p.getX(), afloat, p.getZ())),
 				DeepWater.depthBelow(level, p.getX(), afloat, p.getZ(), c.krakenMinDepth()),
-				feetBelowSurface, false, encounterNear, creativeOrSpectator, peaceful, c);
+				false, encounterNear, creativeOrSpectator, peaceful, c);
 	}
 
 	static boolean isSwimmingOnItsWaters(ServerPlayer p, HorrorConfig c) {
-		return p.isAlive() && mayTake(p, false, false, false, false, c);
+		return p.isAlive() && mayTake(p, false, false, false, c);
 	}
 
 	/** Whether the player is where the kraken comes, in a boat or swimming at any depth, whatever else may keep it away. */
 	public static boolean isOnItsWaters(ServerPlayer p) {
 		HorrorConfig c = EldritchHorror.config();
-		return p.isAlive() && mayCome(p, false, false, false, false, c) || p.isAlive() && mayTake(p, true, false, false, false, c);
+		return p.isAlive() && mayCome(p, false, false, false, false, c) || isSwimmingOnItsWaters(p, c);
 	}
 
 	/* The encounters */
@@ -206,7 +226,7 @@ public final class KrakenDirector {
 	/**
 	 * Has the kraken come at once for the boat that this player is in, whoever they are, or for them if they swim,
 	 * however lately it came. False if they are not on deep ocean, if there is an encounter near already, or in
-	 * Peaceful. A swimmer in creative mode is left alone too, as it could not hold them, and so is one too far down.
+	 * Peaceful. A swimmer in creative mode is left alone too, as it could not hold them.
 	 */
 	public static boolean rise(ServerPlayer p) {
 		return rise(p, EldritchHorror.config());

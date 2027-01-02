@@ -2,6 +2,9 @@ package io.github.thecrayonlord.eldritchhorror.core;
 
 /** When the kraken may come for a boat or for a swimmer. It is not held back by stage. */
 public final class KrakenRules {
+	/** As far as this under the surface, in blocks, a swimmer's eyes are as good as at it. */
+	private static final double AT_THE_SURFACE = 1;
+
 	private KrakenRules() {
 	}
 
@@ -24,18 +27,22 @@ public final class KrakenRules {
 	 * @param inOpenWater whether the player is in water with nothing but water between them and the open air
 	 * @param riding whether the player is in or on anything, or is carried off
 	 * @param depthBelowSurface blocks of water where the player is, below the one at the surface
-	 * @param feetBelowSurface how far under the surface their feet are, in blocks
 	 */
 	public static boolean mayTakeSwimmer(boolean inOpenWater, boolean riding, boolean overworld, boolean oceanBiome,
-			int depthBelowSurface, double feetBelowSurface, boolean inGrace, boolean encounterNear,
-			boolean creativeOrSpectator, boolean peaceful, HorrorConfig c) {
-		return inOpenWater && !riding && !isTooDeep(feetBelowSurface, c)
-				&& mayCome(true, overworld, oceanBiome, depthBelowSurface, inGrace, encounterNear, creativeOrSpectator,
-						peaceful, c);
+			int depthBelowSurface, boolean inGrace, boolean encounterNear, boolean creativeOrSpectator,
+			boolean peaceful, HorrorConfig c) {
+		return inOpenWater && !riding && mayCome(true, overworld, oceanBiome, depthBelowSurface, inGrace, encounterNear,
+				creativeOrSpectator, peaceful, c);
 	}
 
-	/** Whether a player is too far down for it. It takes what swims at the top, and no one who looks about on the sea bed. */
-	public static boolean isTooDeep(double feetBelowSurface, HorrorConfig c) {
-		return feetBelowSurface > c.krakenPullDepth();
+	/**
+	 * How fast the time runs until it finds a swimmer, as a share of how fast it does at the surface. It looks up from
+	 * below, and sees those who swim against the sky. The farther down they are, the less they stand out.
+	 *
+	 * @param eyesBelowSurface how far under the surface their eyes are, in blocks. Less than 0 if they are out of it
+	 */
+	public static double searchRate(double eyesBelowSurface, HorrorConfig c) {
+		double down = (eyesBelowSurface - AT_THE_SURFACE) / (c.krakenSilhouetteDepth() - AT_THE_SURFACE);
+		return c.krakenDeepSwimRate() + (1 - c.krakenDeepSwimRate()) * (1 - Math.clamp(down, 0, 1));
 	}
 }

@@ -9,9 +9,11 @@ import com.geckolib.renderer.base.BoneSnapshots;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
+import io.github.thecrayonlord.eldritchhorror.entity.TentaclePlace;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -19,56 +21,73 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Draws a tentacle from the files that {@code tools/make_kraken_assets.py} writes. While it grips, it is bent on from
- * its animation, which is made for a boat at the usual distance, to where the boat really is. One that holds a swimmer
- * far below the surface is drawn out as well, so that it is seen all the way up to there.
+ * Draws a tentacle from the files that {@code tools/make_kraken_assets.py} writes, from the crown of the body that it
+ * grows from to what it holds. Its animations are made for a boat at the usual distance, and say how the part of it above
+ * the water moves. {@link TentacleReach} bends that on to where the boat really is, and {@link TentacleShape} lays the
+ * rest of it, and all of one that holds a swimmer.
  */
 public class KrakenTentacleRenderer extends GeoEntityRenderer<KrakenTentacleEntity, LivingEntityRenderState> {
-	/** How far it can be from its hitbox, in blocks: over the boat, and below the water. */
-	private static final double REACH_OUTSIDE_HITBOX = 9;
+	/** How far it can be from a straight line between what it is drawn from and to, in blocks. */
+	private static final double REACH_ASIDE = 5;
 	private static final double UNITS_PER_BLOCK = 16;
+	/** How long the last segment is, in model units. */
+	static final double TIP = 4;
+	/** It can be made out where no light comes down to. */
+	private static final int LEAST_LIGHT = 4;
 
-	private static final DataTicket<Grip> GRIP = DataTickets.create("eldritchhorror_kraken_grip", Grip.class);
-	private static final DataTicket<DrawnOut> DRAWN_OUT = DataTickets.create("eldritchhorror_kraken_drawn_out",
-			DrawnOut.class);
-
-	/** @param share how much it has closed on what it holds, from 0 to 1 */
-	private record Grip(double share, TentacleGrip at) {
-	}
+	private static final DataTicket<Scene> SCENE = DataTickets.create("eldritchhorror_kraken_scene", Scene.class);
 
 	/**
-	 * @param deep how far its own place is below the surface that it is seen to reach, in blocks
-	 * @param rootless how much of its root is drawn in, from 0 to 1
+	 * @param at where it is drawn
+	 * @param rim where on the crown it grows
+	 * @param stands where it stands in the surface for a boat, turned to that by so many degrees
+	 * @param toBoat where the boat is from there
+	 * @param closing how much it has closed on the boat, from 0 to 1
+	 * @param swimmer where the swimmer has their feet, or null if it is there for a boat
+	 * @param towardsSwimmer how much of the way it has come from the boat to them, from 0 to 1
+	 * @param grown how much of its way from the crown to them it has come
+	 * @param pain how much it thrashes
 	 */
-	private record DrawnOut(double deep, double rootless) {
+	private record Scene(Vec3 at, Vec3 rim, Vec3 stands, double yaw, Vec3 toBoat, double closing, @Nullable Vec3 swimmer,
+			double towardsSwimmer, double grown, double pain, double seconds) {
 	}
 
 	public KrakenTentacleRenderer(EntityRendererProvider.Context context) {
 		super(context, ModEntities.KRAKEN_TENTACLE);
 	}
 
-	/** Keeps it from vanishing while only the part of it over the boat is on the screen. */
+	/** Keeps it from vanishing while only its root, or only the part of it over the boat, is on the screen. */
 	@Override
 	protected AABB getBoundingBoxForCulling(KrakenTentacleEntity tentacle, float partialTicks) {
-		return super.getBoundingBoxForCulling(tentacle, partialTicks).inflate(REACH_OUTSIDE_HITBOX);
+		AABB all = super.getBoundingBoxForCulling(tentacle, partialTicks)
+				.minmax(new AABB(tentacle.crown(partialTicks), tentacle.standsForBoat(partialTicks)));
+		Vec3 swimmer = tentacle.swimmer(partialTicks);
+		return (swimmer == null ? all : all.minmax(new AABB(swimmer, swimmer))).inflate(REACH_ASIDE);
 	}
 
 	@Override
 	protected void extractLivingEntityRenderState(LivingEntity entity, LivingEntityRenderState state, float partialTick,
 			ItemModelResolver items) {
 		super.extractLivingEntityRenderState(entity, state, partialTick, items);
-		// The game lets a body lag behind the way it is turned. This always faces the boat.
-		state.bodyRot = entity.getYRot(partialTick);
-		if (entity instanceof KrakenTentacleEntity tentacle) {
-			state.bodyRot += tentacle.closing(partialTick) * (float) grip(tentacle, partialTick).aside();
-		}
+		// The bones alone say how it is turned. This is where a model is drawn as it is in its file.
+		state.bodyRot = 180;
 		state.yRot = 0;
+	}
+
+	@Override
+	protected int getBlockLightLevel(KrakenTentacleEntity tentacle, BlockPos pos) {
+		return Math.max(LEAST_LIGHT, super.getBlockLightLevel(tentacle, pos));
 	}
 
 	/** Red when struck, as anything is, but not for as long as it goes on dying: it is to be seen to thrash. */
@@ -86,12 +105,15 @@ public class KrakenTentacleRenderer extends GeoEntityRenderer<KrakenTentacleEnti
 	@Override
 	public void addRenderData(KrakenTentacleEntity tentacle, @Nullable Void related, LivingEntityRenderState state,
 			float partialTick) {
-		state.addGeckolibData(GRIP, new Grip(tentacle.closing(partialTick), grip(tentacle, partialTick)));
-		state.addGeckolibData(DRAWN_OUT, new DrawnOut(tentacle.drawnOut(partialTick), tentacle.rootless(partialTick)));
-	}
-
-	private static TentacleGrip grip(KrakenTentacleEntity tentacle, float partialTick) {
-		return TentacleGrip.on(tentacle.toBoat(), tentacle.toSwimmer(partialTick), tentacle.towardsSwimmer(partialTick));
+		Vec3 crown = tentacle.crown(partialTick);
+		Vec3 stands = tentacle.standsForBoat(partialTick);
+		Vec3 swimmer = tentacle.swimmer(partialTick);
+		Vec3 out = stands.subtract(crown);
+		double side = swimmer == null || tentacle.towardsSwimmer(partialTick) < 1 ? Math.atan2(out.z, out.x) : tentacle.side();
+		state.addGeckolibData(SCENE, new Scene(tentacle.getPosition(partialTick), TentaclePlace.rim(crown, side), stands,
+				tentacle.turnedToBoat(partialTick), tentacle.toBoat(), tentacle.closing(partialTick), swimmer,
+				tentacle.towardsSwimmer(partialTick), tentacle.grown(partialTick),
+				Math.min(1, tentacle.deathTime / 4.0), (tentacle.tickCount + partialTick) / 20.0));
 	}
 
 	/** Whoever is under water sees it before it breaks the surface, and after it has gone down. */
@@ -113,62 +135,53 @@ public class KrakenTentacleRenderer extends GeoEntityRenderer<KrakenTentacleEnti
 
 	@Override
 	public void adjustModelBonesForRender(RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots bones) {
-		Grip grip = pass.getGeckolibData(GRIP);
+		Scene scene = pass.getGeckolibData(SCENE);
 		GeoBone[] segments = segments(pass);
-		if (grip == null || segments.length == 0) {
+		if (scene == null || segments.length == 0) {
 			return;
 		}
-		DrawnOut drawnOut = pass.getGeckolibData(DRAWN_OUT);
-		if (grip.share > 0) {
-			reach(segments, bones, grip);
+		double[] joints = DoubleStream.concat(Arrays.stream(segments).mapToDouble(GeoBone::pivotY),
+				DoubleStream.of(segments[segments.length - 1].pivotY() + TIP)).toArray();
+		TentacleShape shape = scene.swimmer == null ? null : TentacleShape.forSwimmer(joints, scene.rim, scene.swimmer,
+				scene.grown, scene.pain, scene.seconds);
+		if (shape == null || scene.towardsSwimmer < 1) {
+			TentacleShape boat = forBoat(segments, joints, bones, scene);
+			shape = shape == null ? boat : TentacleShape.between(boat, shape, scene.towardsSwimmer);
 		}
-		if (drawnOut != null && (drawnOut.deep > 0 || drawnOut.rootless > 0)) {
-			drawOut(segments, bones, drawnOut);
-		}
+		lay(segments, bones, shape.bones(joints, scene.at));
 	}
 
-	private static void reach(GeoBone[] segments, BoneSnapshots bones, Grip grip) {
-		double[] joints = joints(segments);
-		TentacleReach reach = TentacleReach.towards(turns(segments, bones), joints, grip.at.forward() * UNITS_PER_BLOCK,
-				grip.at.height() * UNITS_PER_BLOCK);
-		for (int i = 0; i < segments.length; i++) {
-			turn(bones.get(segments[i]), grip.share * reach.turns()[i]);
-		}
-		bones.ifPresent("arm", arm -> arm.setTranslateY((float) (arm.getTranslateY()
-				+ grip.share * (reach.lift() - arm.getTranslateY()))));
+	private static TentacleShape forBoat(GeoBone[] segments, double[] joints, BoneSnapshots bones, Scene scene) {
+		double[] feet = Arrays.copyOf(joints, segments.length);
+		// The files' turns are the other way about from the game's.
+		double[] leans = Arrays.stream(segments).mapToDouble(segment -> -Math.toDegrees(bones.get(segment).getRotX())).toArray();
+		TentacleReach reach = TentacleReach.towards(leans, feet,
+				(scene.toBoat.horizontalDistance() - TentacleReach.BOAT_SIDE) * UNITS_PER_BLOCK,
+				(scene.toBoat.y + TentacleReach.BOAT_RIM) * UNITS_PER_BLOCK);
+		double lift = bones.get("arm").map(BoneSnapshot::getTranslateY).orElse(0F);
+		Quaterniond[] turns = new Quaterniond[segments.length];
+		Arrays.setAll(turns, i -> {
+			BoneSnapshot segment = bones.get(segments[i]);
+			return new Quaterniond().rotationZYX(segment.getRotZ(), segment.getRotY(),
+					segment.getRotX() - Math.toRadians(scene.closing * reach.turns()[i]));
+		});
+		return TentacleShape.forBoat(turns, joints, Mth.lerp(scene.closing, lift, reach.lift()), scene.rim, scene.stands,
+				scene.yaw);
 	}
 
-	private static void drawOut(GeoBone[] segments, BoneSnapshots bones, DrawnOut drawnOut) {
-		double[] joints = joints(segments);
-		double foot = joints[0] + bones.get("arm").map(BoneSnapshot::getTranslateY).orElse(0F);
-		TentacleStretch stretch = TentacleStretch.raising(turns(segments, bones), joints, foot,
-				drawnOut.deep * UNITS_PER_BLOCK, drawnOut.rootless);
-		// The front of a model is where its last axis goes down.
-		bones.ifPresent("arm", arm -> arm.setTranslateY((float) (arm.getTranslateY() + stretch.up()))
-				.setTranslateZ((float) (arm.getTranslateZ() - stretch.forward())));
+	private static void lay(GeoBone[] segments, BoneSnapshots bones, TentacleShape.Bone[] laid) {
+		bones.ifPresent("arm", arm -> arm.setTranslation(0, 0, 0));
 		for (int i = 0; i < segments.length; i++) {
-			float length = (float) stretch.lengths()[i];
-			float width = (float) stretch.widths()[i];
-			turn(bones.get(segments[i]), stretch.turns()[i]);
+			TentacleShape.Bone bone = laid[i];
+			Vector3d angles = bone.turn().getEulerAnglesZYX(new Vector3d());
+			// GeckoLib moves a bone to the other side than it is told to.
+			bones.get(segments[i]).setRotation((float) angles.x, (float) angles.y, (float) angles.z)
+					.setTranslation((float) -bone.move().x, (float) bone.move().y, (float) bone.move().z);
+			float length = (float) bone.length();
+			// What is drawn in at the crown is not to stick out of that.
+			float width = length > 0 ? 1 : 0;
 			bones.ifPresent("skin_" + (i + 1), skin -> skin.setScale(width, length, width));
-			if (i + 1 < segments.length) {
-				BoneSnapshot next = bones.get(segments[i + 1]);
-				next.setTranslateY(next.getTranslateY() + (float) ((length - 1) * (joints[i + 1] - joints[i])));
-			}
 		}
-	}
-
-	/** The lean of each segment from the one before it. The files' turns are the other way about from the game's. */
-	private static double[] turns(GeoBone[] segments, BoneSnapshots bones) {
-		return Arrays.stream(segments).mapToDouble(segment -> -Math.toDegrees(bones.get(segment).getRotX())).toArray();
-	}
-
-	private static double[] joints(GeoBone[] segments) {
-		return Arrays.stream(segments).mapToDouble(GeoBone::pivotY).toArray();
-	}
-
-	private static void turn(BoneSnapshot segment, double degrees) {
-		segment.setRotX(segment.getRotX() - (float) Math.toRadians(degrees));
 	}
 
 	/** From the foot to the tip. */

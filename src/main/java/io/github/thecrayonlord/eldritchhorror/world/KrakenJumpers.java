@@ -20,12 +20,19 @@ final class KrakenJumpers {
 	/** Everyone who was ever one of them, as nobody is taken twice. */
 	private final Set<UUID> taken = new HashSet<>();
 
+	private final Set<UUID> eaten = new HashSet<>();
+
 	KrakenJumpers(ServerLevel level) {
 		this.level = level;
 	}
 
 	List<SwimmerAttack> held() {
 		return List.copyOf(held);
+	}
+
+	/** Those of them who died there. */
+	Set<UUID> eaten() {
+		return eaten;
 	}
 
 	void add(UUID id) {
@@ -58,6 +65,7 @@ final class KrakenJumpers {
 
 	void tick() {
 		held.forEach(SwimmerAttack::tick);
+		held.stream().filter(one -> one.isOver() && one.isDead()).forEach(one -> eaten.add(one.swimmer().getUUID()));
 		held.removeIf(SwimmerAttack::isOver);
 	}
 

@@ -4,7 +4,6 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.End;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
-import io.github.thecrayonlord.eldritchhorror.core.KrakenRules;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.net.BoatHoldPayload;
@@ -102,6 +101,12 @@ public final class KrakenAttack implements KrakenVisit {
 					<= c.krakenReach() + REACH_TOLERANCE;
 		}
 
+		/** On which side of the boat it stands, and so of the crown, in radians from the east to the south. */
+		private double side() {
+			Vec3 off = tentacle.position().subtract(shade.beak());
+			return Math.atan2(off.z, off.x);
+		}
+
 		private double distanceTo(ServerPlayer p) {
 			return tentacle.position().subtract(p.position()).horizontalDistance();
 		}
@@ -166,6 +171,7 @@ public final class KrakenAttack implements KrakenVisit {
 				return false;
 			}
 			tentacle.prepare(c);
+			tentacle.growFrom(shade.id());
 			tentacle.snapTo(place.get());
 			tentacle.tend(boat.position(), KrakenTentacleEntity.State.RISING);
 			ticksHolding = 0;
@@ -262,6 +268,9 @@ public final class KrakenAttack implements KrakenVisit {
 		jumpers.tick();
 		if (!isBoatDone()) {
 			tickBoat();
+		} else if (!swimmers().isEmpty()) {
+			// The boat is gone, but the body stays for as long as it has someone at its beak.
+			shade.stay();
 		}
 	}
 
@@ -290,6 +299,7 @@ public final class KrakenAttack implements KrakenVisit {
 			finish();
 			return;
 		}
+		shade.passUnder(boat.position(), state.phase(), state.ticksInPhase());
 		if (before == Phase.STIRRING && state.phase() == Phase.RISING) {
 			if (!raiseTentacles()) {
 				// It had no way to come, so this is not counted as an encounter to be spared another for.
@@ -301,7 +311,6 @@ public final class KrakenAttack implements KrakenVisit {
 			graced.addAll(riders);
 		}
 		takeThoseWhoJumped();
-		shade.passUnder(boat.position(), state.phase(), state.ticksInPhase());
 		factor = KrakenEncounter.boatSpeedFactor(state.phase(), holding(), c);
 		tellRiders((float) factor);
 		if (++ticks % HORROR_INTERVAL == 0) {
@@ -316,7 +325,9 @@ public final class KrakenAttack implements KrakenVisit {
 	@Override
 	public void end() {
 		jumpers.end();
-		if (!isBoatDone()) {
+		if (isBoatDone()) {
+			shade.sink();
+		} else {
 			graced.addAll(riders);
 			state = escaped();
 			finish();
@@ -409,16 +420,14 @@ public final class KrakenAttack implements KrakenVisit {
 
 	/** By the nearest tentacle that holds nobody else. None if they are not in the water, or none can hold them. */
 	private Optional<SwimmerAttack> take(ServerPlayer p) {
-		OptionalDouble surface = DeepWater.openSurfaceOver(level, p.position());
-		if (surface.isEmpty() || KrakenRules.isTooDeep(surface.getAsDouble() - p.getY(), c)) {
+		if (DeepWater.openSurfaceOver(level, p.position()).isEmpty()) {
 			return Optional.empty();
 		}
-		double top = surface.getAsDouble();
 		return arms.stream()
 				.filter(arm -> arm.isUp() && arm.swimmer == null && arm.distanceTo(p) <= c.krakenReach()
-						&& SwimmerAttack.canTake(p, top, arm.tentacle.position(), c))
+						&& SwimmerAttack.canTake(p, shade, arm.side()))
 				.min(Comparator.comparingDouble(arm -> arm.distanceTo(p)))
-				.map(arm -> arm.swimmer = new SwimmerAttack(p, top, arm.tentacle, c));
+				.map(arm -> arm.swimmer = new SwimmerAttack(p, arm.tentacle, shade, arm.side(), c));
 	}
 
 	/* The tentacles */
@@ -464,7 +473,10 @@ public final class KrakenAttack implements KrakenVisit {
 				arm.tentacle.sink();
 			}
 		}
-		shade.sink();
+		if (swimmers().isEmpty()) {
+			shade.sink();
+		}
+		graced.removeAll(jumpers.eaten());
 		Set.copyOf(told.keySet()).forEach(id -> tell(id, 1));
 		for (UUID id : graced) {
 			ServerPlayer p = player(id);

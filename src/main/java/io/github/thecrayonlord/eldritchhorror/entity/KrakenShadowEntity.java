@@ -28,10 +28,21 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The shape of the kraken, deep under a boat. Nothing can touch it, aim at it or hurt it, and it does nothing by
+ * The body of the kraken, deep under a boat. Its place is where its beak is, in the middle of its crown of arms, and it
+ * faces the way that its mantle points. Nothing can touch it, aim at it or hurt it, and it does nothing by
  * itself: whoever runs the encounter moves it with {@link #glideTo}. Left alone, it goes down and is gone.
  */
 public class KrakenShadowEntity extends Entity implements GeoEntity {
+	/** What its crown of arms does. */
+	public enum Crown {
+		/** It trails behind, as the body swims mantle first. */
+		SWIMMING,
+		/** It is turned up, with the arms spread, to prey above it. */
+		REACHING_UP,
+		/** The same down, to prey below it. */
+		REACHING_DOWN
+	}
+
 	/** How long it waits to be moved again before it takes its encounter to be over. */
 	private static final int FORGOTTEN_TICKS = 20;
 	private static final int FADE_TICKS = 30;
@@ -48,7 +59,25 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 	private static final float TURN_SPEED = 4.5F;
 	private static final EntityDataAccessor<Boolean> SINKING = SynchedEntityData.defineId(KrakenShadowEntity.class,
 			EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Integer> CROWN = SynchedEntityData.defineId(KrakenShadowEntity.class,
+			EntityDataSerializers.INT);
+	/** How far its beak is open, from 0 to 1. */
+	private static final EntityDataAccessor<Float> OPEN = SynchedEntityData.defineId(KrakenShadowEntity.class,
+			EntityDataSerializers.FLOAT);
+	/** How often it has bitten. */
+	private static final EntityDataAccessor<Integer> BITES = SynchedEntityData.defineId(KrakenShadowEntity.class,
+			EntityDataSerializers.INT);
+	/** So near to its place it lies the way it is told to, and not the way it came. */
+	private static final double ABOUT_THERE = 3;
+	/** How long it takes to turn its crown to its prey, to open its beak, and to snap it shut and open it again. */
+	private static final int TURN_TICKS = 25;
+	private static final int OPEN_TICKS = 10;
+	private static final int SNAP_TICKS = 8;
+	/** How much of a snap it is shut for. */
+	private static final float SNAPPED = 0.3F;
+	private static final int BLEND_TICKS = 25;
 	private static final RawAnimation SWIM = RawAnimation.begin().thenLoop("swim");
+	private static final RawAnimation REACH = RawAnimation.begin().thenLoop("reach");
 
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	private int ticksAlone;
@@ -56,6 +85,14 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 	private float heading = Float.NaN;
 	private int ticksSinking;
 	private final Fading clearness = new Fading();
+	/** Which way its crown is turned, from -1 for down to 1 for up, now and a tick ago. For clients only. */
+	private float turned;
+	private float turnedBefore;
+	/** How far its beak is open, now and a tick ago. */
+	private float open;
+	private float openBefore;
+	private int bitesSeen;
+	private int ticksSinceBite = SNAP_TICKS;
 
 	public KrakenShadowEntity(EntityType<? extends KrakenShadowEntity> type, Level level) {
 		super(type, level);
@@ -63,28 +100,61 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 		setNoGravity(true);
 	}
 
-	/** To be called every tick while the encounter goes on. It goes no farther than land that is loaded. */
-	public void glideTo(Vec3 place) {
+	/**
+	 * To be called every tick while the encounter goes on. It goes no farther than land that is loaded.
+	 *
+	 * @param lie which way its mantle is to point once it is there, or null if that is to be the way it goes
+	 */
+	public void glideTo(Vec3 place, @Nullable Float lie) {
 		ticksAlone = 0;
 		if (entityData.get(SINKING)) {
 			return;
 		}
 		Vec3 way = place.subtract(position());
 		double off = way.horizontalDistance();
-		if (off > NEAR) {
+		if (lie != null && off <= ABOUT_THERE) {
+			heading = lie;
+		} else if (off > NEAR) {
 			heading = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
 		} else if (Float.isNaN(heading)) {
 			heading = getYRot();
 		}
 		setYRot(Mth.approachDegrees(getYRot(), heading, TURN_SPEED));
 		// It goes as fast as it faces the way. While it still comes about, it drifts.
-		double facing = Math.cos(Math.toRadians(getYRot() - heading));
+		double facing = off > NEAR ? way.dot(Vec3.directionFromRotation(0, getYRot())) / off : 1;
 		double speed = off > NEAR ? Math.max(DRIFT_SPEED, GLIDE_SPEED * facing) : GLIDE_SPEED;
 		double share = Math.min(1, speed / Math.max(off, 1.0E-9));
 		Vec3 next = position().add(way.x * share, Math.clamp(way.y, -GLIDE_SPEED, GLIDE_SPEED), way.z * share);
 		if (((ServerLevel) level()).isPositionEntityTicking(BlockPos.containing(next))) {
 			setPos(next);
 		}
+	}
+
+	public void reach(Crown crown) {
+		entityData.set(CROWN, crown.ordinal());
+	}
+
+	public Crown reaches() {
+		return Crown.values()[entityData.get(CROWN)];
+	}
+
+	/** Has its beak open this far, from 0 to 1. */
+	public void open(float share) {
+		entityData.set(OPEN, share);
+	}
+
+	/** How far its beak is to be open, from 0 to 1, when it does not just bite. */
+	public float opens() {
+		return entityData.get(OPEN);
+	}
+
+	/** Has its beak snap shut once. */
+	public void bite() {
+		entityData.set(BITES, bites() + 1);
+	}
+
+	public int bites() {
+		return entityData.get(BITES);
 	}
 
 	/** Has it go down and be gone. */
@@ -96,6 +166,17 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 	public void tick() {
 		super.tick();
 		clearness.tick(!entityData.get(SINKING), FADE_TICKS);
+		turnedBefore = turned;
+		turned = Mth.approach(turned, switch (reaches()) {
+			case SWIMMING -> 0;
+			case REACHING_UP -> 1;
+			case REACHING_DOWN -> -1;
+		}, 1F / TURN_TICKS);
+		openBefore = open;
+		ticksSinceBite = bites() == bitesSeen ? Math.min(ticksSinceBite + 1, SNAP_TICKS) : 0;
+		bitesSeen = bites();
+		open = ticksSinceBite < SNAPPED * SNAP_TICKS ? 0 : Mth.approach(open, opens(),
+				ticksSinceBite < SNAP_TICKS ? 1 / ((1 - SNAPPED) * SNAP_TICKS) : 1F / OPEN_TICKS);
 		if (level().isClientSide()) {
 			return;
 		}
@@ -176,6 +257,9 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 	@Override
 	protected void defineSynchedData(SynchedEntityData.Builder data) {
 		data.define(SINKING, false);
+		data.define(CROWN, Crown.SWIMMING.ordinal());
+		data.define(OPEN, 0F);
+		data.define(BITES, 0);
 	}
 
 	@Override
@@ -197,9 +281,20 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 		return clearness.at(partialTick);
 	}
 
+	/** Which way its crown is turned: 0 to what lies behind its mantle, 1 straight up, and -1 straight down. */
+	public float turned(float partialTick) {
+		return Mth.lerp(partialTick, turnedBefore, turned);
+	}
+
+	/** How far its beak is open, from 0 to 1. */
+	public float opened(float partialTick) {
+		return Mth.lerp(partialTick, openBefore, open);
+	}
+
 	@Override
 	public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-		controllers.add(new AnimationController<KrakenShadowEntity>("movement", 0, test -> test.setAndContinue(SWIM)));
+		controllers.add(new AnimationController<KrakenShadowEntity>("movement", BLEND_TICKS, test ->
+				test.setAndContinue(test.animatable().reaches() == Crown.SWIMMING ? SWIM : REACH)));
 	}
 
 	@Override

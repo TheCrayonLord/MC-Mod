@@ -251,11 +251,20 @@ public record HorrorConfig(
 		/* Time swimming on deep water until the kraken comes for one player. Short, as a boat is the safe way across. */
 		int krakenSwimMinSeconds,
 		int krakenSwimMaxSeconds,
-		/* How fast it pulls a swimmer down, in blocks a tick, and to how far under the surface. */
+		/* How fast it pulls a swimmer to its beak, in blocks a tick. */
 		double krakenPullSpeed,
-		int krakenPullDepth,
-		/* How long it holds a swimmer, from when it starts to pull, before it lets go by itself. */
-		int krakenHoldSeconds) {
+		/* How far under the surface the beak is, in blocks. Less where the body would be in the sea bed. */
+		int krakenBeakDepth,
+		/* So near to the beak, in blocks, a swimmer is bitten. */
+		double krakenBiteReach,
+		double krakenBiteSeconds,
+		double krakenBiteDamage,
+		/* Health of a tentacle that holds a swimmer. One that holds a boat has krakenTentacleHealth. */
+		double krakenSwimTentacleHealth,
+		/* How fast the time until it comes runs for a swimmer far down, as a share of how fast it does at the surface. */
+		double krakenDeepSwimRate,
+		/* How far under the surface that is. Nearer to it, they stand out more against the sky. */
+		int krakenSilhouetteDepth) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -301,6 +310,7 @@ public record HorrorConfig(
 
 	private static final int MAX_KRAKEN_SECONDS = 2 * 60 * 60;
 	private static final int MAX_KRAKEN_SWIM_SECONDS = 600;
+	static final int MIN_KRAKEN_BEAK_DEPTH = 4;
 	/* A ring that is narrower than this would stand in the boat. */
 	private static final double MIN_KRAKEN_RING_RADIUS = 2;
 	private static final double MAX_KRAKEN_REACH = 16;
@@ -338,7 +348,7 @@ public record HorrorConfig(
 				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 20, 20, 40, 200, 5, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
 				1, 4, 0.15, 16, 30, 10,
 				240, 900, 20, 8, 0.4, 4, 4.0, 2, 3, 6.0, 16.0, 14, 24, 900, 8, 0, 1, 24, 64, 10,
-				20, 60, 0.25, 12, 15);
+				20, 60, 0.25, 14, 1.5, 1.0, 6.0, 28.0, 0.1, 24);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -719,8 +729,13 @@ public record HorrorConfig(
 				swimMin,
 				swimMax,
 				between(krakenPullSpeed, 0.05, 1, d.krakenPullSpeed),
-				between(krakenPullDepth, 2, 48, d.krakenPullDepth),
-				between(krakenHoldSeconds, 1, 120, d.krakenHoldSeconds));
+				between(krakenBeakDepth, MIN_KRAKEN_BEAK_DEPTH, 48, d.krakenBeakDepth),
+				between(krakenBiteReach, 0.5, 4, d.krakenBiteReach),
+				between(krakenBiteSeconds, 0.25, 10, d.krakenBiteSeconds),
+				between(krakenBiteDamage, 1, 40, d.krakenBiteDamage),
+				between(krakenSwimTentacleHealth, 1, 200, d.krakenSwimTentacleHealth),
+				between(krakenDeepSwimRate, 0, 1, d.krakenDeepSwimRate),
+				between(krakenSilhouetteDepth, 2, 128, d.krakenSilhouetteDepth));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {

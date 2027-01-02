@@ -6,6 +6,7 @@ import static io.github.thecrayonlord.eldritchhorror.gametest.KrakenScene.SURFAC
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenBody;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.End;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
@@ -153,7 +154,9 @@ public class KrakenGameTest {
 				helper.assertValueEqual(sea.shadows().size(), 1, "shadows");
 				KrakenShadowEntity shadow = sea.shadows().getFirst();
 				Vec3 off = shadow.position().subtract(boat.position());
-				helper.assertTrue(Math.abs(off.y + DEFAULTS.krakenShadowDepth()) < 0.5, "it was " + -off.y + " below");
+				if (i < DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND / 2) {
+					helper.assertTrue(Math.abs(off.y + DEFAULTS.krakenShadowDepth()) < 0.5, "it was " + -off.y + " below");
+				}
 				nearest = Math.min(nearest, off.horizontalDistance());
 				first = i == 0 ? off.horizontalDistance() : first;
 				farthestBeyond = Math.max(farthestBeyond, off.dot(way));
@@ -164,9 +167,22 @@ public class KrakenGameTest {
 			helper.assertValueEqual(sea.tentacles().size(), 0, "tentacles before the time");
 			sea.pass(2);
 			helper.assertValueEqual(sea.tentacles().size(), DEFAULTS.krakenTentacles(), "tentacles that rise");
-			double off = sea.shadows().getFirst().position().subtract(boat.position()).horizontalDistance();
-			helper.assertTrue(off < 1, "they should come out of it, and it is " + off + " from under the boat");
+			assertCrownUnder(sea, boat.position());
+			double deep = boat.getY() - sea.shadows().getFirst().getY();
+			helper.assertTrue(Math.abs(deep - DEFAULTS.krakenBeakDepth()) < 1, "its beak is " + deep + " below the boat");
+			sea.tentacles().forEach(tentacle -> helper.assertTrue(
+					tentacle.crown(1).equals(sea.shadows().getFirst().position()), "they should grow from its crown"));
 		});
+	}
+
+	/** That the end of it that its arms grow from is below its prey, or above it, and not the middle of its body. */
+	static void assertCrownUnder(KrakenScene sea, Vec3 prey) {
+		KrakenShadowEntity body = sea.shadows().getFirst();
+		double off = body.position().subtract(prey).horizontalDistance();
+		sea.helper.assertTrue(off < 1, "its beak is " + off + " from right below them");
+		Vec3 mantle = body.position().add(Vec3.directionFromRotation(0, body.getYRot()).scale(KrakenBody.LENGTH));
+		sea.helper.assertTrue(mantle.subtract(prey).horizontalDistance() > KrakenBody.LENGTH - 1, "its mantle should lie away from them");
+		sea.helper.assertTrue(body.reaches() != KrakenShadowEntity.Crown.SWIMMING, "its crown should be turned to them");
 	}
 
 	/** It shows its front first, and comes about slowly when it goes back to lie under the boat. */
@@ -264,7 +280,7 @@ public class KrakenGameTest {
 			for (int i = 0; i < 10; i++) {
 				for (int at = 0; at < all.size(); at++) {
 					KrakenTentacleEntity tentacle = all.get(at);
-					helper.assertTrue(tentacle.toSwimmer(1) == null && tentacle.towardsSwimmer(1) == 0, "it should be for no swimmer");
+					helper.assertTrue(tentacle.swimmer(1) == null && tentacle.towardsSwimmer(1) == 0, "it should be for no swimmer");
 					helper.assertTrue(tentacle.toBoat().closerThan(before.get(at), 0.1), "it should let go where the boat was");
 				}
 				sea.tick();

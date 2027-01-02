@@ -13,12 +13,18 @@ package io.github.thecrayonlord.eldritchhorror.client;
 record TentacleReach(double[] turns, double lift) {
 	/**
 	 * The first segment that can bend, counted from 0. Its foot is always right under where the tentacle stands. Those
-	 * below it are always under water, and come from the middle, where the body is.
+	 * below it are its root, which {@link TentacleShape} lays from there to the crown of the body.
 	 */
-	static final int FIRST_BENT = 3;
+	static final int FIRST_BENT = 8;
 	/** The segment whose far end lies on the boat. What comes after it keeps its curl. */
-	static final int HOLDING = 16;
+	static final int HOLDING = 21;
 	private static final int STEPS = 20;
+	/**
+	 * Where it lies on the boat: on the side nearest to it, this far from the boat's middle and this high above the
+	 * boat's own place, in blocks. Any nearer, and its tip would be in the rider.
+	 */
+	static final double BOAT_SIDE = 0.95;
+	static final double BOAT_RIM = 0.8;
 
 	/**
 	 * For a boat that is too far off, it stretches out as far as it goes.
