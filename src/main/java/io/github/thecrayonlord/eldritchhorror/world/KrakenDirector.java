@@ -266,7 +266,7 @@ public final class KrakenDirector {
 	}
 
 	/** Whether what floats here, within the highest block of the water, is where the kraken comes. */
-	public static boolean isOnItsWaters(ServerLevel level, Vec3 floating, HorrorConfig c) {
+	private static boolean isOnItsWaters(ServerLevel level, Vec3 floating, HorrorConfig c) {
 		return KrakenRules.mayCome(true, level.dimension() == Level.OVERWORLD,
 				DeepWater.isOcean(level, BlockPos.containing(floating)),
 				DeepWater.depthBelow(level, floating.x, floating.y, floating.z, c.krakenMinDepth()),

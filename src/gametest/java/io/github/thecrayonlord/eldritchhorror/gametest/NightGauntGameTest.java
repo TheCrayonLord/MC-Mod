@@ -546,6 +546,22 @@ public class NightGauntGameTest {
 		}));
 	}
 
+	/** It comes at full speed, and takes hold of them from some way off. It must not fly on from there. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void stopsAsItTakesHold(GameTestHelper helper) {
+		GauntScene.run(helper, scene -> withBorder(scene, scene.start.add(-99.65, 0, 0), 200, () -> {
+			NightGauntEntity gaunt = scene.summon();
+			gaunt.snapTo(scene.start.add(-0.2, 2.5, 0));
+			gaunt.setDeltaMovement(EldritchHorror.config().gauntFlySpeed(), 0, 0);
+			Vec3 before = gaunt.position();
+			scene.tick();
+			helper.assertTrue(GauntDirector.isCarried(scene.player), "it should take them");
+			helper.assertValueEqual(gaunt.position(), before, "where it is then");
+			assertWithinTheBorder(scene, gaunt.getBoundingBox());
+			assertWithinTheBorder(scene, scene.player.getBoundingBox());
+		}));
+	}
+
 	private static void assertSetDownWithinTheBorder(GauntScene scene, NightGauntEntity gaunt, HorrorConfig c) {
 		while (GauntDirector.isCarried(scene.player)) {
 			scene.tick();

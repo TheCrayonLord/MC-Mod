@@ -366,9 +366,8 @@ sky at the border, or carry you through. Then put the border back:
 
 In an ordinary world at stage 3, call one at night beside each of these:
 
-- **Water.** Being dropped in a lake or a river is allowed and should cost nothing. It should not drop you on **deep
-  ocean**, where the kraken of step 3 lives, but fly on until there is land or shallower water. Only if it has found none
-  and has turned back may it let go of you out there, and then the kraken leaves you alone for its usual 15 minutes.
+- **Water.** Being dropped in deep water is allowed, and the fall costs nothing. From step 3 on it can still cost you your
+  life if it is **deep ocean**: the kraken may come for you there as for any swimmer, with no time of peace first.
 - **A ravine, a cliff or a lava lake.** It must never drop you in lava, fire or a cactus, or on a pointed dripstone. It
   should fly on until there is safe ground, and turn back if it finds none for very long. Going down into a
   ravine and being dropped on its floor is fine.

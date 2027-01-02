@@ -30,6 +30,7 @@ On 2027-01-02, and built since:
    2. "They do not pray for the sleeper to wake. They pray to be near when it does."
    3. "Carved under water, by hands that did not need to come up."
    4. "The tide goes out farther each year. Something is breathing in."
+8. **A night-gaunt may drop you on deep ocean**, and that gives you no time of peace from the kraken. Your words: "Leave in that night gaunts can drop you in open water with no safe timer." Whoever is dropped there is a swimmer like any other.
 
 ## Waiting for your answer
 
@@ -40,10 +41,11 @@ On 2027-01-02, and built since:
 5. **How close the fight for the boat feels.** The numbers come from a test player who never misses. Please judge it by hand.
 6. **How the slowing and the pull feel**, and whether everything moves smoothly. Here it was only seen in still pictures and measured.
 7. **Rafts.** Nobody has tried one in a real game. Does anything look or feel wrong with one?
-8. **Is the kraken tough in the right way?** One player with an iron sword cannot kill it without healing in between, one with the best sword and the best armour can just do it by bearing many bites, and two with the best swords who dive from their boat do it with a quarter of the time to spare. The numbers are [below](#killing-the-kraken).
+8. **Is the kraken tough in the right way?** One player with an iron sword cannot kill it without healing in between, one with the best sword and the best armour can just do it by bearing many bites, and two with the best swords who dive from their boat do it with about a quarter of the time to spare. The numbers are [below](#killing-the-kraken).
 9. **The warding float's look, and the kraken's death.** Both are proposals. Pictures: `docs/art/kraken/in-game-float.jpg`, `in-game-exposed.jpg` and `in-game-throe.jpg`.
 10. **Which sound should the kraken make as it dies?** For now it is its own rumble and the splash, played much lower. Nobody has heard that.
 11. **What should the kraken's beak and ink be for?** They have no use yet.
+12. **May one player with the best trident kill the kraken alone?** With Impaling V, one who was cut free right at the beak can do it in 17.2 of the 20 seconds. Nobody else can do it that fast alone, and nobody from a boat. It was left like that. To rule it out and still leave two with swords their time, the beak would have to lie exposed for more than 30 seconds.
 
 Two questions from step 2 are to be asked again after you have played: [the night-gaunt's brightness, and its 30 seconds of grace](step-2-decisions.md#waiting-for-your-answer).
 
@@ -112,7 +114,7 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 ### The Deep One's look
 
 - **The hunch, the heavy shoulders and the eyes were made again at once**, and not left for you, as they fell short of what was asked for. Cost if wrong: a little time.
-- **While it swims it is longer than the area that registers hits.** Its head reaches up to 0.6 blocks outside, and its feet almost one. Swimming upright would look wrong. Cost if wrong: another way of swimming has to be drawn.
+- **While it swims it is longer than the area that registers hits.** Its head reaches up to 0.6 blocks outside, and its feet almost one. An attack moves its arms up to 0.9 outside in water, and 0.75 on land. Swimming upright would look wrong. Cost if wrong: another way of swimming has to be drawn.
 - **Its head is always a little outside that area:** 0.25 blocks when it stands and 0.3 when it attacks. That comes from hanging forwards. Cost if wrong: a less hunched body.
 
 ### The kraken and boats
@@ -152,7 +154,6 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **Standing in a dry room under the sea ends the warning, as land does**, with the time of peace. A roof over your head with water round you still does not. Cost if wrong: one rule.
 - **A block that is put right where a held swimmer is does not help either.** They are taken back out of it, stay on this side, and are bitten there once their time is up. Cost if wrong: one rule.
 - **A tentacle that lets go of one who jumped keeps the time that it has held the boat.** It must come up again, and then grips at once. Otherwise jumping out and coming back would win the boat some seconds each time. Cost if wrong: one rule.
-- **A night-gaunt does not set anybody down on deep ocean**, as they would be there without a boat. It looks for land, and only once it has turned back, having found none, may it let go out there. Then the kraken leaves them alone for its usual 15 minutes. The same holds for one who left the game while carried and comes back there. If you hurt a night-gaunt until it lets go over the ocean, that is your own doing, and gives no peace. Cost if wrong: one rule.
 - **Nobody whom the kraken holds is thrown out of a server for flying.** A server that forbids flying removes players who hang in the air for 4 seconds, and a swimmer whose water was taken away could do that. Cost if wrong: one line.
 - **`/tick freeze` sets a swimmer free.** The game goes on taking a player's air while it is frozen, so they would drown. The waits and the time of peace stand still. Cost if wrong: one rule.
 
@@ -185,7 +186,7 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 
   - **Alone with a sword**, nobody can do it in the 20 seconds only. With Sharpness V on netherite, and Protection IV on netherite armour, one can just do it if they strike the beak first and bear its bites down to 4 hearts: 52 seconds in all. In plain netherite armour they fall 36 short. With an iron sword it has 186 or more left, in any armour.
   - **Alone with the best trident** one can do it in the 20 seconds, but only from right at the beak, as a swimmer who was cut free there. From a boat there are 16 seconds left, and that is too little.
-  - **Two with the best swords** who dive from their boat need 11.5 of those 16 seconds, so more than a quarter of their time is left.
+  - **Two with the best swords** who dive from their boat need 11.5 of those 16 seconds, so about a quarter of their time is left. That is with 4 seconds for the way down. With 5 it is slightly less, 24%.
   - **Two with iron swords** need the best armour. In iron armour they fall 14 short.
   - **Golden apples and potions were not counted**, and with enough of them one can strike for as long as one likes. Cost if wrong: three settings.
 - **Clicking fast is no use.** Of one player's blows within half a second only the greatest counts, as with any animal or monster. Before, a fast clicker could have killed it alone. Two players do not get in each other's way. What one shoots or throws counts by the same rule. Cost if wrong: one rule.
@@ -194,6 +195,7 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **Only players hurt it**, and with anything: blades, tridents, arrows and bolts. Impaling counts. Cost if wrong: one rule.
 - **It leaves its beak, 2 to 4 ink and 4 to 8 tendons** at the surface, and 100 experience. Cost if wrong: five settings.
 - **Nobody who was within 64 blocks is visited again for 5 days**, counted in the world's time, also while they are away. Others are. Cost if wrong: two settings.
+- **The days of peace are each player's own.** If one in a boat has them and the other does not, the kraken comes for the other, and the boat is gripped and crushed with both in it. Cost if wrong: one rule.
 - **There is a hidden advancement** for everyone who was there. Cost if wrong: one file.
 
 ### The kraken's look
@@ -205,7 +207,7 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 
 ## Known small things, not fixed
 
-These were put off while building. The last round of fixes may take some of them.
+These were put off while building. The last round of fixes has been, and left them: they are rare or small, and some would take more changes than they are worth so late in this step.
 
 **Deep Ones**
 - Any deep water counts as being back in the water. So a pond farther inland than they go can make one step out and back again and again.
@@ -214,7 +216,6 @@ These were put off while building. The last round of fixes may take some of them
 - The limit of 12 is counted only around the player who is raided. Two players 50 to 100 blocks apart on one shore can each bring a full raid.
 - A Deep One that has lost its prey passes over a player at a high stage who stands near a newcomer.
 - A player in creative with a low stage still lowers the stage of those around them, and can so hold raids off.
-- The fin on its back stands slightly off the hump while it swims. Its pupils look like plus signs, and are not round.
 - One made by `/summon` with extra data that names no variant is always grey-green.
 - Nobody has listened to its two sounds.
 
@@ -225,9 +226,12 @@ These were put off while building. The last round of fixes may take some of them
 - A rider who leaves the game, dies or is carried off during the warning gets the 15 minutes of peace even if it goes on for others in the boat.
 - There is no stage for it: it comes from the first day, for boats and swimmers. That is how your design has it.
 - With the "improved transparency" video setting, the surface of the water is not drawn behind the body while it fades.
+- In a hole or a narrow channel of deep water, where its body has no room whichever way it lies, part of it is in the rock.
+- With `krakenStirSeconds` below 5, the shadow comes late and in a great hurry.
+- The half of a tentacle that lies on a boat cannot be hit. Its end is about 2.8 blocks from the part that can.
 
 **In the code and the tests**
-- Three tests fail now and then, for reasons that are not certain: the stranger at a window behind a broken pane (two of ten runs, and none of the ten after those; it seems that the test does not wait for the light after it puts the stone back), a night-gaunt hunting beside the world's border (one in about ten), and a Deep One swimming faster than it walks (one in ten). They are to be looked into in the last round of fixes. What happened in this task's runs is in [the playtest notes](playtest-step-3.md#automated-checks).
+- One test failed once in a great many runs, and why was not found: a Deep One that should swim faster than it walks did not notice the player within 5 seconds. It notices by chance, but in 1500 tries it never took longer than 3.5 seconds. The test no longer waits for that, as it is about speed. So if there is a fault, it is rarer than any of these runs could show.
 - The settings take up 232 of the 255 places that Java allows in one list. Step 4 must begin by splitting them into groups, with the same settings file.
 - While it looks at the water, the kraken's code once kept the land around it loaded. That is fixed there. Other code that reads land in the same way has not been looked at.
 - The test that Deep Ones do not fight back at dawn would also pass without the rule for dawn.
@@ -236,6 +240,9 @@ These were put off while building. The last round of fixes may take some of them
 - For many parts the tests were written after the code, or together with it. For some of those the code was then broken on purpose, to show that the tests notice.
 
 **Put off and since done**
+- Two other tests failed now and then. At a hut that stood across the border of two chunks, the stranger's test did not wait for the light in both. And a night-gaunt flew on for one tick as it took hold of somebody, up to a quarter of a block, which could take it past the world's border. That was a fault in the mod, if a tiny one.
+- The fin on a Deep One's back stood slightly off its hump, and its pupils looked like plus signs.
+- Riding an animal hid you from the kraken, a raid at the outermost distance could send nobody, and a Deep One without water stayed for ever. See above.
 - The limit of the grudge was not applied to the wait. It is now, where the grudge is read.
 - For a while during the build there was nothing to draw either creature with, and a game that met one would have crashed.
 - The text in the Deep One's picture notes about arms and fins was unclear, and is put right.

@@ -13,7 +13,6 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDropPoint;
-import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import java.util.List;
@@ -193,9 +192,14 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 	/** Takes hold of the player if they are in reach, with nothing between, and there is room for them below it. */
 	private boolean snatch(ServerLevel level, ServerPlayer player) {
 		Vec3 lift = hangingSpot(player).subtract(player.position());
-		return lift.length() <= config.gauntGrabReach() && hasLineOfSight(player)
+		boolean taken = lift.length() <= config.gauntGrabReach() && hasLineOfSight(player)
 				&& level.noBlockCollision(player, player.getBoundingBox().move(lift))
 				&& player.startRiding(this, true, true);
+		if (taken) {
+			// Or it would go on as it came for a tick, even into the world's border.
+			setDeltaMovement(Vec3.ZERO);
+		}
+		return taken;
 	}
 
 	/** Where the feet of this player are, or would be, while it carries them. */
@@ -213,10 +217,7 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		}
 		Vec3 feet = c.player.position();
 		double height = feet.y - GauntDropPoint.groundHeight(level, feet.x, feet.y, feet.z);
-		// Out there nothing but a boat would help them. So that is only for when there is no land anywhere about.
-		boolean atSea = GauntDirector.isAtSea(level, feet.add(0, -height, 0), config);
-		boolean canSetDown = c.travelled >= c.plan.distance() && (!atSea || c.hasTurnedBack)
-				&& canSetDown(level, c.player, height);
+		boolean canSetDown = c.travelled >= c.plan.distance() && canSetDown(level, c.player, height);
 		c.phase = GauntFlight.next(c.phase, height - HEIGHT_TOLERANCE, c.travelled, c.plan, canSetDown, c.damage, config);
 		double speed = config.gauntCarrySpeed();
 		switch (c.phase) {
@@ -225,9 +226,6 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 			case DESCEND -> fly(level, new Vec3(0, -Math.min(speed, height - config.gauntDropHeight()), 0));
 			case DROP -> {
 				c.player.stopRiding();
-				if (canSetDown && atSea) {
-					KrakenDirector.startGrace(c.player, config);
-				}
 				return;
 			}
 		}
@@ -240,7 +238,6 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		// Over the void it keeps its height, or it would come back below the land that it left.
 		double height = ground > level.getMinY() ? ground + config.gauntCarryHeight() : feet.y;
 		c.returning |= GauntFlight.turnsBack(c.outward, c.plan, config);
-		c.hasTurnedBack |= c.returning;
 		if (c.returning) {
 			Vec3 back = c.from.subtract(feet).horizontal();
 			if (back.length() <= speed) {
