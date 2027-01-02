@@ -132,7 +132,7 @@ class HorrorConfigTest {
 		assertEquals(10, c.gauntLeaveSeconds());
 		assertEquals(96, c.gauntCapRadius());
 		assertEquals(8, c.gauntLandingSearch());
-		assertEquals(60, c.gauntGraceSeconds());
+		assertEquals(30, c.gauntGraceSeconds());
 		assertEquals(2, c.deepOneFromStage());
 		assertEquals(4, c.deepOneRaidFromStage());
 		assertEquals(300, c.deepOneMinSeconds());

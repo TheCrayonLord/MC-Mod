@@ -56,13 +56,23 @@
 	"kraken_hurt": {
 		"subtitle": "subtitles.eldritchhorror.kraken_hurt",
 		"sounds": [
-			"eldritchhorror:kraken_hurt"
+			"eldritchhorror:kraken_hurt_1",
+			"eldritchhorror:kraken_hurt_2",
+			"eldritchhorror:kraken_hurt_3",
+			"eldritchhorror:kraken_hurt_4",
+			"eldritchhorror:kraken_hurt_5",
+			"eldritchhorror:kraken_hurt_6",
+			"eldritchhorror:kraken_hurt_7"
 		]
 	},
 	"kraken_crush": {
 		"subtitle": "subtitles.eldritchhorror.kraken_crush",
 		"sounds": [
-			"eldritchhorror:kraken_crush"
+			"eldritchhorror:kraken_crush_1",
+			"eldritchhorror:kraken_crush_2",
+			"eldritchhorror:kraken_crush_3",
+			"eldritchhorror:kraken_crush_4",
+			"eldritchhorror:kraken_crush_5"
 		]
 	}
 }

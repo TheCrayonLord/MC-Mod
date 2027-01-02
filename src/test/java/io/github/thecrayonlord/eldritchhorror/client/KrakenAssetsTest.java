@@ -2,6 +2,8 @@ package io.github.thecrayonlord.eldritchhorror.client;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.geckolib.loading.definition.animation.ActorAnimation;
@@ -10,11 +12,14 @@ import com.geckolib.loading.definition.geometry.GeometryCube;
 import com.geckolib.loading.definition.geometry.GeometryDefinition;
 import com.geckolib.loading.definition.geometry.GeometryUvMapping;
 import com.geckolib.loading.definition.geometry.GeometryUvMappingDetails;
+import com.google.gson.JsonParser;
 import io.github.thecrayonlord.eldritchhorror.client.CreatureFiles.Change;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -42,6 +47,11 @@ class KrakenAssetsTest {
 	private static final double UNITS_PER_BLOCK = 16;
 	private static final double TICK = 0.05;
 	private static final Predicate<String> ALL = bone -> true;
+	private static final Map<String, List<String>> ITS_RECORDINGS = Map.of(
+			"kraken_rumble", List.of("kraken_rumble"),
+			"kraken_rise", List.of("kraken_rise"),
+			"kraken_hurt", numbered("kraken_hurt", 7),
+			"kraken_crush", numbered("kraken_crush", 5));
 
 	/* How far what is above the water may stand out from its hitbox, in blocks: to the sides and back, towards the
 	 * boat, and above. It can be struck from up to 1 block outside that box (its pick radius). */
@@ -427,16 +437,46 @@ class KrakenAssetsTest {
 		}
 	}
 
-	/** Each sound that the kraken makes is there, in one channel, with a subtitle. */
+	/** Each sound that the kraken makes has a subtitle, and recordings in one channel, as the game can place only those. */
 	@Test
 	void itsSoundsAreThere() throws IOException {
-		String sounds = resource("sounds.json");
 		String language = resource("lang/en_us.json");
-		for (String sound : List.of("kraken_rumble", "kraken_rise", "kraken_hurt", "kraken_crush")) {
-			assertTrue(sounds.contains("\"eldritchhorror:" + sound + "\""), sound);
-			assertTrue(language.contains("\"subtitles.eldritchhorror." + sound + "\""), sound);
-			assertTrue(getClass().getResource("/assets/eldritchhorror/sounds/" + sound + ".ogg") != null, sound);
+		String credits = Files.readString(Path.of("CREDITS.md"));
+		for (var sound : ITS_RECORDINGS.entrySet()) {
+			assertTrue(language.contains("\"subtitles.eldritchhorror." + sound.getKey() + "\""), sound.getKey());
+			assertEquals(sound.getValue(), recordingsOf(sound.getKey()), sound.getKey());
+			for (String recording : sound.getValue()) {
+				assertEquals(1, channels(recording), recording);
+				assertTrue(Pattern.compile("sounds/" + recording + "\\.ogg` \\| [^\n]*CC0").matcher(credits).find(), recording);
+			}
 		}
+	}
+
+	/** Or running it would put placeholders in the place of the recordings. */
+	@Test
+	void theToolForPlaceholderSoundsLeavesItsRecordingsAlone() throws IOException {
+		assertFalse(Files.readString(Path.of("tools/make_placeholder_sounds.py")).contains("write(\"kraken"));
+	}
+
+	/** The files that the game picks from for this sound. */
+	private List<String> recordingsOf(String sound) throws IOException {
+		return JsonParser.parseString(resource("sounds.json")).getAsJsonObject().getAsJsonObject(sound).getAsJsonArray("sounds")
+				.asList().stream().map(file -> file.getAsString().replace("eldritchhorror:", "")).toList();
+	}
+
+	/** As the first header in an Ogg Vorbis file has it. */
+	private int channels(String recording) throws IOException {
+		try (var file = getClass().getResourceAsStream("/assets/eldritchhorror/sounds/" + recording + ".ogg")) {
+			assertNotNull(file, recording);
+			String start = new String(file.readNBytes(64), StandardCharsets.ISO_8859_1);
+			int header = start.indexOf("\u0001vorbis");
+			assertTrue(start.startsWith("OggS") && header > 0, recording + " should be Ogg Vorbis");
+			return start.charAt(header + "\u0001vorbis".length() + Integer.BYTES);
+		}
+	}
+
+	private static List<String> numbered(String name, int count) {
+		return IntStream.rangeClosed(1, count).mapToObj(number -> name + "_" + number).toList();
 	}
 
 	private String resource(String path) throws IOException {
