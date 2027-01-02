@@ -6,11 +6,13 @@ Each tentacle is a thick, tapering arm that stands 4 to 5 blocks out of the wate
 wet, with barnacles near the waterline. Its underside is pale, with two rows of suckers, and its tip is curled. When
 it grips, it arches over and lays its end on the near side of the boat.
 
-The shadow is a dark shape about 26 blocks long and 9 wide, blunt in front, with arms trailing behind. It has no face.
-Whoever is under water sees the solid body, with ten arms that spread to all sides. The tentacles come out of it.
+The shadow is a dark shape about 27 blocks long and 9 wide, blunt in front, with arms trailing behind. It has no face.
+Whoever is under water sees the solid body, with fourteen arms that spread to all sides. The tentacles come out of it: it
+passes under its prey first, and is back below it by the time they rise. If the warning is set to be much shorter than
+its usual 5 seconds, it comes back too late for that.
 
 Nothing of it pops up or vanishes. The shadow and the body fade in over a second and a half, and fade out as long. The
-tentacles fade in and out in under half a second, while they are under the surface.
+tentacles fade in and out in about a third of a second, and go under the surface before they are seen to fade.
 
 To change it, edit `tools/make_kraken_assets.py` and run it, then `python3 tools/render_creature.py kraken`. The first
 script writes the files that the game loads, and the second draws the pictures below. The written files are ordinary
@@ -23,11 +25,14 @@ hand.
 stands in the water. Its hitbox is 1.8 blocks wide and 4 high, and can be struck from up to 1 block outside that.
 The end of the tentacle lies about 2.8 blocks outside the hitbox, nearer to the player than the part that counts.
 
-**With a swimmer** the tentacle goes down beside them, and is drawn out the longer. Its trunk runs up to the surface, it
-bends over there, and its end comes down to the swimmer. The whole trunk can be hit, from beside them up to the surface,
-so someone in a boat can strike it. It only comes
-where the water is clear down to there, and never stands in rock. Its bend stands a block or two out of the water, and what comes down to them cannot
-be hit.
+**With a swimmer** the tentacle goes down beside them, and is drawn out the longer. It only comes where the water is
+clear down to there, and never stands in rock. Its trunk runs up to the surface, it bends over there, and its end comes
+down to the swimmer. The trunk can be hit from beside their feet up to the surface, so someone in a boat can strike it.
+Three parts cannot be hit: what runs on below the swimmer's feet to the body, the bend, which stands a block or two out
+of the water, and what comes down from there to the swimmer.
+
+One that takes somebody who jumped out of a boat can go down past the body, which stays below the boat. Then there is
+nothing below for it to come from, and it ends beside the swimmer's feet.
 
 `KrakenAssetsTest` checks how far what is above the water stands out from its hitbox, in blocks at most:
 
@@ -88,18 +93,20 @@ day is noon and the night is midnight, at the default brightness.
 | Picture | Shows |
 | --- | --- |
 | `in-game-stirring.png` | The shadow all round the slowed boat, seen by its rider |
-| `in-game-stirring-above.png` | The same from above |
+| `in-game-stirring-above.png` | A little later, from above |
 | `in-game-stirring-night.png` | The shadow seen by the rider at night |
 | `in-game-risen.png`, `in-game-risen-night.png` | The tentacles risen round the boat |
 | `in-game-risen-rider.png` | The same, as the rider sees it |
 | `in-game-gripped.png`, `in-game-gripped-night.png` | Gripping the boat |
 | `in-game-cut.png` | One of them cut and thrashing while the others hold on |
-| `in-game-under-water.png` | The body seen from under water, with night vision |
-| `in-game-under-water-risen.png` | The same once the tentacles are up |
+| `in-game-under-water.png`, `in-game-under-water-below.png` | The body seen under water, from the side and from below, with night vision |
+| `in-game-under-water-risen.png`, `in-game-under-water-risen-below.png` | The same once the tentacles are up |
+| `in-game-crush.png` | The boat is crushed and the tentacles let go, over about three quarters of a second |
 | `in-game-fading.png` | Fading in and out: two rows from above the water, and two from under it |
 | `in-game-swimmer-warned.png` | The shadow under a swimmer, with night vision |
 | `in-game-swimmer-held.png` | A swimmer held 12 blocks down |
-| `in-game-swimmer-view.png` | As the swimmer sees it: taken, pulled down, held, cutting it, free, and another time let go |
+| `in-game-swimmer-jumped.png` | One who jumped out of a boat, held below the body |
+| `in-game-swimmer-view.png` | As the swimmer sees it: pulled down, held, looking down, cutting it, and free as it goes |
 | `in-game-no-kraken.png` | Two views with no kraken, and the same with its shadow: the dark squares are in both |
 
 In this client the boat went 4.5 blocks a second before the kraken came, 1.8 while it stirred and 0 once the tentacles
@@ -109,8 +116,11 @@ A swimmer was pulled down by exactly the same 0.25 blocks every tick, and then k
 swimming aside did not move the view at all. Three blows with an iron sword from where they were held freed them, and
 they swam up at once. One who did nothing was let go after 15 seconds with 6 of 300 ticks of air left, 12 blocks down.
 So they begin to drown on the way up.
+Whoever runs out of air sooner is let go at once. That is tested, but was not watched in this client.
 
-The fading was seen with the "improved transparency" video setting on as well, which draws water in another way.
+The fading was seen from under water with the "improved transparency" video setting on as well, which draws water in
+another way. There, the water surface is not drawn behind a body that is half faded, so plain blue shows through it. With
+the setting off, the surface shows through it as it should.
 
 Not verified: how smoothly it all looks at full speed, as the pictures are stills; a second player who watches or who
 strikes from a boat, in a real client; its sounds, which this client could not play; and any real graphics card.
