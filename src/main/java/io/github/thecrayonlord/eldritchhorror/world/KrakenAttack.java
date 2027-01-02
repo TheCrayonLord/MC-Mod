@@ -239,7 +239,8 @@ public final class KrakenAttack implements KrakenVisit {
 	@Override
 	public void onLeave(ServerPlayer p) {
 		swimmers().forEach(swimmer -> swimmer.onLeave(p));
-		if (riders.contains(p.getUUID()) || graced.contains(p.getUUID())) {
+		if ((riders.contains(p.getUUID()) || graced.contains(p.getUUID()))
+				&& !jumpers.notToBeSpared().contains(p.getUUID())) {
 			KrakenDirector.startGrace(p, c);
 		}
 	}
@@ -487,7 +488,7 @@ public final class KrakenAttack implements KrakenVisit {
 		if (swimmers().isEmpty() && !(state.end() == End.ALL_CUT && KrakenExposed.begin(level, shade, c))) {
 			shade.sink();
 		}
-		graced.removeAll(jumpers.eaten());
+		graced.removeAll(jumpers.notToBeSpared());
 		Set.copyOf(told.keySet()).forEach(id -> tell(id, 1));
 		for (UUID id : graced) {
 			ServerPlayer p = player(id);

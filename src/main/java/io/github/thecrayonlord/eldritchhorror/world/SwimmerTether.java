@@ -3,8 +3,12 @@ package io.github.thecrayonlord.eldritchhorror.world;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.entity.Relative;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -22,75 +26,111 @@ final class SwimmerTether {
 	/** How far they may be from where they are to be after that. */
 	private static final double SLACK = 0.5;
 
+	/** How tall one is who lies in the water, and so how much room there is at least where anyone is. */
+	private static final double LYING = 0.6;
+	/** How far apart the places are at which it is looked for room, if there is none where they should be. */
+	private static final double STEP = 0.25;
+
 	private final ServerLevel level;
 	private final HorrorConfig c;
+	/** The room they take, standing if they can stand where it takes hold of them. Whatever they make of themselves later. */
+	private final EntityDimensions size;
 	private final Vec3 start;
-	/** Where they came to rest after they heard that they are held. They are put back onto the way from there. */
-	private Vec3 rest;
+	/** Where they are to be by now: where they came to rest after they heard that they are held, and then on their way. */
+	private Vec3 due;
 	private int ticks;
 	private int ticksPulled;
 	/** Where it pulled them to in the last tick. Null before it pulls. */
 	private @Nullable Vec3 target;
-	/** How long their way is, counted from when it began to pull. */
+	/** How long their way is, counted from when it began to pull. Only the beak's own moving makes it longer. */
 	private double way;
-	/** How much of it may be left by now. */
-	private double left;
 
 	SwimmerTether(ServerPlayer p, HorrorConfig c) {
 		this.level = p.level();
 		this.c = c;
 		this.start = p.position();
-		this.rest = start;
+		this.due = start;
+		EntityDimensions standing = p.getDimensions(Pose.STANDING);
+		this.size = hasRoom(p, standing, start) ? standing : EntityDimensions.scalable(standing.width(), (float) LYING);
 	}
 
 	/** To be called every tick until it pulls, once they have moved. They only stay where they are. */
 	void hold(ServerPlayer p) {
 		ticks++;
-		Vec3 now = p.position();
-		boolean heard = ticks > NOTICE_TICKS;
-		if (!now.closerThan(heard ? rest : start, heard ? SLACK : RUN_ON)) {
-			putBack(p, rest);
-		} else if (!heard && isWellInWater(now)) {
-			rest = now;
+		if (!followWhatTheyDoUnheard(p)) {
+			keepWithin(p, due, SLACK);
 		}
 	}
 
 	/** To be called every tick once it pulls. The beak may go with a boat. */
 	void pull(ServerPlayer p, Vec3 to) {
 		ticks++;
-		if (ticks <= NOTICE_TICKS && p.position().closerThan(start, RUN_ON) && isWellInWater(p.position())) {
-			rest = p.position();
-		}
-		way = Math.max(way + (target == null ? 0 : to.distanceTo(target)), rest.distanceTo(to));
+		way = target == null ? due.distanceTo(to) : way + to.distanceTo(target);
 		target = to;
-		left = Math.max(0, way - c.krakenPullSpeed() * Math.max(0, ++ticksPulled - NOTICE_TICKS));
-		if (!p.position().closerThan(to, left + (ticks > NOTICE_TICKS ? SLACK : RUN_ON) + 1e-6)) {
-			putBack(p, onTheWay(left));
+		followWhatTheyDoUnheard(p);
+		if (++ticksPulled > NOTICE_TICKS) {
+			moveOn(p, to);
+		}
+		keepWithin(p, to, due.distanceTo(to) + (ticks > NOTICE_TICKS ? SLACK : RUN_ON));
+	}
+
+	/**
+	 * Whether they must have come to the end of their way by now, whatever they claim. So must those whom something in
+	 * the way keeps from it: they are bitten where they are.
+	 */
+	boolean isAtTheEnd() {
+		return target != null && way <= c.krakenPullSpeed() * (ticksPulled - NOTICE_TICKS);
+	}
+
+	/** Whether they may not have heard yet that they are held. Then they are to be wherever they come to, within reason. */
+	private boolean followWhatTheyDoUnheard(ServerPlayer p) {
+		Vec3 now = p.position();
+		boolean follows = ticks <= NOTICE_TICKS && now.closerThan(start, RUN_ON);
+		if (follows && isWellInWater(now)) {
+			due = now;
+		}
+		return follows;
+	}
+
+	/** As far as their client would go in a tick, which blocks stop as they would stop it. */
+	private void moveOn(ServerPlayer p, Vec3 to) {
+		Vec3 left = to.subtract(due);
+		Vec3 step = left.scale(Math.min(1, c.krakenPullSpeed() / Math.max(left.length(), 1e-9)));
+		AABB box = size.makeBoundingBox(due);
+		due = due.add(Entity.collideBoundingBox(p, step, box, level, level.getEntityCollisions(p, box.expandTowards(step))));
+	}
+
+	private void keepWithin(ServerPlayer p, Vec3 place, double distance) {
+		if (!p.position().closerThan(place, distance + 1e-6) && findRoom(p)) {
+			p.connection.teleport(new PositionMoveRotation(due, Vec3.ZERO, 0, 0), Relative.ROTATION);
 		}
 	}
 
-	/** Whether they must have come to the end of their way by now, whatever they claim. */
-	boolean isAtTheEnd() {
-		return target != null && left <= 0;
+	/** Something may have been put where they are to be. Then that is the nearest place on the way with room, if any is. */
+	private boolean findRoom(ServerPlayer p) {
+		if (hasRoom(p, size, due)) {
+			return true;
+		}
+		Vec3 on = target == null ? start : target;
+		Vec3 back = target == null ? p.position() : start;
+		for (double off = STEP; off <= Math.max(due.distanceTo(on), due.distanceTo(back)); off += STEP) {
+			for (Vec3 end : new Vec3[] {on, back}) {
+				Vec3 place = due.add(end.subtract(due).scale(Math.min(1, off / Math.max(due.distanceTo(end), 1e-9))));
+				if (hasRoom(p, size, place)) {
+					due = place;
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
-	/** Whether there still is water where it holds them. They may claim to be out of it for a moment. */
-	boolean isInWater(ServerPlayer p) {
-		return DeepWater.isWater(level, target == null ? rest : onTheWay(p.position().distanceTo(target)));
+	private boolean hasRoom(ServerPlayer p, EntityDimensions size, Vec3 feet) {
+		return level.noCollision(p, size.makeBoundingBox(feet));
 	}
 
 	/** Whether they could be held here. Right at the surface they would be out of the water again at the least movement. */
 	private boolean isWellInWater(Vec3 feet) {
 		return DeepWater.isWater(level, feet) && DeepWater.isWater(level, feet.add(0, 0.25, 0));
-	}
-
-	/** The place on their way with this much of it left. */
-	private Vec3 onTheWay(double distance) {
-		Vec3 back = rest.subtract(target);
-		return target.add(back.scale(Math.min(1, distance / Math.max(back.length(), 1e-9))));
-	}
-
-	private static void putBack(ServerPlayer p, Vec3 place) {
-		p.connection.teleport(new PositionMoveRotation(place, Vec3.ZERO, 0, 0), Relative.ROTATION);
 	}
 }

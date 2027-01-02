@@ -8,8 +8,21 @@ import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
  */
 public final class KrakenGrab {
 	private static final int TICKS_PER_SECOND = 20;
-	/** For how many ticks a swimmer may leap out of the water, or cross a reef, without being rid of it. */
+	/**
+	 * For how many ticks a swimmer may leap out of the water, or cross a reef, without being rid of it. Also for how long
+	 * it waits for one under a roof once the warning is over.
+	 */
 	static final int TICKS_ASIDE = 20;
+
+	/** What a swimmer is in while it stirs below them. */
+	public enum Waters {
+		/** Deep water under the open sky, where it takes them. */
+		OPEN,
+		/** Deep water with something over it. It has no way to them there, but they have not got away either. */
+		COVERED,
+		/** Shallow water, or none. This is the way to be rid of it. */
+		SHALLOW
+	}
 
 	public enum End {
 		NONE, SHALLOWS, CUT,
@@ -43,12 +56,11 @@ public final class KrakenGrab {
 	/**
 	 * The state one tick on.
 	 *
-	 * @param swimmerThere false once they are dead, gone, or out of the water in some way not their own doing
-	 * @param inDeepWater whether they swim where it comes, however far down. Once it has hold of them this changes
-	 *                    nothing
+	 * @param swimmerThere false once they are dead or gone, or in a boat. That there is no water round them is not enough
+	 * @param waters what they swim in. Once it has hold of them this changes nothing
 	 * @param atBeak whether its beak can reach them
 	 */
-	public static State next(State s, boolean swimmerThere, boolean inDeepWater, boolean tentacleCut, boolean atBeak,
+	public static State next(State s, boolean swimmerThere, Waters waters, boolean tentacleCut, boolean atBeak,
 			HorrorConfig c) {
 		if (s.phase() == Phase.ENDED) {
 			return s;
@@ -58,12 +70,16 @@ public final class KrakenGrab {
 		}
 		int ticks = s.ticksInPhase() + 1;
 		if (s.phase() == Phase.STIRRING) {
-			int aside = inDeepWater ? 0 : s.ticksAside() + 1;
+			int aside = waters == Waters.SHALLOW ? s.ticksAside() + 1 : 0;
 			if (aside > TICKS_ASIDE) {
 				return ended(End.SHALLOWS);
 			}
-			// It takes nobody who is out of deep water just then, but waits for them.
-			return inDeepWater && ticks >= c.krakenStirSeconds() * TICKS_PER_SECOND
+			int warning = c.krakenStirSeconds() * TICKS_PER_SECOND;
+			if (waters == Waters.COVERED && ticks >= warning + TICKS_ASIDE) {
+				return ended(End.LET_GO);
+			}
+			// It takes nobody who is out of open water just then, but waits for them.
+			return waters == Waters.OPEN && ticks >= warning
 					? at(Phase.RISING) : new State(Phase.STIRRING, ticks, aside, 0, false, End.NONE);
 		}
 		if (tentacleCut) {

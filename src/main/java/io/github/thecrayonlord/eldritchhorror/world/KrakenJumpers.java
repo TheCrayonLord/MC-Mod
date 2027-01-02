@@ -21,7 +21,7 @@ final class KrakenJumpers {
 	/** Everyone who was ever one of them, as nobody is taken twice. */
 	private final Set<UUID> taken = new HashSet<>();
 
-	private final Set<UUID> eaten = new HashSet<>();
+	private final Set<UUID> notToBeSpared = new HashSet<>();
 	/** Whether it was by cutting the tentacle that the last one of them got free. */
 	private boolean lastWasCutFree;
 
@@ -33,9 +33,14 @@ final class KrakenJumpers {
 		return List.copyOf(held);
 	}
 
-	/** Those of them who died there. */
-	Set<UUID> eaten() {
-		return eaten;
+	/** Those of them who died there, or logged out while they were held. They are not left alone for a while after this. */
+	Set<UUID> notToBeSpared() {
+		noteThoseNotToBeSpared();
+		return notToBeSpared;
+	}
+
+	private void noteThoseNotToBeSpared() {
+		held.stream().filter(SwimmerAttack::isNotToBeSpared).forEach(one -> notToBeSpared.add(one.swimmer().getUUID()));
 	}
 
 	boolean lastWasCutFree() {
@@ -72,7 +77,7 @@ final class KrakenJumpers {
 
 	void tick() {
 		held.forEach(SwimmerAttack::tick);
-		held.stream().filter(one -> one.isOver() && one.isDead()).forEach(one -> eaten.add(one.swimmer().getUUID()));
+		noteThoseNotToBeSpared();
 		held.stream().filter(SwimmerAttack::isOver)
 				.forEach(one -> lastWasCutFree = one.state().end() == KrakenGrab.End.CUT);
 		held.removeIf(SwimmerAttack::isOver);
@@ -80,6 +85,7 @@ final class KrakenJumpers {
 
 	void end() {
 		held.forEach(SwimmerAttack::end);
+		noteThoseNotToBeSpared();
 		held.clear();
 	}
 }

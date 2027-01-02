@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab.End;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab.State;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab.Waters;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntPredicate;
@@ -18,8 +19,12 @@ class KrakenGrabTest {
 
 	/** A swimmer who does nothing, in deep water or out of it. */
 	private static State ticks(State s, int ticks, boolean inDeepWater) {
+		return ticks(s, ticks, inDeepWater ? Waters.OPEN : Waters.SHALLOW);
+	}
+
+	private static State ticks(State s, int ticks, Waters waters) {
 		for (int i = 0; i < ticks; i++) {
-			s = KrakenGrab.next(s, true, inDeepWater, false, false, C);
+			s = KrakenGrab.next(s, true, waters, false, false, C);
 		}
 		return s;
 	}
@@ -29,7 +34,7 @@ class KrakenGrabTest {
 		List<Integer> bites = new ArrayList<>();
 		State s = KrakenGrab.at(Phase.GRIPPING);
 		for (int i = 1; i <= ticks; i++) {
-			s = KrakenGrab.next(s, true, true, false, atTheBeak.test(i), c);
+			s = KrakenGrab.next(s, true, Waters.OPEN, false, atTheBeak.test(i), c);
 			if (s.bitten()) {
 				bites.add(i);
 			}
@@ -58,6 +63,14 @@ class KrakenGrabTest {
 	}
 
 	@Test
+	void aRoofEndsItOnlyOnceTheWarningIsOverAndWithNothingWon() {
+		State s = ticks(KrakenGrab.at(Phase.STIRRING), 8 * 20 + 19, Waters.COVERED);
+		assertEquals(Phase.STIRRING, s.phase());
+		assertEquals(Phase.RISING, ticks(s, 1, Waters.OPEN).phase(), "it waits for them for a moment");
+		assertEquals(KrakenGrab.ended(End.LET_GO), ticks(s, 1, Waters.COVERED));
+	}
+
+	@Test
 	void aLeapOutOfTheWaterDoesNot() {
 		State s = ticks(ticks(ticks(KrakenGrab.at(Phase.STIRRING), 20, false), 1, true), 20, false);
 		assertEquals(Phase.STIRRING, s.phase());
@@ -74,13 +87,13 @@ class KrakenGrabTest {
 	@EnumSource(value = Phase.class, names = {"RISING", "GRIPPING"})
 	void onceItHasHoldShallowWaterIsNoHelpButCuttingIs(Phase phase) {
 		assertEquals(phase, ticks(KrakenGrab.at(phase), 30, false).phase());
-		assertEquals(KrakenGrab.ended(End.CUT), KrakenGrab.next(KrakenGrab.at(phase), true, true, true, true, C));
+		assertEquals(KrakenGrab.ended(End.CUT), KrakenGrab.next(KrakenGrab.at(phase), true, Waters.OPEN, true, true, C));
 	}
 
 	@ParameterizedTest
 	@EnumSource(value = Phase.class, names = {"STIRRING", "RISING", "GRIPPING"})
 	void endsWithTheSwimmerGone(Phase phase) {
-		assertEquals(KrakenGrab.ended(End.SWIMMER_GONE), KrakenGrab.next(KrakenGrab.at(phase), false, true, false, false, C));
+		assertEquals(KrakenGrab.ended(End.SWIMMER_GONE), KrakenGrab.next(KrakenGrab.at(phase), false, Waters.OPEN, false, false, C));
 	}
 
 	@Test
@@ -100,7 +113,7 @@ class KrakenGrabTest {
 		for (Phase phase : new Phase[] {Phase.STIRRING, Phase.RISING}) {
 			State s = KrakenGrab.at(phase);
 			for (int i = 0; i < 39; i++) {
-				s = KrakenGrab.next(s, true, true, false, true, C);
+				s = KrakenGrab.next(s, true, Waters.OPEN, false, true, C);
 				assertFalse(s.bitten());
 			}
 		}
@@ -109,6 +122,6 @@ class KrakenGrabTest {
 	@Test
 	void theEndIsTheEnd() {
 		State over = KrakenGrab.ended(End.CUT);
-		assertEquals(over, KrakenGrab.next(over, false, false, false, true, C));
+		assertEquals(over, KrakenGrab.next(over, false, Waters.SHALLOW, false, true, C));
 	}
 }

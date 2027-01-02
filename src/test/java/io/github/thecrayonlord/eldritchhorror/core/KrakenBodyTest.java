@@ -34,4 +34,11 @@ class KrakenBodyTest {
 		assertEquals(54, KrakenBody.passingHeight(61, 62, 50, C));
 		assertEquals(24, KrakenBody.passingHeight(20, 62, 20, C), "over a diver on the bed");
 	}
+
+	@Test
+	void passesOverNothingThatWouldBringItToTheSurface() {
+		assertTrue(KrakenBody.canPassOver(62, 55));
+		assertFalse(KrakenBody.canPassOver(62, 55.5));
+		assertEquals(59, KrakenBody.passingHeight(61, 62, 55, C));
+	}
 }

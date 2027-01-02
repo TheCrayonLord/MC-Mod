@@ -31,11 +31,10 @@ final class KrakenShade {
 	private static final int COMING_BACK = 25;
 	/** The farthest it goes to pass in a tick, which a short warning leaves it less way for. */
 	private static final double PASSING_SPEED = 0.5;
-	/** How often it is looked at again which way its mantle has room to lie, in ticks. */
+	/** How often it is looked at again how high the bed is that it passes over, and which way its mantle has room to lie. */
 	private static final int LOOK_INTERVAL = 20;
-	/** How far apart the ways are that it may lie, in degrees, and the places along it that the bed is looked at. */
+	/** How far apart the ways are that it may lie, in degrees. */
 	private static final float WAYS_APART = 45;
-	private static final int STEP_ALONG = 2;
 	/** Half the width of a player. */
 	private static final double HALF_WIDTH = 0.3;
 
@@ -47,6 +46,8 @@ final class KrakenShade {
 	private final Vec3 heading;
 	private @Nullable KrakenShadowEntity shadow;
 	private double surface;
+	/** How high the sea bed is where it is the highest under any part of it on its way past. */
+	private double passedOver;
 	/** Where its beak is to be. Null before it ever came. */
 	private @Nullable Vec3 beak;
 	/** Which way its mantle is to lie, or null if there is room for it to lie the way it comes back. */
@@ -72,7 +73,10 @@ final class KrakenShade {
 			double beyond = BEYOND * Math.clamp((stir - passing - TURNING) / COMING_BACK, 0, 1);
 			double from = Math.min(FROM, PASSING_SPEED * passing - beyond);
 			Vec3 under = prey.add(heading.scale(-from + (from + beyond) * passed));
-			beak = new Vec3(under.x, KrakenBody.passingHeight(prey.y, surface, bedUnder(prey), c), under.z);
+			if (beak == null || ticksInPhase % LOOK_INTERVAL == 0) {
+				passedOver = bedOnTheWayPast(prey, -from, beyond + KrakenBody.LENGTH);
+			}
+			beak = new Vec3(under.x, KrakenBody.passingHeight(prey.y, surface, passedOver, c), under.z);
 			come(beak);
 			glide(null);
 			return;
@@ -168,14 +172,25 @@ final class KrakenShade {
 		return Mth.floor(surface - 0.01) - bedUnder(prey) >= Math.min(c.krakenMinDepth(), lookedAt());
 	}
 
+	/**
+	 * Whether one whose feet are here is under the surface of deep water, whether or not there is a roof over them, or
+	 * even water round them just there. Else they are in the shallows, on land or above the sea.
+	 */
+	boolean isDeepUnder(Vec3 feet) {
+		int top = Mth.floor(surface - 0.01);
+		int under = Mth.floor(feet.y);
+		return under <= top && DeepWater.isOcean(level, BlockPos.containing(feet.x, top, feet.z))
+				&& top - under + DeepWater.depthBelow(level, feet.x, feet.y, feet.z, c.krakenMinDepth()) >= c.krakenMinDepth();
+	}
+
 	/* The sea bed */
 
 	/** How high the bed is below someone here, under any part of them. */
 	private double bedUnder(Vec3 prey) {
 		double bed = Double.NEGATIVE_INFINITY;
 		for (int corner = 0; corner < 4; corner++) {
-			bed = Math.max(bed, bedAt(prey.x + (corner % 2 == 0 ? -HALF_WIDTH : HALF_WIDTH),
-					prey.z + (corner < 2 ? -HALF_WIDTH : HALF_WIDTH)));
+			bed = Math.max(bed, bedAt(prey.add(corner % 2 == 0 ? -HALF_WIDTH : HALF_WIDTH, 0,
+					corner < 2 ? -HALF_WIDTH : HALF_WIDTH)));
 		}
 		return bed;
 	}
@@ -184,16 +199,40 @@ final class KrakenShade {
 	private double bedAlong(Vec3 prey, float way) {
 		Vec3 ahead = Vec3.directionFromRotation(0, way);
 		double bed = Double.NEGATIVE_INFINITY;
-		for (int off = STEP_ALONG; off <= KrakenBody.LENGTH; off += STEP_ALONG) {
-			bed = Math.max(bed, bedAt(prey.x + ahead.x * off, prey.z + ahead.z * off));
+		for (int off = 1; off <= KrakenBody.LENGTH; off++) {
+			for (double aside = -KrakenBody.HALF_WIDTH; aside <= KrakenBody.HALF_WIDTH; aside++) {
+				bed = Math.max(bed, bedAt(beside(prey, ahead, off, aside)));
+			}
 		}
 		return bed;
 	}
 
+	/**
+	 * How high the bed is where it is the highest under its breadth, from so far short of its prey to so far past it. What
+	 * it cannot pass over, as a reef that comes near to the surface, does not count: it goes through that out of sight.
+	 */
+	private double bedOnTheWayPast(Vec3 prey, double from, double to) {
+		double bed = bedUnder(prey);
+		for (double off = from; off <= to; off++) {
+			for (double aside = -KrakenBody.HALF_WIDTH; aside <= KrakenBody.HALF_WIDTH; aside++) {
+				double here = bedAt(beside(prey, heading, off, aside));
+				if (KrakenBody.canPassOver(surface, here)) {
+					bed = Math.max(bed, here);
+				}
+			}
+		}
+		return bed;
+	}
+
+	/** The place this far ahead of another, and this far to one side of that way. */
+	private static Vec3 beside(Vec3 place, Vec3 ahead, double off, double aside) {
+		return place.add(ahead.x * off - ahead.z * aside, 0, ahead.z * off + ahead.x * aside);
+	}
+
 	/** How high the bed is here, or as high as makes no difference if that is lower. */
-	private double bedAt(double x, double z) {
+	private double bedAt(Vec3 place) {
 		double top = surface - 0.01;
-		return Mth.floor(top) - DeepWater.depthBelow(level, x, top, z, lookedAt());
+		return Mth.floor(top) - DeepWater.depthBelow(level, place.x, top, place.z, lookedAt());
 	}
 
 	/** How far down it is looked at how deep the water is: so far that it makes no difference how deep it is below. */

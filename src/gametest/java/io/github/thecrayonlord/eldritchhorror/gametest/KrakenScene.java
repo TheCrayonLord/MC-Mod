@@ -82,7 +82,10 @@ final class KrakenScene {
 	final GauntScene scene;
 	final GameTestHelper helper;
 	final ServerLevel level;
-	final ServerPlayer player;
+	/** The one whom it comes for. Another once they were eaten and the test goes on. */
+	ServerPlayer player;
+	/** How many ticks have passed. */
+	long ticks;
 	private final List<Rower> rowers = new ArrayList<>();
 	private final List<Swimmer> swimmers = new ArrayList<>();
 	private final Map<UUID, List<BoatHoldPayload>> holds = new HashMap<>();
@@ -328,6 +331,7 @@ final class KrakenScene {
 	/* Time */
 
 	void tick() {
+		ticks++;
 		rowers.forEach(Rower::row);
 		swimmers.forEach(Swimmer::swim);
 		for (Entity entity : entities(Entity.class)) {
@@ -471,8 +475,14 @@ final class KrakenScene {
 			}
 		}
 
+		/** As the game moves a player, whom blocks stop. */
+		private Vec3 asFarAsThereIsRoom(Vec3 step) {
+			return Entity.collideBoundingBox(player, step, player.getDimensions(player.getPose()).makeBoundingBox(at), level,
+					List.of());
+		}
+
 		private void swim() {
-			at = at.add(heedsTheServer && hold.holds() ? hold.step(at) : step);
+			at = at.add(heedsTheServer && hold.holds() ? asFarAsThereIsRoom(hold.step(at)) : step);
 			if (turns) {
 				step = step.scale(-1);
 			}

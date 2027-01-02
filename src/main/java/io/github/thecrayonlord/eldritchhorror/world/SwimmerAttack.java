@@ -5,6 +5,7 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab.End;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab.Waters;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.TentaclePlace;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
@@ -59,7 +60,12 @@ public final class SwimmerAttack implements KrakenVisit {
 	private @Nullable KrakenTentacleEntity tentacle;
 	/** On which side of the crown that grows, in radians from the east to the south. */
 	private double side;
+	/** Null until the tentacle comes for them. From then on they are held. */
 	private @Nullable SwimmerTether tether;
+	/** How tall they were when it took hold of them. Their client could make them shorter and taller as it likes. */
+	private double height;
+	/** Whether they logged out of its hold, so that they are not to be spared. */
+	private boolean fled;
 	private boolean moved;
 	private SwimmerHoldPayload told = SwimmerHoldPayload.FREE;
 	private int ticks;
@@ -83,9 +89,14 @@ public final class SwimmerAttack implements KrakenVisit {
 		this.partOfAnother = true;
 		this.tentacle = tentacle;
 		this.side = side;
-		this.tether = new SwimmerTether(swimmer, c);
+		takeHold();
 		this.state = KrakenGrab.at(Phase.GRIPPING);
 		tentacle.prepareForSwimmer(c);
+	}
+
+	private void takeHold() {
+		tether = new SwimmerTether(swimmer, c);
+		height = swimmer.getBbHeight();
 	}
 
 	public ServerPlayer swimmer() {
@@ -123,7 +134,14 @@ public final class SwimmerAttack implements KrakenVisit {
 
 	@Override
 	public void onLeave(ServerPlayer p) {
-		if (p == swimmer && p.isAlive()) {
+		if (p != swimmer || isOver()) {
+			return;
+		}
+		if (tether != null || !p.isAlive()) {
+			// Else this would be a cheap way out of being eaten.
+			fled = true;
+			KrakenDirector.endGrace(p);
+		} else {
 			KrakenDirector.startGrace(p, c);
 		}
 	}
@@ -158,11 +176,10 @@ public final class SwimmerAttack implements KrakenVisit {
 		if (there && tether != null) {
 			// First of all, so that nothing is judged by where a client only claims to have brought them.
 			if (state.phase() == Phase.GRIPPING) {
-				tether.pull(swimmer, endOfTheWay(swimmer, shade));
+				tether.pull(swimmer, endOfTheWay(height, shade));
 			} else {
 				tether.hold(swimmer);
 			}
-			there = tether.isInWater(swimmer);
 		}
 		boolean cut = tentacle != null && tentacle.isDeadOrDying();
 		if (tentacle != null && !cut && tentacle.isRemoved()) {
@@ -170,11 +187,12 @@ public final class SwimmerAttack implements KrakenVisit {
 			return;
 		}
 		Phase before = state.phase();
-		state = KrakenGrab.next(state, there, before == Phase.STIRRING && there
-				&& KrakenDirector.isSwimmingOnItsWaters(swimmer, c), cut, isAtBeak(), c);
+		state = KrakenGrab.next(state, there, before == Phase.STIRRING && there ? waters() : Waters.OPEN, cut, isAtBeak(), c);
 		if (isOver()) {
 			finish();
-			startGrace();
+			if (state.end() != End.LET_GO) {
+				startGrace();
+			}
 			return;
 		}
 		if (before == Phase.STIRRING) {
@@ -201,6 +219,11 @@ public final class SwimmerAttack implements KrakenVisit {
 		}
 	}
 
+	private Waters waters() {
+		return KrakenDirector.isSwimmingOnItsWaters(swimmer, c) ? Waters.OPEN
+				: shade.isDeepUnder(swimmer.position()) ? Waters.COVERED : Waters.SHALLOW;
+	}
+
 	/** In a boat, or on anything else, they are out of the water. */
 	private boolean isThere() {
 		return !moved && swimmer.isAlive() && !swimmer.isRemoved() && swimmer.level() == level && !swimmer.isPassenger()
@@ -218,8 +241,8 @@ public final class SwimmerAttack implements KrakenVisit {
 	}
 
 	/** Where their feet are once all of them is at the beak. It may be above them or below. */
-	private static Vec3 endOfTheWay(ServerPlayer swimmer, KrakenShade shade) {
-		return shade.beak().add(0, shade.isAbovePrey() ? -IN_THE_BEAK - swimmer.getBbHeight() : IN_THE_BEAK, 0);
+	private static Vec3 endOfTheWay(double height, KrakenShade shade) {
+		return shade.beak().add(0, shade.isAbovePrey() ? -IN_THE_BEAK - height : IN_THE_BEAK, 0);
 	}
 
 	/** Sends up a tentacle on a side where they can strike it. False if there is none, or no way to the beak. */
@@ -234,7 +257,7 @@ public final class SwimmerAttack implements KrakenVisit {
 			return false;
 		}
 		side = free.getAsDouble();
-		tether = new SwimmerTether(swimmer, c);
+		takeHold();
 		tentacle.prepare(c);
 		tentacle.prepareForSwimmer(c);
 		hold(tentacle);
@@ -253,7 +276,7 @@ public final class SwimmerAttack implements KrakenVisit {
 		if (!shade.isOverDeepWater(from)) {
 			return false;
 		}
-		Vec3 to = endOfTheWay(swimmer, shade);
+		Vec3 to = endOfTheWay(swimmer.getBbHeight(), shade);
 		double half = swimmer.getBbWidth() / 2 - 0.01;
 		for (int corner = 0; corner < 4; corner++) {
 			Vec3 off = new Vec3(corner % 2 == 0 ? -half : half, 0, corner < 2 ? -half : half);
@@ -286,7 +309,7 @@ public final class SwimmerAttack implements KrakenVisit {
 		if (!partOfAnother || fromBeak() < OPENS_FROM) {
 			shade.open(grips ? Math.clamp(1 - (fromBeak() - c.krakenBiteReach()) / OPENS_FROM, 0, 1) : 0);
 		}
-		tell(new SwimmerHoldPayload(true, endOfTheWay(swimmer, shade), grips ? c.krakenPullSpeed() : 0));
+		tell(new SwimmerHoldPayload(true, endOfTheWay(height, shade), grips ? c.krakenPullSpeed() : 0));
 	}
 
 	private void tell(SwimmerHoldPayload hold) {
@@ -327,8 +350,12 @@ public final class SwimmerAttack implements KrakenVisit {
 		tell(SwimmerHoldPayload.FREE);
 	}
 
-	/** Whether they were eaten, or died of anything else while it had to do with them. */
-	boolean isDead() {
+	/** Whether they were eaten, or died of anything else while it had to do with them, or logged out of its hold. */
+	boolean isNotToBeSpared() {
+		return fled || isDead();
+	}
+
+	private boolean isDead() {
 		return swimmer.isDeadOrDying();
 	}
 
@@ -337,7 +364,7 @@ public final class SwimmerAttack implements KrakenVisit {
 		ServerPlayer p = present();
 		if (p != null && isDead()) {
 			KrakenDirector.endGrace(p);
-		} else if (p != null) {
+		} else if (p != null && !fled) {
 			KrakenDirector.startGrace(p, c);
 		}
 	}
