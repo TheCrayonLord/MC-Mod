@@ -603,8 +603,8 @@ a command can make.
 - **606 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
   sounds. All passed.
 - **448 game tests**, which run in a real server world without a screen. After the last change they were run 10 times in
-  a row. All passed in 8 of them. In the other 2 the same one failed: the stranger at a window behind a broken pane. In 12
-  more runs of the same build in a new world all passed, and so they did in 12 runs of the build before this one.
+  a row, and all passed every time. In the ten runs before that change the stranger at a window behind a broken pane
+  failed twice.
 
 While step 3 was built, two more game tests failed now and then for a reason nobody has found yet: a night-gaunt hunting
 beside the world's border, and a Deep One swimming faster than it walks. Neither failed in these runs. That does not mean

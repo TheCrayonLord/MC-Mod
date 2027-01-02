@@ -213,7 +213,7 @@ These were put off while building. The last round of fixes may take some of them
 - With the "improved transparency" video setting, the surface of the water is not drawn behind the body while it fades.
 
 **In the code and the tests**
-- Three tests fail now and then, for reasons that are not certain: the stranger at a window behind a broken pane (two of the last ten runs; it seems that the test does not wait for the light after it puts the stone back), a night-gaunt hunting beside the world's border (one in about ten), and a Deep One swimming faster than it walks (one in ten). They are to be looked into in the last round of fixes. What happened in this task's runs is in [the playtest notes](playtest-step-3.md#automated-checks).
+- Three tests fail now and then, for reasons that are not certain: the stranger at a window behind a broken pane (two of ten runs, and none of the ten after those; it seems that the test does not wait for the light after it puts the stone back), a night-gaunt hunting beside the world's border (one in about ten), and a Deep One swimming faster than it walks (one in ten). They are to be looked into in the last round of fixes. What happened in this task's runs is in [the playtest notes](playtest-step-3.md#automated-checks).
 - The settings take up 232 of the 255 places that Java allows in one list. Step 4 must begin by splitting them into groups, with the same settings file.
 - While it looks at the water, the kraken's code once kept the land around it loaded. That is fixed there. Other code that reads land in the same way has not been looked at.
 - The test that Deep Ones do not fight back at dawn would also pass without the rule for dawn.
