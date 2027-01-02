@@ -12,7 +12,7 @@ Both are to be asked again once you have played.
 ## Answered by Levi (2027-01-01)
 
 1. **The stranger's three looks** (hat and coat, almost a villager, tall and pale): approved. Pictures: `docs/art/stranger/`.
-2. **The six lines on the torn pages.** You were shown them and asked for no changes, so they stay:
+2. **The six lines on the torn pages.** You were shown them together with the four lines on the sea idols of step 3, and wrote "The rest looks good". So they are accepted, and still yours to change:
    1. "We counted the nights at first. Then we stopped wanting to know."
    2. "It is not coming. It was always here. We are only now loud enough to wake it."
    3. "Aldous says the tall one in the field is a scarecrow. We have no scarecrow."

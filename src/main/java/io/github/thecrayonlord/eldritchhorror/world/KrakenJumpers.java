@@ -33,7 +33,7 @@ final class KrakenJumpers {
 		return List.copyOf(held);
 	}
 
-	/** Those of them who died there, or logged out while they were held. They are not left alone for a while after this. */
+	/** Those of them who died there, or who got out of its hold without being cut free of it. They are not left alone for a while after this. */
 	Set<UUID> notToBeSpared() {
 		noteThoseNotToBeSpared();
 		return notToBeSpared;
@@ -41,6 +41,10 @@ final class KrakenJumpers {
 
 	private void noteThoseNotToBeSpared() {
 		held.stream().filter(SwimmerAttack::isNotToBeSpared).forEach(one -> notToBeSpared.add(one.swimmer().getUUID()));
+	}
+
+	boolean holds(ServerPlayer p) {
+		return held.stream().anyMatch(one -> one.holds(p));
 	}
 
 	boolean lastWasCutFree() {

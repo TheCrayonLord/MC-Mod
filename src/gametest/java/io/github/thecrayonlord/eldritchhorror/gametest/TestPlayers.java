@@ -5,6 +5,8 @@ import com.mojang.authlib.GameProfile;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
 import io.github.thecrayonlord.eldritchhorror.net.StrangerPayload;
 import io.netty.channel.embedded.EmbeddedChannel;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
@@ -105,6 +108,36 @@ final class TestPlayers {
 
 	static void moveTo(ServerPlayer player, Vec3 pos) {
 		player.snapTo(pos.x, pos.y, pos.z, 0, 0);
+	}
+
+	/** Puts the player on this, past all that would keep them from it. */
+	static void seat(ServerPlayer player, Entity vehicle) {
+		try {
+			Field riding = Entity.class.getDeclaredField("vehicle");
+			riding.setAccessible(true);
+			riding.set(player, vehicle);
+			Method add = Entity.class.getDeclaredMethod("addPassenger", Entity.class);
+			add.setAccessible(true);
+			add.invoke(vehicle, player);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/**
+	 * Has the server take the player, and what they ride, to hang in the air by themselves. It finds that out only if its
+	 * settings forbid flying, which those of a server for tests do not.
+	 */
+	static void seemToFly(ServerPlayer player) {
+		try {
+			for (String name : List.of("clientIsFloating", "clientVehicleIsFloating")) {
+				Field floating = ServerGamePacketListenerImpl.class.getDeclaredField(name);
+				floating.setAccessible(true);
+				floating.setBoolean(player.connection, true);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	/** Lets go of land that {@link #loadLandAround(ServerLevel, ChunkPos)} loaded, which then unloads. */

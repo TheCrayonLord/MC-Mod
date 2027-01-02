@@ -366,7 +366,9 @@ sky at the border, or carry you through. Then put the border back:
 
 In an ordinary world at stage 3, call one at night beside each of these:
 
-- **Water.** Being dropped in deep water is allowed and should cost nothing.
+- **Water.** Being dropped in a lake or a river is allowed and should cost nothing. It should not drop you on **deep
+  ocean**, where the kraken of step 3 lives, but fly on until there is land or shallower water. Only if it has found none
+  and has turned back may it let go of you out there, and then the kraken leaves you alone for its usual 15 minutes.
 - **A ravine, a cliff or a lava lake.** It must never drop you in lava, fire or a cactus, or on a pointed dripstone. It
   should fly on until there is safe ground, and turn back if it finds none for very long. Going down into a
   ravine and being dropped on its floor is fine.
@@ -396,7 +398,8 @@ no room in the sky.
 ## What was a proposal
 
 Levi has since approved the stranger's three looks, chosen all three colours for the night-gaunt (only `oil-black` is
-built) and asked for no changes to the lines on the torn pages. What is still open is in
+built), and of the lines on the torn pages and on the sea idols of step 3 written "The rest looks good". So those are accepted, and
+still Levi's to change. What is still open is in
 [the decisions](step-2-decisions.md#waiting-for-your-answer).
 
 The icons of the torn page, the gaunt hide and the warding lantern, and the lantern's texture, are placeholders made

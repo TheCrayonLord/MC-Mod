@@ -84,6 +84,8 @@ public final class KrakenAttack implements KrakenVisit {
 		private final double angle;
 		private @Nullable KrakenTentacleEntity tentacle;
 		private int ticksHolding;
+		/** For how long this tentacle has held the boat. Less than the other if it came up again after it had held a swimmer. */
+		private int ticksUp;
 		private boolean cut;
 		/** The one whom it holds under water. It goes on counting towards the crush, or to jump would spare the boat. */
 		private @Nullable SwimmerAttack swimmer;
@@ -112,7 +114,8 @@ public final class KrakenAttack implements KrakenVisit {
 		}
 
 		private boolean grips() {
-			return ticksHolding >= (c.krakenRiseSeconds() + c.krakenGripSeconds()) * TICKS_PER_SECOND;
+			return ticksHolding >= (c.krakenRiseSeconds() + c.krakenGripSeconds()) * TICKS_PER_SECOND
+					&& ticksUp >= c.krakenRiseSeconds() * TICKS_PER_SECOND;
 		}
 
 		private void tick() {
@@ -125,19 +128,26 @@ public final class KrakenAttack implements KrakenVisit {
 				return;
 			}
 			if (swimmer != null && !swimmer.isOver()) {
-				ticksHolding = holds() ? ticksHolding + 1 : 0;
+				if (holds()) {
+					ticksHolding++;
+					ticksUp++;
+				}
 				return;
 			}
-			swimmer = null;
 			if (tentacle != null && tentacle.isRemoved()) {
 				tentacle = null;
+			}
+			if (swimmer != null && tentacle != null) {
+				// It goes down, as it no longer has anyone. That does not loosen its grip on the boat.
+				return;
 			}
 			if (tentacle == null) {
 				rise();
 			} else if (holds()) {
 				ticksHolding++;
+				ticksUp++;
 				tentacle.tend(boat.position(), grips() ? KrakenTentacleEntity.State.GRIPPING
-						: ticksHolding >= c.krakenRiseSeconds() * TICKS_PER_SECOND ? KrakenTentacleEntity.State.SWAYING
+						: ticksUp >= c.krakenRiseSeconds() * TICKS_PER_SECOND ? KrakenTentacleEntity.State.SWAYING
 						: KrakenTentacleEntity.State.RISING);
 			} else {
 				// Out of its reach. Once it is down, it comes up again nearer.
@@ -174,7 +184,9 @@ public final class KrakenAttack implements KrakenVisit {
 			tentacle.growFrom(shade.id());
 			tentacle.snapTo(place.get());
 			tentacle.tend(boat.position(), KrakenTentacleEntity.State.RISING);
-			ticksHolding = 0;
+			ticksHolding = swimmer == null ? 0 : ticksHolding;
+			ticksUp = 0;
+			swimmer = null;
 			level.addFreshEntity(tentacle);
 			playRise(level, place.get());
 			return true;
@@ -223,6 +235,11 @@ public final class KrakenAttack implements KrakenVisit {
 		return p.getVehicle() == boat || swimmers().stream().anyMatch(swimmer -> swimmer.isFor(p));
 	}
 
+	@Override
+	public boolean holds(ServerPlayer p) {
+		return jumpers.holds(p);
+	}
+
 	public KrakenEncounter.State state() {
 		return state;
 	}
@@ -247,6 +264,7 @@ public final class KrakenAttack implements KrakenVisit {
 
 	@Override
 	public void onTeleport(Entity entity) {
+		swimmers().forEach(swimmer -> swimmer.onTeleport(entity));
 		if (entity == boat) {
 			boatTakenAway = true;
 		} else if (entity.getVehicle() == boat) {
@@ -327,6 +345,9 @@ public final class KrakenAttack implements KrakenVisit {
 		}
 		takeThoseWhoJumped();
 		factor = KrakenEncounter.boatSpeedFactor(state.phase(), holding(), c);
+		if (holding() > 0) {
+			riders.forEach(this::keepFromSeemingToFly);
+		}
 		tellRiders((float) factor);
 		if (++ticks % HORROR_INTERVAL == 0) {
 			markThoseWhoSee(level, arms.stream().filter(Arm::isUp).map(arm -> arm.tentacle), c);
@@ -410,6 +431,14 @@ public final class KrakenAttack implements KrakenVisit {
 		ServerPlayer p = player(id);
 		if (p != null) {
 			ServerPlayNetworking.send(p, new BoatHoldPayload(boat.getId(), factor));
+		}
+	}
+
+	/** A server that forbids flying throws out those who hang in the air for long, as a boat may that is held. */
+	private void keepFromSeemingToFly(UUID id) {
+		ServerPlayer p = player(id);
+		if (p != null) {
+			p.connection.resetFlyingTicks();
 		}
 	}
 

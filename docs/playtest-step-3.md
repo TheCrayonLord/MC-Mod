@@ -194,12 +194,12 @@ was in it floats, and animals in it swim free. Afterwards it leaves you alone fo
 **As a swimmer** you get the same 8 seconds of warning. Then one tentacle takes hold of you and drags you to the beak.
 There you are bitten once a second, for three hearts without armour, **until the tentacle is cut or you are dead**. It
 never lets go by itself. Your things are left in the water where you died. Taking away the water round you, or putting
-blocks in the way, does not help: it holds and bites you where you are. Logging out gets you away, but without any time
-of peace afterwards.
+blocks in the way, does not help: it holds and bites you where you are. You cannot get into a boat while it holds you. Logging
+out, an ender pearl or chorus fruit gets you away, but without any time of peace afterwards.
 
 | Seconds since the first rumble | As a swimmer at the surface |
 | --- | --- |
-| 0 | The shadow passes below you. Reach shallow water or get into a boat now |
+| 0 | The shadow passes below you. Reach shallow water or get into a boat now. A boat gives you no time of peace: the kraken can come for it as for any other |
 | 8 | One tentacle comes up, and from here on you cannot swim away |
 | 10 | It drags you down |
 | 12 | You are at the beak |

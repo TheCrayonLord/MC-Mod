@@ -17,6 +17,8 @@ final class GauntCarry {
 	double outward;
 	/** Whether it is on its way back there, having found nowhere to let go. */
 	boolean returning;
+	/** Whether it ever was. Then it is no longer as choosy as at first. */
+	boolean hasTurnedBack;
 	/** How much its rider has hurt it. */
 	double damage;
 

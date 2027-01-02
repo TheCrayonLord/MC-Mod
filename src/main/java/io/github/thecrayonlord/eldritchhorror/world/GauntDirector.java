@@ -314,15 +314,29 @@ public final class GauntDirector {
 		}
 		p.resetFallDistance();
 		startGrace(p, EldritchHorror.config());
-		landingNear(p, EldritchHorror.config().gauntLandingSearch()).ifPresentOrElse(
-				feet -> p.teleportTo(feet.x, feet.y, feet.z),
+		landingNear(p, EldritchHorror.config()).ifPresentOrElse(
+				feet -> {
+					p.teleportTo(feet.x, feet.y, feet.z);
+					if (isAtSea(p.level(), feet, EldritchHorror.config())) {
+						KrakenDirector.startGrace(p, EldritchHorror.config());
+					}
+				},
 				// Nowhere near is safe, so they come back as if from death, but with all they had.
 				() -> p.teleport(p.findRespawnPositionAndUseSpawnBlock(false, TeleportTransition.DO_NOTHING)));
 	}
 
-	/** Where there is safe ground and room to stand below the player or, failing that, below the nearest spot to them. */
-	private static Optional<Vec3> landingNear(ServerPlayer p, int search) {
+	/** Whether one who is set down here, on the ground or on the water, is in the deep ocean with no boat. */
+	public static boolean isAtSea(ServerLevel level, Vec3 landing, HorrorConfig c) {
+		return KrakenDirector.isOnItsWaters(level, landing.add(0, -0.01, 0), c);
+	}
+
+	/**
+	 * Where there is safe ground and room to stand below the player or, failing that, below the nearest spot to them. On
+	 * the deep ocean only if there is no other.
+	 */
+	private static Optional<Vec3> landingNear(ServerPlayer p, HorrorConfig c) {
 		ServerLevel level = p.level();
+		int search = c.gauntLandingSearch();
 		BlockPos center = p.blockPosition();
 		// Unloaded land is never safe, and what is judged reaches two blocks past the search.
 		int reach = search + 2;
@@ -337,10 +351,11 @@ public final class GauntDirector {
 				.map(pos -> new Vec3(pos.getX() + 0.5, p.getY(), pos.getZ() + 0.5))
 				.filter(column -> column.closerThan(p.position(), search))
 				.sorted(Comparator.comparingDouble(column -> column.distanceToSqr(p.position())));
-		return Stream.concat(Stream.of(p.position()), columns)
+		List<Vec3> landings = Stream.concat(Stream.of(p.position()), columns)
 				.filter(column -> GauntDropPoint.isSafeBelow(level, column.x, column.y, column.z))
 				.map(column -> new Vec3(column.x, GauntDropPoint.groundHeight(level, column.x, column.y, column.z), column.z))
 				.filter(feet -> level.noBlockCollision(p, p.getDimensions(Pose.STANDING).makeBoundingBox(feet)))
-				.findFirst();
+				.toList();
+		return landings.stream().filter(feet -> !isAtSea(level, feet, c)).findFirst().or(() -> landings.stream().findFirst());
 	}
 }

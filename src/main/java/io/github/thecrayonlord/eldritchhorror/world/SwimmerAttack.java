@@ -29,8 +29,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The kraken's taking one swimmer. {@link KrakenGrab} says how it goes, and this does it: it moves the body, sends up one
- * tentacle from the crown, drags them to the beak with it and bites them there. Only cutting that tentacle frees them. It
- * is not saved, and its parts go of themselves if it is lost.
+ * tentacle from the crown, drags them to the beak with it and bites them there. Only cutting that tentacle frees them, and
+ * until then they can get onto nothing. It is not saved, and its parts go of themselves if it is lost.
  *
  * <p>One who jumps out of a boat that is held is taken by a tentacle of that encounter, without a warning. Then this is
  * a part of that encounter, and so is the body.
@@ -64,9 +64,10 @@ public final class SwimmerAttack implements KrakenVisit {
 	private @Nullable SwimmerTether tether;
 	/** How tall they were when it took hold of them. Their client could make them shorter and taller as it likes. */
 	private double height;
-	/** Whether they logged out of its hold, so that they are not to be spared. */
+	/** Whether they got away from it without having earned it, so that they are not to be spared another. */
 	private boolean fled;
 	private boolean moved;
+	private boolean movedByAnOperator;
 	private SwimmerHoldPayload told = SwimmerHoldPayload.FREE;
 	private int ticks;
 
@@ -128,6 +129,11 @@ public final class SwimmerAttack implements KrakenVisit {
 	}
 
 	@Override
+	public boolean holds(ServerPlayer p) {
+		return tether != null && isFor(p) && !isOver();
+	}
+
+	@Override
 	public boolean isOver() {
 		return state.phase() == Phase.ENDED;
 	}
@@ -146,9 +152,10 @@ public final class SwimmerAttack implements KrakenVisit {
 		}
 	}
 
-	/** The server moves players who are teleported, so {@link #onMoved} hears of it. */
+	/** The server then moves the player, so {@link #onMoved} hears of it as well. */
 	@Override
 	public void onTeleport(Entity entity) {
+		movedByAnOperator |= entity == swimmer;
 	}
 
 	@Override
@@ -172,8 +179,15 @@ public final class SwimmerAttack implements KrakenVisit {
 			end();
 			return;
 		}
+		if (tether != null && swimmer.isPassenger() && !GauntDirector.isCarried(swimmer)) {
+			// Not by stopping to ride as they would themselves, which would move them as well.
+			swimmer.removeVehicle();
+		}
 		boolean there = isThere();
+		fled |= !there && slipsAway();
 		if (there && tether != null) {
+			// It is the kraken that has them hang there, if anything seems to.
+			swimmer.connection.resetFlyingTicks();
 			// First of all, so that nothing is judged by where a client only claims to have brought them.
 			if (state.phase() == Phase.GRIPPING) {
 				tether.pull(swimmer, endOfTheWay(height, shade));
@@ -222,6 +236,15 @@ public final class SwimmerAttack implements KrakenVisit {
 	private Waters waters() {
 		return KrakenDirector.isSwimmingOnItsWaters(swimmer, c) ? Waters.OPEN
 				: shade.isDeepUnder(swimmer.position()) ? Waters.COVERED : Waters.SHALLOW;
+	}
+
+	/**
+	 * Whether they are gone in a way that wins them no peace. In the warning that is to board something, for which it
+	 * comes by its own rules. Once it holds them it is to be taken by a night-gaunt, or to be elsewhere in the same world
+	 * by an ender pearl or the like.
+	 */
+	private boolean slipsAway() {
+		return swimmer.isPassenger() || tether != null && moved && !movedByAnOperator && swimmer.level() == level;
 	}
 
 	/** In a boat, or on anything else, they are out of the water. */
@@ -347,7 +370,7 @@ public final class SwimmerAttack implements KrakenVisit {
 		tell(SwimmerHoldPayload.FREE);
 	}
 
-	/** Whether they were eaten, or died of anything else while it had to do with them, or logged out of its hold. */
+	/** Whether they were eaten, or died of anything else while it had to do with them, or slipped out of its hold. */
 	boolean isNotToBeSpared() {
 		return fled || isDead();
 	}

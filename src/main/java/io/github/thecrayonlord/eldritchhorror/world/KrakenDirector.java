@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenRules;
+import io.github.thecrayonlord.eldritchhorror.entity.NightGauntEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -159,7 +160,8 @@ public final class KrakenDirector {
 		return p.getAttachedOrElse(GRACE, 0);
 	}
 
-	static void startGrace(ServerPlayer p, HorrorConfig c) {
+	/** Has none come for the player for a while. */
+	public static void startGrace(ServerPlayer p, HorrorConfig c) {
 		if (c.krakenGraceSeconds() > 0) {
 			p.setAttached(GRACE, c.krakenGraceSeconds() * TICKS_PER_SECOND);
 		}
@@ -244,10 +246,14 @@ public final class KrakenDirector {
 
 	/** Whether the boat floats where the kraken comes, whoever may be in it. */
 	static boolean isOnItsWaters(AbstractBoat boat, HorrorConfig c) {
-		ServerLevel level = (ServerLevel) boat.level();
+		return isOnItsWaters((ServerLevel) boat.level(), boat.position(), c);
+	}
+
+	/** Whether what floats here, within the highest block of the water, is where the kraken comes. */
+	public static boolean isOnItsWaters(ServerLevel level, Vec3 floating, HorrorConfig c) {
 		return KrakenRules.mayCome(true, level.dimension() == Level.OVERWORLD,
-				DeepWater.isOcean(level, boat.blockPosition()),
-				DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.krakenMinDepth()),
+				DeepWater.isOcean(level, BlockPos.containing(floating)),
+				DeepWater.depthBelow(level, floating.x, floating.y, floating.z, c.krakenMinDepth()),
 				false, false, false, level.getDifficulty() == Difficulty.PEACEFUL, c);
 	}
 
@@ -323,7 +329,15 @@ public final class KrakenDirector {
 		forgetThoseOver(visit.level());
 	}
 
-	/** To be called as an operator teleports something, before it moves. Such a boat or rider is let go. */
+	/**
+	 * Whether this player may ride this now. One whom a tentacle holds in the water may not, or any boat would free them.
+	 * Only a night-gaunt takes them from it.
+	 */
+	public static boolean mayGetOnto(ServerPlayer p, Entity vehicle) {
+		return vehicle instanceof NightGauntEntity || visits(p.level()).stream().noneMatch(visit -> visit.holds(p));
+	}
+
+	/** To be called as an operator teleports something, before it moves. Such a boat, rider or swimmer is let go. */
 	public static void onTeleport(Entity entity) {
 		if (entity.level() instanceof ServerLevel level) {
 			visits(level).forEach(visit -> visit.onTeleport(entity));

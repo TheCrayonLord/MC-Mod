@@ -21,6 +21,11 @@ public sealed interface KrakenVisit permits KrakenAttack, SwimmerAttack, KrakenE
 	/** Whether it is for this player, or for the boat that they are in. */
 	boolean isFor(ServerPlayer p);
 
+	/** Whether a tentacle has hold of this player as a swimmer. They can get onto nothing then. */
+	default boolean holds(ServerPlayer p) {
+		return false;
+	}
+
 	/** To be called every tick, once everything has moved. */
 	void tick();
 

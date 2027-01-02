@@ -43,7 +43,7 @@ Levi was away while step 1 was built, and answered the open questions on 2027-01
 Nothing in this list has been built, except where it says so. It comes as one piece of work after step 3.
 
 - **The screecher's colour.** Use all three (bone-grey, ash-black, grave-pale), a different one for each area. **Not built yet**: it is always bone-grey.
-- **Its head and claws reach outside the area that registers hits, so swings at them miss.** They should be hittable, without widening the body. It should also crawl into low spaces. **Not built yet.**
+- **Its head and claws reach outside the area that registers hits, so swings at them miss.** Your answer was: "Is it slight? If its not much then lets leave it". You also asked whether it can crawl. It is about 1.6 blocks at the head, which was judged not to be slight. So the call made for you is to make the head and claws hittable, without widening the body, and to let it crawl into low spaces. Cost if wrong: that work, where you might have left it as it is. One word from you stops it. **Not built yet.**
 - **Going to bed at dusk dodges every visit.** Fine as it is. Nothing to change.
 - **A pillar 10 blocks high is out of its reach.** It should climb when it cannot reach you on foot. **Not built yet.**
 - **Fire does not count toward driving it off; only damage traced to a player does.** Fire should help, but it should take many more hits, and the screecher then adapts to fire. **Not built yet.**

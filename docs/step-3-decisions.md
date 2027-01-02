@@ -25,24 +25,25 @@ On 2027-01-02, and built since:
 5. **An item that wards off krakens**, for a small radius around the boat: the **warding float**. It hangs at the stern of a boat and looks like a small lantern. The kraken does not come for that boat, nor for anyone within 6 blocks of it. The details are [below](#the-warding-float).
 6. **The kraken can be killed, but is tough.** This turns round your design, which said that it cannot be killed. Only its beak can be hurt, and only a little while it still has tentacles. The details are [below](#killing-the-kraken).
 
+7. **The four lines on the sea idols.** You were shown them together with the six lines on the torn pages, and wrote "The rest looks good". So they are accepted, and still yours to change:
+   1. "It is older than the harbour. The harbour was built to face it."
+   2. "They do not pray for the sleeper to wake. They pray to be near when it does."
+   3. "Carved under water, by hands that did not need to come up."
+   4. "The tide goes out farther each year. Something is breathing in."
+
 ## Waiting for your answer
 
 1. **The kraken's look.** All of it is a proposal. The body was made anew: a squid's body, a crown of eight arms with suckers, a fleshy mouth with a dark beak of two hooked halves, and small eyes without lids far apart on its head. You did not ask for the eyes. Is the beak right, and is anything still like a fish? Pictures of this build: `docs/art/kraken/` (start with `in-game-body-side.jpg`, `in-game-beak.jpg`, `in-game-swimmer-dragged.jpg` and `in-game-risen.jpg`).
 2. **Is it right how hard it is to break free?** You have not answered what the tentacle should bear. It has 28 health, where those round a boat have 16. An iron sword needs five full blows, or 2.7 seconds, and the way down takes 2.2. So whoever strikes at once is not bitten, whoever waits until the beak has half their health left, and bare hands never do it. A bite takes three hearts, once a second. The plan was 32 health, but then even the quickest sword was too late for the first bite.
 3. **The wet squish for hits** was a "maybe". Is it right once you hear it in the game?
 4. **The Deep One's voice.** You said to keep the croak for now and look for a sound of a sea creature. Five candidates were sent to you, all CC0. Which one, if any? Nothing is changed yet.
-5. **The four lines on the sea idols.** You were shown them and have not commented. They are drafts. Keep, change or replace any of them:
-   1. "It is older than the harbour. The harbour was built to face it."
-   2. "They do not pray for the sleeper to wake. They pray to be near when it does."
-   3. "Carved under water, by hands that did not need to come up."
-   4. "The tide goes out farther each year. Something is breathing in."
-6. **How close the fight for the boat feels.** The numbers come from a test player who never misses. Please judge it by hand.
-7. **How the slowing and the pull feel**, and whether everything moves smoothly. Here it was only seen in still pictures and measured.
-8. **Rafts.** Nobody has tried one in a real game. Does anything look or feel wrong with one?
-9. **Is the kraken tough in the right way?** One player with an iron sword cannot kill it without healing in between, one with the best sword and the best armour can just do it by bearing many bites, and two with the best swords who dive from their boat do it with a quarter of the time to spare. The numbers are [below](#killing-the-kraken).
-10. **The warding float's look, and the kraken's death.** Both are proposals. Pictures: `docs/art/kraken/in-game-float.jpg`, `in-game-exposed.jpg` and `in-game-throe.jpg`.
-11. **Which sound should the kraken make as it dies?** For now it is its own rumble and the splash, played much lower. Nobody has heard that.
-12. **What should the kraken's beak and ink be for?** They have no use yet.
+5. **How close the fight for the boat feels.** The numbers come from a test player who never misses. Please judge it by hand.
+6. **How the slowing and the pull feel**, and whether everything moves smoothly. Here it was only seen in still pictures and measured.
+7. **Rafts.** Nobody has tried one in a real game. Does anything look or feel wrong with one?
+8. **Is the kraken tough in the right way?** One player with an iron sword cannot kill it without healing in between, one with the best sword and the best armour can just do it by bearing many bites, and two with the best swords who dive from their boat do it with a quarter of the time to spare. The numbers are [below](#killing-the-kraken).
+9. **The warding float's look, and the kraken's death.** Both are proposals. Pictures: `docs/art/kraken/in-game-float.jpg`, `in-game-exposed.jpg` and `in-game-throe.jpg`.
+10. **Which sound should the kraken make as it dies?** For now it is its own rumble and the splash, played much lower. Nobody has heard that.
+11. **What should the kraken's beak and ink be for?** They have no use yet.
 
 Two questions from step 2 are to be asked again after you have played: [the night-gaunt's brightness, and its 30 seconds of grace](step-2-decisions.md#waiting-for-your-answer).
 
@@ -142,7 +143,13 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **Nor does hiding under a roof**, such as an overhang, or a block put overhead. Only shallow water, land or a boat ends the warning. It cannot take you from under a roof. So if you are still there a second after the warning it goes away, but you get no time of peace. Cost if wrong: one rule.
 - **The body keeps clear of the sea bed with all its breadth**, as it passes and once it has come. It lies whichever of eight ways has the most room. Where none has room, as in a hole or a narrow channel, only the water under the swimmer or the boat counts, and its mantle is in the rock. As it passes, it also goes through any reef that comes within about 7 blocks of the surface. While it turns round between the two, nothing is checked. Cost if wrong: it would have to stay away from such places.
 - **For a diver who is deeper than its beak it hangs above them** with its arms down, and drags them up. Cost if wrong: another place for its body has to be found in deep water.
-- **An ender pearl, chorus fruit or teleport sets a swimmer free.** Cost if wrong: one rule.
+- **Whoever is held can get into no boat and onto nothing else.** Before, any boat ended the hold at once and gave 15 minutes of peace, which was the very "let go" that you did not want. If another mod puts them on something all the same, they are taken off it again and stay held. Cost if wrong: one rule.
+- **Getting into a boat during the warning ends the warning, but gives no time of peace.** From then on the kraken can come for the boat, by the boat's own waiting time. Cost if wrong: one rule.
+- **An ender pearl or chorus fruit ends the hold, but gives no time of peace**, to one who jumped out of a boat neither. A teleport by an operator still gives it. Cost if wrong: one rule.
+- **A night-gaunt can take a swimmer out of the tentacle's hold.** That is the one thing that carries them off. It gives no peace from the kraken. Cost if wrong: one rule.
+- **A tentacle that lets go of one who jumped keeps the time that it has held the boat.** It must come up again, and then grips at once. Otherwise jumping out and coming back would win the boat some seconds each time. Cost if wrong: one rule.
+- **A night-gaunt does not set anybody down on deep ocean**, as they would be there without a boat. It looks for land, and only once it has turned back, having found none, may it let go out there. Then the kraken leaves them alone for its usual 15 minutes. The same holds for one who left the game while carried and comes back there. If you hurt a night-gaunt until it lets go over the ocean, that is your own doing, and gives no peace. Cost if wrong: one rule.
+- **Nobody whom the kraken holds is thrown out of a server for flying.** A server that forbids flying removes players who hang in the air for 4 seconds, and a swimmer whose water was taken away could do that. Cost if wrong: one line.
 - **`/tick freeze` sets a swimmer free.** The game goes on taking a player's air while it is frozen, so they would drown. The waits and the time of peace stand still. Cost if wrong: one rule.
 
 ### The warding float
