@@ -331,6 +331,8 @@ public record HorrorConfig(
 	static final int MIN_KRAKEN_BEAK_DEPTH = 4;
 	/* A ring that is narrower than this would stand in the boat. */
 	private static final double MIN_KRAKEN_RING_RADIUS = 2;
+	/** From any farther, one in the back seat could not strike the tentacle that is the farthest from them. */
+	private static final double MAX_KRAKEN_RING_RADIUS = 4.25;
 	private static final double MAX_KRAKEN_REACH = 16;
 	/* A boat has got away only once it is this much beyond the reach of a tentacle. */
 	private static final int KRAKEN_ESCAPE_BEYOND_REACH = 2;
@@ -558,7 +560,7 @@ public record HorrorConfig(
 			swimMin = d.krakenSwimMinSeconds;
 			swimMax = d.krakenSwimMaxSeconds;
 		}
-		double ringRadius = between(krakenRingRadius, MIN_KRAKEN_RING_RADIUS, 8, d.krakenRingRadius);
+		double ringRadius = between(krakenRingRadius, MIN_KRAKEN_RING_RADIUS, MAX_KRAKEN_RING_RADIUS, d.krakenRingRadius);
 		double reach = between(krakenReach, MIN_KRAKEN_RING_RADIUS, MAX_KRAKEN_REACH, d.krakenReach);
 		int escapeDistance = between(krakenEscapeDistance, MIN_KRAKEN_ESCAPE_DISTANCE, 96, d.krakenEscapeDistance);
 		if (ringRadius > reach || reach + KRAKEN_ESCAPE_BEYOND_REACH > escapeDistance) {

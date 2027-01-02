@@ -144,7 +144,7 @@ public final class KrakenDirector {
 	}
 
 	private static double searchRate(ServerPlayer p, HorrorConfig c) {
-		double surface = DeepWater.openSurfaceOver(p.level(), p.position()).orElse(p.getEyeY());
+		double surface = DeepWater.openSurfaceOver(p.level(), placeInWater(p)).orElse(p.getEyeY());
 		return KrakenRules.searchRate(surface - p.getEyeY(), c);
 	}
 
@@ -194,7 +194,8 @@ public final class KrakenDirector {
 		}
 	}
 
-	private static boolean isSpared(ServerPlayer p) {
+	/** Whether it leaves the player alone for now, whoever and wherever they are. */
+	static boolean isSpared(ServerPlayer p) {
 		return graceLeft(p) > 0 || quietLeft(p) > 0;
 	}
 
@@ -222,7 +223,7 @@ public final class KrakenDirector {
 
 	private static boolean mayTake(ServerPlayer p, boolean inGrace, HorrorConfig c) {
 		// Asked every tick for everyone, so what takes longest to find out comes last.
-		return !inGrace && !p.isPassenger() && p.isInWater() && p.isAlive()
+		return !inGrace && !isAboard(p) && isInWater(p) && p.isAlive()
 				&& mayTake(p, nearest(p.level(), p.position(), c).isPresent(), p.isCreative() || p.isSpectator(),
 						p.level().getDifficulty() == Difficulty.PEACEFUL, c);
 	}
@@ -230,14 +231,29 @@ public final class KrakenDirector {
 	private static boolean mayTake(ServerPlayer p, boolean encounterNear, boolean creativeOrSpectator,
 			boolean peaceful, HorrorConfig c) {
 		ServerLevel level = p.level();
-		OptionalDouble surface = DeepWater.openSurfaceOver(level, p.position());
+		OptionalDouble surface = DeepWater.openSurfaceOver(level, placeInWater(p));
 		// Within the highest block of the water, where a boat would float.
 		double afloat = surface.orElse(p.getY()) - 0.01;
-		return KrakenRules.mayTakeSwimmer(surface.isPresent(), p.isPassenger(),
+		return KrakenRules.mayTakeSwimmer(surface.isPresent(), isAboard(p),
 				level.dimension() == Level.OVERWORLD,
 				DeepWater.isOcean(level, BlockPos.containing(p.getX(), afloat, p.getZ())),
 				DeepWater.depthBelow(level, p.getX(), afloat, p.getZ(), c.krakenMinDepth()),
 				false, encounterNear, creativeOrSpectator, peaceful, c);
+	}
+
+	/** Whether they are in a boat, which it comes for in its own way, or are carried off by a night-gaunt. */
+	static boolean isAboard(ServerPlayer p) {
+		return p.getVehicle() instanceof AbstractBoat || GauntDirector.isCarried(p);
+	}
+
+	/** Whether the player is in water, or rides something that is. To be asked only of one who is not aboard a boat. */
+	static boolean isInWater(ServerPlayer p) {
+		return p.isInWater() || p.isPassenger() && p.getVehicle().isInWater();
+	}
+
+	/** Where the player's feet are or, if they only ride in the water with their feet above it, where its feet are. */
+	static Vec3 placeInWater(ServerPlayer p) {
+		return p.isPassenger() && !p.isInWater() ? p.getVehicle().position() : p.position();
 	}
 
 	static boolean isSwimmingOnItsWaters(ServerPlayer p, HorrorConfig c) {

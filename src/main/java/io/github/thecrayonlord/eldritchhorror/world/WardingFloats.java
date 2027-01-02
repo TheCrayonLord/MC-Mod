@@ -120,7 +120,7 @@ public final class WardingFloats {
 
 	/** The boats with a float that this player is in, or near to, in the water or in another boat. */
 	private static List<AbstractBoat> guarding(ServerPlayer p, HorrorConfig c) {
-		if (!p.isInWater() && !(p.getVehicle() instanceof AbstractBoat)) {
+		if (!(p.getVehicle() instanceof AbstractBoat) && !KrakenDirector.isInWater(p)) {
 			return List.of();
 		}
 		double radius = c.wardingFloatRadius();
@@ -140,7 +140,8 @@ public final class WardingFloats {
 		}
 		Set<AbstractBoat> inUse = new HashSet<>();
 		for (ServerPlayer p : level.players()) {
-			if (p.isAlive() && !p.isSpectator()) {
+			// Those for whom none would come just now need no float, and do not wear it out.
+			if (p.isAlive() && !p.isCreative() && !p.isSpectator() && !KrakenDirector.isSpared(p)) {
 				inUse.addAll(guarding(p, c));
 			}
 		}

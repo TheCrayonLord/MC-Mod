@@ -47,6 +47,8 @@ public final class SwimmerAttack implements KrakenVisit {
 	private static final double IN_THE_BEAK = 0.3;
 	/** So much farther off than it can bite, in blocks, the beak begins to open. */
 	private static final double OPENS_FROM = 5;
+	/** One whose feet are no higher than this above a block stands on it. */
+	private static final double UNDERFOOT = 0.1;
 	/** How far apart the places on their way are at which it is looked whether they can strike the tentacle. */
 	private static final double STEP = 1;
 
@@ -96,6 +98,7 @@ public final class SwimmerAttack implements KrakenVisit {
 	}
 
 	private void takeHold() {
+		takeOffMount();
 		tether = new SwimmerTether(swimmer, c);
 		height = swimmer.getBbHeight();
 	}
@@ -179,9 +182,8 @@ public final class SwimmerAttack implements KrakenVisit {
 			end();
 			return;
 		}
-		if (tether != null && swimmer.isPassenger() && !GauntDirector.isCarried(swimmer)) {
-			// Not by stopping to ride as they would themselves, which would move them as well.
-			swimmer.removeVehicle();
+		if (tether != null && !GauntDirector.isCarried(swimmer)) {
+			takeOffMount();
 		}
 		boolean there = isThere();
 		fled |= !there && slipsAway();
@@ -235,7 +237,20 @@ public final class SwimmerAttack implements KrakenVisit {
 
 	private Waters waters() {
 		return KrakenDirector.isSwimmingOnItsWaters(swimmer, c) ? Waters.OPEN
-				: shade.isDeepUnder(swimmer.position()) ? Waters.COVERED : Waters.SHALLOW;
+				: shade.isDeepUnder(KrakenDirector.placeInWater(swimmer)) && !isOnDryGround() ? Waters.COVERED : Waters.SHALLOW;
+	}
+
+	/** As in a house under the sea, which is as good as land. One who leaps out of the water is not. */
+	private boolean isOnDryGround() {
+		return !KrakenDirector.isInWater(swimmer)
+				&& !level.noBlockCollision(swimmer, swimmer.getBoundingBox().move(0, -UNDERFOOT, 0));
+	}
+
+	/** Off whatever they ride. Not as they would get off it themselves, which would move them as well. */
+	private void takeOffMount() {
+		if (swimmer.isPassenger()) {
+			swimmer.removeVehicle();
+		}
 	}
 
 	/**
@@ -244,13 +259,13 @@ public final class SwimmerAttack implements KrakenVisit {
 	 * by an ender pearl or the like.
 	 */
 	private boolean slipsAway() {
-		return swimmer.isPassenger() || tether != null && moved && !movedByAnOperator && swimmer.level() == level;
+		return KrakenDirector.isAboard(swimmer) || tether != null && moved && !movedByAnOperator && swimmer.level() == level;
 	}
 
-	/** In a boat, or on anything else, they are out of the water. */
+	/** In a boat they are out of the water. */
 	private boolean isThere() {
-		return !moved && swimmer.isAlive() && !swimmer.isRemoved() && swimmer.level() == level && !swimmer.isPassenger()
-				&& !swimmer.isCreative() && !swimmer.isSpectator();
+		return !moved && swimmer.isAlive() && !swimmer.isRemoved() && swimmer.level() == level
+				&& !KrakenDirector.isAboard(swimmer) && !swimmer.isCreative() && !swimmer.isSpectator();
 	}
 
 	private boolean isAtBeak() {
@@ -295,7 +310,7 @@ public final class SwimmerAttack implements KrakenVisit {
 	 */
 	static boolean canTake(ServerPlayer swimmer, KrakenShade shade, double side) {
 		ServerLevel level = swimmer.level();
-		Vec3 from = swimmer.position();
+		Vec3 from = KrakenDirector.placeInWater(swimmer);
 		if (!shade.isOverDeepWater(from)) {
 			return false;
 		}

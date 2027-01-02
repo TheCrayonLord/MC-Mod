@@ -67,7 +67,7 @@ final class KrakenJumpers {
 	void takeThoseInTheWater(Function<ServerPlayer, Optional<SwimmerAttack>> take) {
 		jumped.removeIf(id -> {
 			ServerPlayer p = level.getServer().getPlayerList().getPlayer(id);
-			if (p == null || p.isPassenger() || !p.isAlive() || p.level() != level || taken.contains(id)) {
+			if (p == null || KrakenDirector.isAboard(p) || !p.isAlive() || p.level() != level || taken.contains(id)) {
 				return true;
 			}
 			if (p.isCreative() || p.isSpectator()) {

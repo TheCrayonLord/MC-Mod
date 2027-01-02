@@ -111,6 +111,8 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	private boolean fightingBack;
 	private boolean returning;
 	private int ticksWithoutTarget;
+	/** For how long it has been day with no water where it is to go back to. */
+	private int ticksStranded;
 	/** The players who have hurt it, whom it goes for whatever their stage. */
 	private final Set<UUID> attackers = new HashSet<>();
 
@@ -192,6 +194,11 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			discard();
 			return;
 		}
+		ticksStranded = dawn && isWithoutWater(level) ? ticksStranded + 1 : 0;
+		if (ticksStranded > c.deepOnePatienceSeconds() * TICKS_PER_SECOND) {
+			discard();
+			return;
+		}
 		boolean inDeepWater = isInDeepWater();
 		noteWater(level, inDeepWater, c);
 		// In any water deep enough to swim in, it is as good as in its own.
@@ -202,6 +209,11 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 		if (tickCount % TICKS_PER_SECOND == 0) {
 			markThoseWhoSeeIt(level, c);
 		}
+	}
+
+	/** Whether its water was drained, or froze. What is not loaded counts as being as it was. */
+	private boolean isWithoutWater(ServerLevel level) {
+		return level.isLoaded(homeWater) && !isWater(homeWater);
 	}
 
 	/** Makes the shore water that it has just come out of its own. A pond on its way is not, or it could go on from there. */
@@ -270,8 +282,8 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	}
 
 	/**
-	 * Turns on a player who strikes it on its way back, if they are no farther from its water than it goes. It may
-	 * itself be farther off then, and not give up again for that while they stay within its range.
+	 * Turns on a player who strikes it, whomever it was after, if they are no farther from its water than it goes. On its
+	 * way back it may itself be farther off then, and not give up again for that while they stay within its range.
 	 */
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
@@ -280,10 +292,10 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			return hurt;
 		}
 		attackers.add(player.getUUID());
-		if (returning && canAttack(player)
-				&& NightTracker.isNight(level) && homeWater != null && !isTooFarFromWater(player, EldritchHorror.config())) {
+		if (canAttack(player) && NightTracker.isNight(level) && homeWater != null
+				&& !isTooFarFromWater(player, EldritchHorror.config())) {
 			setTarget(player);
-			fightingBack = true;
+			fightingBack |= returning;
 			strayed = false;
 			returning = false;
 		}

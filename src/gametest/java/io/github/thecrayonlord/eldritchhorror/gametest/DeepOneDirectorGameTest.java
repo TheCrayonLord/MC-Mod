@@ -320,6 +320,23 @@ public class DeepOneDirectorGameTest {
 	}
 
 	/** Shallows with a hole three blocks long in them, which is all there is for a larger group to come out of. */
+	/** From as far off as they ever come up, and no farther than they are counted. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void comesFromTheFarthestPlaceThatCounts(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			// So narrow that there is but one row to come up in, 38 blocks away.
+			scene.pool(-20, 36, 20, 40, 3);
+			GauntScene.setStage(scene.player, CONFIG.deepOneFromStage());
+			// High up, and so 39.9 blocks from the surface there, and more than 40 from a place just under it.
+			TestPlayers.moveTo(scene.player, scene.scene.start.add(0, 11.5, 0));
+			HorrorConfig c = StrangerScene.configWith("""
+					{"deepOneShoreDistance": 48, "deepOneLandRange": 48, "deepOneSpawnMaxDistance": 40, "deepOneCapRadius": 40}""");
+			for (int size : raidSizes(scene, c)) {
+				helper.assertTrue(size >= c.deepOneGroupMin(), "only this many came: " + size);
+			}
+		});
+	}
+
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void noTwoComeOutInOnePlace(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {

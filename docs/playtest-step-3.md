@@ -113,7 +113,7 @@ its old length, and only the next one is short. Take the lines out again before 
 | `krakenSlowFactor` | 0.4 | 0.05 to 1 | The share of its speed that a boat keeps during the warning |
 | `krakenShadowDepth` | 8 | 3 to 32 | How far below its prey its body passes. It looks the same from above whatever this is |
 | `krakenTentacles` | 4 | 1 to 8 | How many tentacles rise round a boat |
-| `krakenRingRadius` | 4 | 2 to 8 | How far from the boat they rise. **Farther than 4 may put them out of your reach** |
+| `krakenRingRadius` | 4 | 2 to 4.25 | How far from the boat they rise. From any farther, one in the back seat could not strike them all |
 | `krakenReach` | 6 | 2 to 16 | How far one can take hold of a boat |
 | `krakenRiseSeconds` | 2 | 1 to 20 | How long they take to rise |
 | `krakenGripSeconds` | 3 | 1 to 30 | How long a risen one takes to grip the boat |
@@ -218,7 +218,8 @@ What is left of your 20 health, measured in tests on Normal with full blows that
 of the surface the 20 to 60 seconds run at full speed. They run slower the deeper you are, and from 24 blocks down at a
 tenth, so that it takes 3 to 10 minutes there. Once it has found you, diving changes nothing: you get the same warning,
 and it takes you from the sea bed as well. It hangs above you then, with its arms down. Hiding under a roof does not end
-the warning. If you are still under it when the warning is over the kraken goes away, but the seconds run again at once.
+the warning, but standing in a dry room under the sea does. Riding an animal in the water does not hide you: you count as
+a swimmer, and the tentacle takes you off it. If you are still under it when the warning is over the kraken goes away, but the seconds run again at once.
 
 Whoever jumps into the water from a boat that is held is taken at once, without a warning. Whoever is only put in the
 water as the boat breaks is left alone for the 15 minutes.
@@ -458,7 +459,7 @@ Use the float while you sit in the boat, or on the boat from outside. It should 
 and ask for the status again: the seconds afloat should stand still. `/eldritch kraken rise @s` should answer `A warding
 float keeps the kraken from ...`. Get out and swim more than 6 blocks away: now the seconds of swimming should run.
 
-It lasts 20 minutes at sea and goes dim after a third and after two thirds of that. To see it sooner, set
+It lasts 20 minutes at sea, and does not wear out while you are in creative mode or in a time of peace. It goes dim after a third and after two thirds of that. To see it sooner, set
 `wardingFloatMinutes` to 1. Break the boat: you get the float back only if it was never used at sea.
 
 **14. Killing it**
@@ -506,6 +507,7 @@ near the shore.
   at night. With the quick-look settings, no raid should come, as the lower stage counts. The command ignores stages.
 - **Whose grudge?** Give one of you a grudge of 4. A raid called for the other should be of the usual size.
 - **Two in one boat.** It should go the same for both. If one is pulled out or leaves, it goes on for the other.
+- **Hit one that is after the other.** It should turn on whoever hit it last.
 - **Two boats side by side.** Only one of them should be attacked. Calling it for the other answers
   `The kraken cannot rise for ... now`.
 - **Save a swimmer.** One of you swims, the other sits in a boat beside them. Call the kraken for the swimmer. The one
@@ -543,9 +545,8 @@ script.
 ## Known faults and quirks
 
 **Deep Ones**
-- While they hunt one player, a friend can hit them freely: one that is hit does not turn on the friend. This is to be
-  changed.
-- If their water is drained or freezes over during the night, they have nowhere to go under, and may stay after dawn.
+- If their water is drained or freezes over during the night, they have nowhere to go under. They are gone half a minute
+  after dawn then, wherever they stand.
 - Outside a closed door they wait until dawn, however long that is.
 - Players 50 to 100 blocks apart on one shore can each bring a full raid, so more than 12 can be about.
 - A friend in creative whose stage is low still counts as a low stage, so they can hold raids off.
@@ -561,7 +562,6 @@ script.
 - A friend who is right up against the tentacle that holds you, within about half a block, can hit you in place of it.
 - Going down very fast as it takes you (with a riptide trident, or beside a dolphin) may jerk you back up a little.
 - Kelp between you and a tentacle stops your blows.
-- With `krakenRingRadius` above 4, tentacles can be out of your reach.
 - With `krakenStirSeconds` well below 5, the body turns and comes back in a great hurry.
 - With the "improved transparency" video setting, plain blue shows through the body while it fades, in place of the
   surface of the water.

@@ -45,6 +45,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.animal.nautilus.Nautilus;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -315,6 +316,23 @@ public class KrakenSwimGameTest {
 			helper.assertTrue(sea.passUntil(2, grab::isOver), "it should be over once out of the water");
 			assertGraceBegan(sea, sea.player);
 			sea.assertNothingLeft("with the swimmer out of the water");
+		});
+	}
+
+	/** As in a house under water. There is no water there for it to come in, so that is as good as land. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void standingInADryPlaceUnderTheSeaInTheWarningEndsIt(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			sea.fill(2, -12, 2, 6, -7, 6, Blocks.STONE);
+			sea.fill(3, -11, 3, 5, -8, 5, Blocks.AIR);
+			SwimmerAttack grab = sea.riseForSwimmer(C);
+			sea.pass(40);
+			TestPlayers.moveTo(sea.player, sea.scene.start.add(4, -11, 4));
+			sea.player.connection.resetPosition();
+			helper.assertTrue(sea.passUntil(2, grab::isOver), "it should be over once they stand there");
+			helper.assertValueEqual(grab.state().end(), End.SHALLOWS, "how it ended");
+			assertGraceBegan(sea, sea.player);
+			sea.assertNothingLeft("with the swimmer in a dry place");
 		});
 	}
 
@@ -697,6 +715,37 @@ public class KrakenSwimGameTest {
 
 	private static Iterable<BlockPos> around(BlockPos pos) {
 		return BlockPos.betweenClosed(pos.offset(-1, 0, -1), pos.offset(1, 0, 1));
+	}
+
+	/** A block that is put right where they are stops them as one does that is farther on. They come out of it first. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void nobodyIsPulledThroughABlockPutWhereTheyAre(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			for (boolean heeds : new boolean[] {true, false}) {
+				SwimmerAttack grab = sea.pull(DEFAULTS);
+				KrakenScene.Swimmer client = sea.client;
+				if (!heeds) {
+					sea.stop(client);
+					client = sea.swimBy(sea.player, Vec3.ZERO, false, 0);
+				}
+				long began = sea.ticks;
+				int due = (int) Math.ceil(Math.abs(height(sea) - AT_BEAK) / DEFAULTS.krakenPullSpeed()) + 2 * TICKS_PER_SECOND + 2;
+				sea.pass(heeds ? 12 : 30);
+				BlockPos rock = sea.player.blockPosition();
+				around(rock).forEach(pos -> sea.scene.set(pos, Blocks.STONE));
+				boolean bitten = false;
+				while (sea.player.isAlive()) {
+					sea.tick();
+					helper.assertTrue(sea.player.getY() >= rock.getY() + 1, "they should be over the block, and are "
+							+ (sea.player.getY() - rock.getY() - 1) + " off, doing as told: " + heeds);
+					helper.assertFalse(grab.isOver() && sea.player.isAlive(), "it should hold them");
+					bitten |= sea.player.getHealth() < 20;
+					helper.assertTrue(bitten || sea.ticks - began <= due, "it should have bitten them within " + due);
+				}
+				again(sea, client);
+				around(rock).forEach(pos -> sea.scene.set(pos, Blocks.WATER));
+			}
+		});
 	}
 
 	/** One who does not do as told is not put into the rock either, wherever it is. */
@@ -1095,6 +1144,58 @@ public class KrakenSwimGameTest {
 		});
 	}
 
+	/** Only a boat is a boat. Whoever swims about on the back of an animal is there to be seen as well. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void comesForOneWhoRidesInTheWaterAndTakesThemOffIt(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			Nautilus nautilus = EntityTypes.NAUTILUS.create(sea.level, EntitySpawnReason.EVENT);
+			nautilus.setNoAi(true);
+			nautilus.snapTo(sea.scene.start.add(0, -6, 0));
+			sea.level.addFreshEntity(nautilus);
+			sea.swim(sea.player, 0, 0);
+			helper.assertTrue(sea.player.startRiding(nautilus, true, true), "they should get onto it");
+			for (double y : new double[] {-1.2, -6}) {
+				nautilus.snapTo(sea.scene.start.add(0, y, 0));
+				sea.pass(2);
+				KrakenDirector.setTicksUntilTaken(sea.player, 1000);
+				for (int i = 0; i < 100; i++) {
+					KrakenDirector.tick(sea.player);
+				}
+				int ran = 1000 - KrakenDirector.ticksUntilTaken(sea.player);
+				helper.assertTrue(y < -5 ? ran > 50 && ran < 95 : ran == 100, "at " + y + " the time ran by " + ran);
+			}
+			nautilus.snapTo(sea.scene.start.add(0, -1.2, 0));
+			sea.pass(2);
+			KrakenDirector.setTicksUntilTaken(sea.player, 1);
+			KrakenDirector.tick(sea.player);
+			SwimmerAttack grab = sea.grab();
+			sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND - 1);
+			helper.assertTrue(sea.player.getVehicle() == nautilus && !grab.isOver(), "they should be warned while they ride");
+			sea.pass(1);
+			helper.assertFalse(sea.player.isPassenger(), "the tentacle should take them off it");
+			helper.assertFalse(grab.isOver(), "and hold them");
+			helper.assertFalse(sea.player.startRiding(nautilus, true, true), "and not let them back on");
+			sea.swimBy(sea.player, Vec3.ZERO, true, 0);
+			helper.assertTrue(sea.passUntil(8, () -> sea.player.getHealth() < 20), "until it bites them");
+			assertAt(sea, AT_BEAK, "then");
+			helper.assertFalse(nautilus.isRemoved(), "it has no use for the animal");
+		});
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void comesForNobodyWhoRidesAboveTheWater(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			Pig pig = EntityTypes.PIG.create(sea.level, EntitySpawnReason.EVENT);
+			pig.setNoAi(true);
+			pig.setNoGravity(true);
+			pig.snapTo(sea.scene.start.add(0, 4, 0));
+			sea.level.addFreshEntity(pig);
+			sea.player.startRiding(pig, true, true);
+			sea.pass(2);
+			assertRuns(sea, false, "for one who rides above it");
+		});
+	}
+
 	/** Those who swim at the top stand out against the sky. Far down one is found too, but not nearly as soon. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void looksTenTimesAsLongForADiver(GameTestHelper helper) {
@@ -1253,6 +1354,28 @@ public class KrakenSwimGameTest {
 				helper.assertValueEqual(attack.swimmers().size(), 0, "those who are taken again");
 			}
 			helper.assertFalse(boat.isRemoved(), "the boat should be there yet");
+		});
+	}
+
+	/** They swam away from it until they heard of it, and so are on their way for longer. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void oneWhoJumpsAndHearsOfItLateIsNotBittenBeforeTheyAreThere(GameTestHelper helper) {
+		// Pulled any faster, they would be there by the first bite anyway.
+		HorrorConfig eager = StrangerScene.configWith("""
+				{"krakenCrushSeconds": 120, "krakenPullSpeed": 0.05}""");
+		KrakenScene.run(helper, DEEP, sea -> {
+			sea.boatWithPlayer();
+			KrakenAttack attack = sea.riseToTheSurface(eager);
+			sea.pass((C.krakenRiseSeconds() + C.krakenGripSeconds()) * TICKS_PER_SECOND + 5);
+			sea.player.stopRiding();
+			sea.dive(sea.player, 1.2, -6, 1.2);
+			KrakenScene.Swimmer client = sea.swimBy(sea.player, new Vec3(0, 0.28, 0), true, 9);
+			sea.pass(2);
+			helper.assertValueEqual(attack.swimmers().size(), 1, "those who are taken");
+			helper.assertTrue(sea.passUntil(20, () -> sea.player.getHealth() < 20), "it should bite them");
+			double off = Math.sqrt(sea.player.getBoundingBox().distanceToSqr(sea.shadows().getFirst().position()));
+			helper.assertTrue(off <= eager.krakenBiteReach() + 0.3, "they are " + off + " from the beak at the first bite");
+			helper.assertValueEqual(client.corrections, 0, "corrections");
 		});
 	}
 

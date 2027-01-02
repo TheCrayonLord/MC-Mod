@@ -656,8 +656,9 @@ class HorrorConfigTest {
 				.krakenSwimMinSeconds());
 		assertEquals(HorrorConfig.defaults(),
 				sanitizedWith("{\"krakenSwimMinSeconds\": 601, \"krakenSwimMaxSeconds\": 601}"));
-		assertEquals(8, sanitizedWith("{\"krakenRingRadius\": 8, \"krakenReach\": 8}").krakenRingRadius());
-		assertEquals(4, sanitizedWith("{\"krakenRingRadius\": 8.1, \"krakenReach\": 9}").krakenRingRadius());
+		// Farther out, those in the back seat of a boat could not strike every tentacle.
+		assertEquals(4.25, sanitizedWith("{\"krakenRingRadius\": 4.25}").krakenRingRadius());
+		assertEquals(4, sanitizedWith("{\"krakenRingRadius\": 4.26}").krakenRingRadius());
 		assertEquals(16, sanitizedWith("{\"krakenReach\": 16}").krakenReach());
 		assertEquals(6, sanitizedWith("{\"krakenReach\": 16.1}").krakenReach());
 		assertEquals(4, sanitizedWith("{\"krakenTendonMin\": 4, \"krakenTendonMax\": 4}").krakenTendonMin());
@@ -675,12 +676,12 @@ class HorrorConfigTest {
 		for (String bad : List.of("{\"krakenMinSeconds\": 901}", "{\"krakenMaxSeconds\": 239}",
 				"{\"krakenSwimMinSeconds\": 61}", "{\"krakenSwimMaxSeconds\": 19}",
 				"{\"krakenTendonMin\": 2}", "{\"krakenInkMin\": 5}", "{\"krakenInkMax\": 1}",
-				"{\"krakenKillTendonMin\": 9}", "{\"krakenKillTendonMax\": 3}", "{\"krakenRingRadius\": 6.5}",
-				"{\"krakenRingRadius\": 3, \"krakenReach\": 2.5}", "{\"krakenEscapeDistance\": 7}",
+				"{\"krakenKillTendonMin\": 9}", "{\"krakenKillTendonMax\": 3}", 
+				"{\"krakenRingRadius\": 3, \"krakenReach\": 2.5}", "{\"krakenReach\": 3.9}", "{\"krakenEscapeDistance\": 7}",
 				"{\"krakenReach\": 15, \"krakenEscapeDistance\": 16}")) {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
-		HorrorConfig close = sanitizedWith("{\"krakenRingRadius\": 5, \"krakenReach\": 5, "
+		HorrorConfig close = sanitizedWith("{\"krakenRingRadius\": 4.25, \"krakenReach\": 5, "
 				+ "\"krakenEscapeDistance\": 7, \"krakenTendonMin\": 1}");
 		assertEquals(5, close.krakenReach());
 		assertEquals(7, close.krakenEscapeDistance());

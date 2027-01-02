@@ -1,6 +1,8 @@
 package io.github.thecrayonlord.eldritchhorror.world;
 
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import java.util.Optional;
+import java.util.stream.DoubleStream;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -30,6 +32,10 @@ final class SwimmerTether {
 	private static final double LYING = 0.6;
 	/** How far apart the places are at which it is looked for room, if there is none where they should be. */
 	private static final double STEP = 0.25;
+	/** How far beyond the place where it took hold of them it is looked for room. */
+	private static final double BEYOND_START = 2;
+	/** To touch a block is not to be in it. */
+	private static final double TOUCHING = 0.01;
 
 	private final ServerLevel level;
 	private final HorrorConfig c;
@@ -42,7 +48,10 @@ final class SwimmerTether {
 	private int ticksPulled;
 	/** Where it pulled them to in the last tick. Null before it pulls. */
 	private @Nullable Vec3 target;
-	/** How long their way is, counted from when it began to pull. Only the beak's own moving makes it longer. */
+	/**
+	 * How long their way is, counted from when it began to pull. What they swim until they must have heard of it changes
+	 * it, and the beak's own moving makes it longer. Nothing else does.
+	 */
 	private double way;
 
 	SwimmerTether(ServerPlayer p, HorrorConfig c) {
@@ -65,12 +74,13 @@ final class SwimmerTether {
 	/** To be called every tick once it pulls. The beak may go with a boat. */
 	void pull(ServerPlayer p, Vec3 to) {
 		ticks++;
-		way = target == null ? due.distanceTo(to) : way + to.distanceTo(target);
+		boolean follows = followWhatTheyDoUnheard(p);
+		way = target == null || follows ? due.distanceTo(to) : way + to.distanceTo(target);
 		target = to;
-		followWhatTheyDoUnheard(p);
 		if (++ticksPulled > NOTICE_TICKS) {
 			moveOn(p, to);
 		}
+		putOutOfRock(p);
 		keepWithin(p, to, due.distanceTo(to) + (ticks > NOTICE_TICKS ? SLACK : RUN_ON));
 	}
 
@@ -92,37 +102,66 @@ final class SwimmerTether {
 		return follows;
 	}
 
-	/** As far as their client would go in a tick, which blocks stop as they would stop it. */
+	/**
+	 * As far as their client would go in a tick, which blocks stop as they would stop it. The game lets one who is in a
+	 * block already go on through it, so if one was put there they are first taken back out of it.
+	 */
 	private void moveOn(ServerPlayer p, Vec3 to) {
+		if (!hasRoom(p, size, due) && !findRoom(p)) {
+			return;
+		}
 		Vec3 left = to.subtract(due);
 		Vec3 step = left.scale(Math.min(1, c.krakenPullSpeed() / Math.max(left.length(), 1e-9)));
 		AABB box = size.makeBoundingBox(due);
 		due = due.add(Entity.collideBoundingBox(p, step, box, level, level.getEntityCollisions(p, box.expandTowards(step))));
 	}
 
+	/** One in whom a block was put is taken back to this side of it, or they would come out of it on the other. */
+	private void putOutOfRock(ServerPlayer p) {
+		if (level.noBlockCollision(p, p.getBoundingBox().deflate(TOUCHING))) {
+			return;
+		}
+		nearestRoom(p, p.position(), wayBack()).ifPresent(place -> teleport(p, place));
+	}
+
 	private void keepWithin(ServerPlayer p, Vec3 place, double distance) {
 		if (!p.position().closerThan(place, distance + 1e-6) && findRoom(p)) {
-			p.connection.teleport(new PositionMoveRotation(due, Vec3.ZERO, 0, 0), Relative.ROTATION);
+			teleport(p, due);
 		}
 	}
 
-	/** Something may have been put where they are to be. Then that is the nearest place on the way with room, if any is. */
+	private static void teleport(ServerPlayer p, Vec3 place) {
+		p.connection.teleport(new PositionMoveRotation(place, Vec3.ZERO, 0, 0), Relative.ROTATION);
+	}
+
+	/**
+	 * Something may have been put where they are to be. Then that is the nearest place with room on the way that they came,
+	 * if any is, as nothing may be passed through. Before it pulls them they may be anywhere near.
+	 */
 	private boolean findRoom(ServerPlayer p) {
 		if (hasRoom(p, size, due)) {
 			return true;
 		}
-		Vec3 on = target == null ? start : target;
-		Vec3 back = target == null ? p.position() : start;
-		for (double off = STEP; off <= Math.max(due.distanceTo(on), due.distanceTo(back)); off += STEP) {
-			for (Vec3 end : new Vec3[] {on, back}) {
-				Vec3 place = due.add(end.subtract(due).scale(Math.min(1, off / Math.max(due.distanceTo(end), 1e-9))));
-				if (hasRoom(p, size, place)) {
-					due = place;
-					return true;
-				}
-			}
+		Vec3 back = target == null ? p.position() : wayBack();
+		Optional<Vec3> place = nearestRoom(p, due, back);
+		if (target == null && place.isEmpty()) {
+			place = nearestRoom(p, due, start);
 		}
-		return false;
+		place.ifPresent(found -> due = found);
+		return place.isPresent();
+	}
+
+	/** Back to where it took hold of them, and some way on, as the block may be right there. */
+	private Vec3 wayBack() {
+		Vec3 back = start.subtract(target);
+		return start.add(back.scale(BEYOND_START / Math.max(back.length(), 1e-9)));
+	}
+
+	private Optional<Vec3> nearestRoom(ServerPlayer p, Vec3 from, Vec3 to) {
+		double length = from.distanceTo(to);
+		return DoubleStream.iterate(STEP, off -> off < length + STEP, off -> off + STEP)
+				.mapToObj(off -> from.lerp(to, Math.min(1, off / Math.max(length, 1e-9))))
+				.filter(place -> hasRoom(p, size, place)).findFirst();
 	}
 
 	private boolean hasRoom(ServerPlayer p, EntityDimensions size, Vec3 feet) {

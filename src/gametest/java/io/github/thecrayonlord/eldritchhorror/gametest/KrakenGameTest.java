@@ -994,6 +994,9 @@ public class KrakenGameTest {
 
 	/* What they are */
 
+	/** The settings with the widest ring that they allow. */
+	private static final HorrorConfig WIDEST = StrangerScene.configWith("{\"krakenRingRadius\": 4.25}");
+
 	/**
 	 * From every seat of everything of the kind, whichever way it points and wherever in the ring the tentacle is.
 	 * The farthest is the one behind the back seat when that lies along an axis, as boxes do not turn.
@@ -1029,6 +1032,7 @@ public class KrakenGameTest {
 				boat.discard();
 			}
 			helper.assertTrue(kinds >= 20, "there should be more than " + kinds + " kinds of boat and raft");
+			helper.assertValueEqual(WIDEST.krakenRingRadius(), 4.25, "how wide the ring is");
 			helper.assertTrue(farthest < sea.player.entityInteractionRange(), "one is " + farthest + " off");
 		});
 	}
@@ -1099,8 +1103,8 @@ public class KrakenGameTest {
 		double farthest = 0;
 		for (int angle = 0; angle < 360; angle += 5) {
 			double turn = Math.toRadians(angle);
-			tentacle.setPos(boat.getX() + Math.cos(turn) * DEFAULTS.krakenRingRadius(), surface,
-					boat.getZ() + Math.sin(turn) * DEFAULTS.krakenRingRadius());
+			tentacle.setPos(boat.getX() + Math.cos(turn) * WIDEST.krakenRingRadius(), surface,
+					boat.getZ() + Math.sin(turn) * WIDEST.krakenRingRadius());
 			farthest = Math.max(farthest, Math.sqrt(tentacle.getBoundingBox().inflate(tentacle.getPickRadius())
 					.distanceToSqr(striker.getEyePosition())));
 		}

@@ -97,14 +97,15 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **They notice players through walls**, within range. Otherwise they would go home, and not gather outside your door. Cost if wrong: one rule.
 - **A Deep One never goes for a player below stage 2 unless that player hurt it first.** At first a raid turned on whoever was nearest, a newcomer too. Whoever hits first has chosen the fight. Cost if wrong: one rule.
 - **One that is hit while it goes back to its water turns on you**, if you are near enough to that water and it is not dawn. Otherwise those going home would be free scales. Cost if wrong: one rule.
-- **One that is hit by someone else than the player it hunts should turn on them.** Otherwise a friend can kill a whole raid freely. This is decided but **not built yet**: it is left for the last round of fixes. Cost if wrong: one rule.
+- **One that is hit by someone else than the player it hunts turns on them**, a newcomer too. Otherwise a friend could kill a whole raid freely. It does not go for someone who shoots from farther inland than it goes, and by day it fights nobody. Cost if wrong: one rule.
+- **One whose water was drained, or froze, is gone after 30 seconds of day**, wherever it is. It has nowhere to go back to. By night it stays. Cost if wrong: one rule.
 - **One that has nobody to hunt waits 30 seconds under water before it is gone.** "For a while" needed a number. Cost if wrong: one setting.
 
 ### Raids and the grudge
 
 - **A new grudge also shortens the wait that is already running**, so a late kill can bring the next raid at once. Cost if wrong: one line.
 - **A raid that found no way ashore is tried again after 10 seconds, and this is a setting.** Cost if wrong: one setting.
-- **The distance within which Deep Ones are counted cannot be less than how far off they come up.** Otherwise those farther off would not be counted, and too many could come. Cost if wrong: one limit.
+- **The distance within which Deep Ones are counted cannot be less than how far off they come up.** Otherwise those farther off would not be counted, and too many could come. It is measured over the land, so that height and depth make no difference. Cost if wrong: one limit.
 - **The command has a third answer**, `No Deep Ones can come for ... now`. "No shore near" would be untrue by day, on Peaceful, or when there are enough of them already. Cost if wrong: one line of text.
 - **Scales and idols drop however the Deep One dies**, also without a player's blow. Cost if wrong: one condition.
 
@@ -119,7 +120,7 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **The rise is the grab.** The boat is held from the moment the tentacles rise. As planned, a boat that simply kept rowing always got away, and nothing was ever cut. Cost if wrong: once the warning is over, the only ways out are cutting free or being out of reach of every tentacle.
 - **A boat that no tentacle can hold for 10 seconds has got away.** Otherwise an encounter could go on for ever. Cost if wrong: one setting.
 - **How much the boat can bear went from 12 to 6, to 9 and then to 14.** At first the numbers were to stay as they were, as the warning is the way out for those without a weapon, and the question was left for you. Your answer was then misread, and for a while the fight was made harsher (6) and not easier. 9 still did not give the time you asked for. At 14, with an iron sword and no time lost to aiming, you have 9.6, 7.3, 4.3 or 0.9 seconds left if you start 1, 2, 3 or 4 seconds after the tentacles rise, and after 5 seconds the boat is lost. If you do nothing, it breaks 8.5 seconds after they rise. Bare hands cannot save it. Cost if wrong: one setting, `krakenCrushSeconds`.
-- **Every tentacle can be reached from every seat**, though you have to turn the boat for one behind you, as the game lets nobody in a boat look over their shoulder. A boat that is held still turns. The back seat was up to 0.1 blocks short of one in about a quarter of all encounters. So the area that can be hit around a tentacle was made larger, from 0.6 to 1 block. Cost if wrong: one number.
+- **Every tentacle can be reached from every seat**, though you have to turn the boat for one behind you, as the game lets nobody in a boat look over their shoulder. A boat that is held still turns. The back seat was up to 0.1 blocks short of one in about a quarter of all encounters. So the area that can be hit around a tentacle was made larger, from 0.6 to 1 block. The setting for how far from the boat they rise, `krakenRingRadius`, now goes up to 4.25 and no longer to 8. From farther out the back seat cannot strike them all. A file with a larger number uses the default, 4. Cost if wrong: two numbers.
 - **The end of a tentacle that lies on the boat cannot be hit.** It is about 2.8 blocks from the part that can, which stands in the water. Cost if wrong: a second area to hit has to be built.
 - **The 15 minutes of peace go to those who were in the boat when the tentacles rose or when it ended.** In the build they also go to whoever was lost to the boat on the way: who left the game, died, was carried off or was teleported. Who steps out during the warning gets none. Cost if wrong: one rule.
 - **A boat that jumps is put back, however far it jumped**, also in the world of the one who hosts. Otherwise a changed client gets out of every encounter. A teleport by an operator ends the encounter. Cost if wrong: one rule.
@@ -147,6 +148,9 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **Getting into a boat during the warning ends the warning, but gives no time of peace.** From then on the kraken can come for the boat, by the boat's own waiting time. Cost if wrong: one rule.
 - **An ender pearl or chorus fruit ends the hold, but gives no time of peace**, to one who jumped out of a boat neither. A teleport by an operator still gives it. Cost if wrong: one rule.
 - **A night-gaunt can take a swimmer out of the tentacle's hold.** That is the one thing that carries them off. It gives no peace from the kraken. Cost if wrong: one rule.
+- **Riding an animal does not hide you.** Before, nobody on a tamed nautilus, or anything else that is not a boat, was ever found. Now whoever rides through the deep ocean in the water counts as a swimmer, with the same waiting time, depth and warning. The tentacle takes them off the animal, which it leaves alone. Who rides above the water is safe. Cost if wrong: one rule.
+- **Standing in a dry room under the sea ends the warning, as land does**, with the time of peace. A roof over your head with water round you still does not. Cost if wrong: one rule.
+- **A block that is put right where a held swimmer is does not help either.** They are taken back out of it, stay on this side, and are bitten there once their time is up. Cost if wrong: one rule.
 - **A tentacle that lets go of one who jumped keeps the time that it has held the boat.** It must come up again, and then grips at once. Otherwise jumping out and coming back would win the boat some seconds each time. Cost if wrong: one rule.
 - **A night-gaunt does not set anybody down on deep ocean**, as they would be there without a boat. It looks for land, and only once it has turned back, having found none, may it let go out there. Then the kraken leaves them alone for its usual 15 minutes. The same holds for one who left the game while carried and comes back there. If you hurt a night-gaunt until it lets go over the ocean, that is your own doing, and gives no peace. Cost if wrong: one rule.
 - **Nobody whom the kraken holds is thrown out of a server for flying.** A server that forbids flying removes players who hang in the air for 4 seconds, and a swimmer whose water was taken away could do that. Cost if wrong: one line.
@@ -155,7 +159,7 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 ### The warding float
 
 - **It is made of a lantern, two kraken tendons and two deep scales**, so you must have met both before you can have one. Cost if wrong: one recipe.
-- **It lasts 20 minutes, and only the time in which it guards somebody on deep ocean counts.** An empty boat, a boat on a river, and Peaceful use up nothing. How much is left is never shown as a number: its light goes dim in three steps. Cost if wrong: one setting.
+- **It lasts 20 minutes, and only the time in which it guards somebody on deep ocean counts.** An empty boat, a boat on a river, and Peaceful use up nothing. Nor does anyone for whom no kraken would come just then: in creative mode, in the 15 minutes of peace, or in the days of peace after a kill. How much is left is never shown as a number: its light goes dim in three steps. Cost if wrong: one setting.
 - **A new one renews a used one**, and a float that is as good as new is left as it is. Cost if wrong: one rule.
 - **You get it back from a broken boat only if it never guarded anybody at sea.** Otherwise picking up the boat would be a way to renew it. Cost if wrong: one rule.
 - **People in another boat within the 6 blocks are guarded too**, and use it up too. Cost if wrong: one rule.
@@ -204,12 +208,10 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 These were put off while building. The last round of fixes may take some of them.
 
 **Deep Ones**
-- One whose water is drained or freezes cannot get under there, and is not removed at dawn or when it has nobody to hunt. It is to be removed after a while at dawn, wherever it is.
 - Any deep water counts as being back in the water. So a pond farther inland than they go can make one step out and back again and again.
 - They look at no more than 1000 places for a way out of the water, so a rare one can be missed. They try again after 10 seconds.
 - At the foot of a steep bank of two blocks they wait under water for 2 to 4 seconds before they climb out.
 - The limit of 12 is counted only around the player who is raided. Two players 50 to 100 blocks apart on one shore can each bring a full raid.
-- If `deepOneCapRadius` is set as low as `deepOneSpawnMaxDistance`, a raid that would come up at the outer edge sends nobody.
 - A Deep One that has lost its prey passes over a player at a high stage who stands near a newcomer.
 - A player in creative with a low stage still lowers the stage of those around them, and can so hold raids off.
 - The fin on its back stands slightly off the hump while it swims. Its pupils look like plus signs, and are not round.
@@ -217,7 +219,6 @@ These were put off while building. The last round of fixes may take some of them
 - Nobody has listened to its two sounds.
 
 **The kraken**
-- With `krakenRingRadius` set above 4, tentacles round a boat can be out of your reach. The limit is to be tied to what can be reached.
 - A swimmer who goes down very fast as it takes them (with a riptide trident, a dolphin's grace, or a connection that is more than a second late) can be lifted back up to where it holds them.
 - Whoever strikes at a tentacle from within about half a block of it can hit the swimmer behind it. The game aims like that at anything so near.
 - A portal that leads to a place in the same dimension pulls the boat back. That cannot happen in ordinary play.

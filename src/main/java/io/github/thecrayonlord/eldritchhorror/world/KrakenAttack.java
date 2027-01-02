@@ -464,7 +464,7 @@ public final class KrakenAttack implements KrakenVisit {
 
 	/** By the nearest tentacle that holds nobody else. None if they are not in the water, or none can hold them. */
 	private Optional<SwimmerAttack> take(ServerPlayer p) {
-		if (DeepWater.openSurfaceOver(level, p.position()).isEmpty()) {
+		if (DeepWater.openSurfaceOver(level, KrakenDirector.placeInWater(p)).isEmpty()) {
 			return Optional.empty();
 		}
 		return arms.stream()

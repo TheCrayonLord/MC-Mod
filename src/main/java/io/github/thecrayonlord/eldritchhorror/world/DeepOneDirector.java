@@ -239,8 +239,9 @@ public final class DeepOneDirector {
 				deepOne -> deepOne.isAlive() && countsNear(p, deepOne.position(), c)).size();
 	}
 
+	/** Over the land, so that whoever comes up no farther off than this by any measure counts, however deep they begin. */
 	private static boolean countsNear(ServerPlayer p, Vec3 pos, HorrorConfig c) {
-		return pos.closerThan(p.position(), c.deepOneCapRadius());
+		return pos.subtract(p.position()).horizontalDistance() <= c.deepOneCapRadius();
 	}
 
 	/**

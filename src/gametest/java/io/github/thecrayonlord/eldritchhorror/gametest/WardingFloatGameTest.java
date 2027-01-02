@@ -37,6 +37,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
@@ -253,6 +254,22 @@ public class WardingFloatGameTest {
 			assertUses(sea, boat, 1, "with a rider");
 			sea.board(second, boat);
 			assertUses(sea, boat, 1, "with two");
+			second.stopRiding();
+			TestPlayers.moveTo(second, sea.scene.start.add(0, 0, 12));
+			second.connection.tick();
+			sea.player.setGameMode(GameType.CREATIVE);
+			assertUses(sea, boat, 0, "with only a rider in creative mode, for whom it does not come");
+			sea.player.setGameMode(GameType.SURVIVAL);
+			KrakenDirector.startGrace(sea.player, C);
+			assertUses(sea, boat, 0, "with a rider whom it leaves alone for a while");
+			while (KrakenDirector.graceLeft(sea.player) > 0) {
+				KrakenDirector.tick(sea.player);
+			}
+			KrakenDirector.setQuiet(sea.player, 1000);
+			assertUses(sea, boat, 0, "with one whom it leaves alone as one was killed");
+			sea.board(second, boat);
+			assertUses(sea, boat, 1, "with another whom it does not");
+			KrakenDirector.setQuiet(sea.player, 0);
 			sea.setBiome(Biomes.RIVER);
 			assertUses(sea, boat, 0, "off the ocean");
 			sea.setBiome(Biomes.DEEP_OCEAN);

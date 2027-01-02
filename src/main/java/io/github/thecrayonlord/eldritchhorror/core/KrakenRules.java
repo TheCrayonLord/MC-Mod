@@ -25,13 +25,13 @@ public final class KrakenRules {
 	 * Whether it may come for this player as a swimmer. The waters are the same as for a boat.
 	 *
 	 * @param inOpenWater whether the player is in water with nothing but water between them and the open air
-	 * @param riding whether the player is in or on anything, or is carried off
+	 * @param aboard whether the player is in a boat, or is carried off. To ride anything else does not hide them
 	 * @param depthBelowSurface blocks of water where the player is, below the one at the surface
 	 */
-	public static boolean mayTakeSwimmer(boolean inOpenWater, boolean riding, boolean overworld, boolean oceanBiome,
+	public static boolean mayTakeSwimmer(boolean inOpenWater, boolean aboard, boolean overworld, boolean oceanBiome,
 			int depthBelowSurface, boolean inGrace, boolean encounterNear, boolean creativeOrSpectator,
 			boolean peaceful, HorrorConfig c) {
-		return inOpenWater && !riding && mayCome(true, overworld, oceanBiome, depthBelowSurface, inGrace, encounterNear,
+		return inOpenWater && !aboard && mayCome(true, overworld, oceanBiome, depthBelowSurface, inGrace, encounterNear,
 				creativeOrSpectator, peaceful, c);
 	}
 

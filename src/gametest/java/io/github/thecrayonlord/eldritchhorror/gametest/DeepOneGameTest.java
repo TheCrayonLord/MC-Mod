@@ -486,18 +486,30 @@ public class DeepOneGameTest {
 		});
 	}
 
-	/** One who strikes it while it is after someone else has chosen the fight too, but has to wait for it. */
+	/** Else a friend could kill a whole raid while it goes for the one whom it came for. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
-	public void goesForANewcomerWhoStruckItNext(GameTestHelper helper) {
+	public void turnsOnWhoeverStrikesIt(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
 			ServerPlayer newcomer = scene.scene.join(scene.spot(3, 0, 0), CONFIG.deepOneFromStage() - 1);
 			DeepOneEntity deepOne = scene.inLake();
 			deepOne.setTarget(scene.player);
 			hit(scene, deepOne, newcomer);
-			helper.assertTrue(deepOne.getTarget() == scene.player, "it should stay after the first");
-			scene.player.setGameMode(GameType.CREATIVE);
-			helper.assertTrue(scene.passUntil(10, () -> deepOne.getTarget() == newcomer), "and then go for the newcomer");
+			helper.assertTrue(deepOne.getTarget() == newcomer, "it should turn on them, a newcomer too");
+			float health = newcomer.getHealth();
+			helper.assertTrue(scene.passUntil(20, () -> newcomer.getHealth() < health), "and hurt them");
+			scene.pass(1);
+			hit(scene, deepOne, scene.player);
+			helper.assertTrue(deepOne.getTarget() == scene.player, "and back on the first once they strike it");
+			newcomer.setGameMode(GameType.CREATIVE);
+			scene.pass(1);
+			hit(scene, deepOne, newcomer);
+			helper.assertTrue(deepOne.getTarget() == scene.player, "but not on one whom it cannot hurt");
+			newcomer.setGameMode(GameType.SURVIVAL);
+			TestPlayers.moveTo(newcomer, scene.spot(0, 0, 8 - CONFIG.deepOneLandRange() - 8));
+			scene.pass(1);
+			hit(scene, deepOne, newcomer);
+			helper.assertTrue(deepOne.getTarget() == scene.player, "nor on one who shoots from farther inland than it goes");
 		});
 	}
 
@@ -540,6 +552,26 @@ public class DeepOneGameTest {
 			helper.assertTrue(deepOne.isRemoved(), "it should be gone by now");
 			helper.assertTrue(wentIn && deepOne.isUnderWater(), "under water");
 			helper.assertTrue(scene.player.getHealth() == health, "without a last blow");
+		});
+	}
+
+	/** With nowhere to be gone to, it must not stand about for ever. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void goneAfterAWhileAtDawnIfItsWaterIsGone(GameTestHelper helper) {
+		DeepOneScene.run(helper, scene -> {
+			for (Block instead : new Block[] {Blocks.AIR, Blocks.ICE}) {
+				helper.setTime(NIGHT_TIME);
+				scene.lake();
+				DeepOneEntity deepOne = scene.spawn(scene.spot(0, 0, 4));
+				deepOne.setHomeWater(scene.lakeWater());
+				scene.fill(-10, GROUND - 2, 8, 10, GROUND, 21, instead);
+				scene.player.setGameMode(GameType.CREATIVE);
+				int patience = CONFIG.deepOnePatienceSeconds();
+				helper.assertFalse(scene.passUntil(patience + 5, deepOne::isRemoved), "by night it should stay");
+				helper.setTime(DAWN);
+				helper.assertFalse(scene.passUntil(patience - 1, deepOne::isRemoved), "it should look for its water for a while");
+				helper.assertTrue(scene.passUntil(3, deepOne::isRemoved), "and then be gone, with " + instead);
+			}
 		});
 	}
 
