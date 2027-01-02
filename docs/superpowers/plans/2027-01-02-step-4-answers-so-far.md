@@ -288,6 +288,29 @@ docs/                           art/, playtest-step-4.md, step-4-decisions.md, t
 - [ ] **Step 4:** `./gradlew build` passes; run `runGameTest` five more times. **The report gives these measured figures**, in the form of step 3's, for the blade, the blade with Sharpness V, and a bow with sea arrows without and with Power V, next to step 3's iron and netherite swords: seconds to kill a kraken exposed and guarded; blows and seconds to cut a boat's and a swimmer's tentacle and to kill a Deep One; health left after such a hunt alone in iron and in the best armour, and for two players; blades used up by one kill. They must show: no lone player in iron armour kills a guarded kraken without healing; two with plain blades in the best armour do; a swimmer with the blade is free before the first bite. If one fails, change `seaBladeBonus`, `seaArrowBonus` or `seaBaneGuardedFactor`, not the kraken, and report the old and new figures.
 - [ ] **Step 5:** Commit: "Add the sea blade and arrows".
 
+### Task 9b: More things to make (added 2027-01-02; the owner: "All, we will later come up with more as well")
+
+So that no creature's material serves one recipe only. Every number is a setting in the group of the creature the material comes from; every item has a texture from `tools/make_item_textures.py`, a tooltip saying what it does in plain words, a recipe unlocked by holding its rarest ingredient, and durability where it is worn or swung. Materials that do not exist yet (spinner silk) wait for their creature: the muffled boots are NOT in this task.
+
+**Files:**
+- Create: `item/ScaleMailItem.java` (or armour material registration as 26.4.1 has it), `item/TendonBowItem.java`, `item/InkFlaskItem.java`, `entity/InkFlaskEntity.java`, `item/BeakPickItem.java`, `item/GauntCloakItem.java`, `item/WardScrollItem.java`, recipes and advancements under `data/eldritchhorror/`, models and textures
+- Modify: `item/ModItems.java`, `en_us.json`, the settings groups, `world/SanityTicker.java`, `world/ScreecherDirector.java`/`GauntDirector.java`/`DeepOneDirector.java` (ward scroll hooks), `tools/make_item_textures.py`
+- Test: `MoreItemsGameTest` (new), `HorrorConfigTest`, `ItemAssetsTest`
+
+**Interfaces (defaults, limits):**
+- Scale-mail (four pieces; each: leather piece + 4 `deep_scale`; armour as chainmail, durability as iron): per piece worn, sanity drain from rain and from being at sea or in water is reduced by `scaleMailDrainReliefPerPiece` 0.15 (0..0.25), and swim speed rises by `scaleMailSwimBonusPerPiece` 0.05 (0..0.25). It does nothing against any creature.
+- Tendon bow (bow + 2 `kraken_tendon`; durability 500): arrows leave it `tendonBowSpeedFactor` 1.25 (1..2) times as fast; sea arrows (Task 9) shot from it keep their full bonus at any range, from another bow only within `seaArrowPlainBowRange` 16 blocks (4..64).
+- Ink flask (glass bottle + `kraken_ink`, makes 1; thrown): where it breaks, creatures of this mod within `inkFlaskRadius` 4 blocks (1..16) lose their target and cannot gain one for `inkFlaskSeconds` 6 (1..60); players in it get Blindness for 2 s; under water the radius is doubled. It does not end a kraken's hold or a screecher's visit; the screecher resumes after the time. Counts as "driven off" for nothing.
+- Beak pick (`kraken_beak` + 2 sticks; iron-level pickaxe, durability 400): mining speed under water is not slowed (as if Aqua Affinity) and is `beakPickWaterFactor` 1.5 (1..4) times the iron pick's there; on land it is an iron pick. A second use for the beak besides mending the blade: say so in both tooltips.
+- Gaunt cloak (chest slot, 6 `gaunt_hide` + string; durability 120): a wearer dropped or falling more than `gauntCloakMinFall` 8 blocks (3..64) falls slowly for the rest of that fall (no fall damage on landing), costing 1 durability per block fallen slowly; it does not stop a night-gaunt from taking them.
+- Ward scroll (1 `torn_page` + 1 of a creature's drop, made at a crafting table: strange sinew → screecher, gaunt hide → night-gaunt, deep scale → Deep Ones; one use): read (used) it sends that one creature away from the reader now — the screecher's visit ends as "driven off" WITHOUT counting as an adaptation source and without loot; night-gaunts hunting the reader give up for `wardScrollGauntSeconds` 120 (10..1800); a Deep One raid on the reader turns home. It has no effect on the stranger or the kraken and is not consumed if there is nothing of its creature near (message in the action bar).
+
+- [ ] **Step 1:** Settings tests (defaults, both limits); game tests: `scaleMailSlowsTheDrainInRainByThePiecesWorn`, `scaleMailSwimsFaster`; `theTendonBowShootsFaster`, `seaArrowsLoseTheirBonusBeyondRangeFromAPlainBow`; `theInkFlaskMakesADeepOneLoseItsPrey`, `theInkFlaskDoesNotFreeAHeldSwimmer`, `theInkFlaskReachesFartherUnderWater`; `theBeakPickMinesUnderWaterAtItsFactor`; `theGauntCloakSlowsALongFallAndWears`, `aShortFallIsNotSlowed`; `aWardScrollSendsTheScreecherOffWithoutLootOrAdaptation`, `…TurnsARaidHome`, `…MakesGauntsGiveUp`, `isKeptWhenNothingIsNear`, `doesNothingToTheKrakenOrTheStranger`; recipes and unlocks; `ItemAssetsTest` for the new textures.
+- [ ] **Step 2:** Run; they fail.
+- [ ] **Step 3:** Implement. Pictures of each item's icon in `docs/art/items/` with a README; proposals for the owner.
+- [ ] **Step 4:** `./gradlew build` passes; `runGameTest` five more times. State in the report the measured figures (drain with 0/2/4 pieces; arrow speed; pick times).
+- [ ] **Step 5:** Commit: "Add more things to make from what the creatures leave".
+
 ### Task 10: The journal
 
 **Files:**
@@ -338,6 +361,7 @@ docs/                           art/, playtest-step-4.md, step-4-decisions.md, t
 - [ ] **Step 2:** Run; they fail.
 - [ ] **Step 3:** Open both source pages and check the licence and the author on the page itself; the copies in `audio/pages/` are a help, not proof. **If a page cannot be opened or does not say CC0, that file is not added**: its placeholder stays, and the report and the decisions file say so. Move the old `false_footsteps.ogg` to `false_knock.ogg` unchanged. Cut the whisper to seconds 0 to 16.9 with the last half second faded out, and make both recordings one channel; bring them to the loudness of the files they replace, to within 2 dB. Take the two replaced sounds out of the script, and let it write the knock. `CREDITS.md` gets a line for each in the form of the kraken's.
 - [ ] **Step 4:** `./gradlew build` passes. In `docs/step-1-decisions.md`, replace "You have picked none of these yet" with what was picked, say that the screech is still open as all five candidates sounded robotic, and mark as built what is. The screech files are not touched.
+- [ ] **Step 4b (the owner, 2027-01-02: "Cut into few shorter"):** The whisper is not one 17-second sound: cut the first half of B at its silences into its separate whispers (three to six files, each about 2–5 s, faded at both ends, mono), `whisper_1.ogg`… listed as variants of the one whisper event in `sounds.json`; the assets test checks the list, mono Vorbis and a length of at most 6 s each. This replaces "whole" in the decision above.
 - [ ] **Step 5:** Commit: "Replace the whisper and the footsteps with recordings".
 
 ### Task 12: Playtest notes and the full check
