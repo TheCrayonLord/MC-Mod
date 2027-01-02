@@ -20,6 +20,8 @@ final class ScreecherStrikePlaces {
 	private static final int PLACES_A_TICK = 30;
 	/** How far from the middle of a block its own can be in it, at the most. */
 	private static final double ASIDE = 1.5;
+	/** How far the body can move before what was found for it is of no more use. */
+	private static final double MOVED_AWAY = 2;
 
 	private final ScreecherEntity screecher;
 	private final AABB body;
@@ -50,6 +52,11 @@ final class ScreecherStrikePlaces {
 			}
 		}
 		return !ahead.hasNext();
+	}
+
+	/** Whether they have gone too far from where they were when it began. */
+	boolean isOutdated(Vec3 feet) {
+		return body.getBottomCenter().distanceTo(feet) > MOVED_AWAY;
 	}
 
 	/** What it has found so far: the places, with that of its feet in each. */

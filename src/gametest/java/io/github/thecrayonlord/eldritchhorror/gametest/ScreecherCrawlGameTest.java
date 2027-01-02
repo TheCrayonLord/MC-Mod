@@ -12,8 +12,10 @@ import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -26,6 +28,7 @@ import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 
 /** How the screecher gets into places that are too low for it to stand in, and that it stays out of closed ones. */
@@ -173,7 +176,7 @@ public class ScreecherCrawlGameTest {
 	}
 
 	/** A passage one block high through open land into a shut room, which the player is in. */
-	private static void followsPassage(GameTestHelper helper, int length, double x) {
+	private static ScreecherScene passage(GameTestHelper helper, int length) {
 		int room = 8 + length;
 		ScreecherScene scene = new ScreecherScene(helper, new Vec3(room + 3.5, FEET, 24.5), FIELD_SIZE);
 		scene.fill(8, FEET, 23, room - 1, FEET + 2, 25, Blocks.STONE);
@@ -181,12 +184,17 @@ public class ScreecherCrawlGameTest {
 		scene.walls(room, 21, room + 6, 27, 3, Blocks.STONE);
 		scene.fill(room, FEET + 3, 21, room + 6, FEET + 3, 27, Blocks.STONE);
 		scene.set(room, FEET, 24, Blocks.AIR);
+		return scene;
+	}
+
+	private static void followsPassage(GameTestHelper helper, int length, double x) {
+		ScreecherScene scene = passage(helper, length);
 		helper.startSequence()
 				.thenWaitUntil(() -> helper.assertFalse(scene.isPlayerUnderOpenSky(), "the roof should keep out the sky"))
 				.thenExecute(() -> scene.hunt(x, 30.5))
 				.thenWaitUntil(() -> helper.assertTrue(scene.hasStruck(), "it should strike the player; it is "
 						+ scene.screecher().posture() + " at " + scene.place()))
-				.thenExecute(() -> helper.assertTrue(scene.place().x > room - 3, "it should have come through the passage"))
+				.thenExecute(() -> helper.assertTrue(scene.place().x > length + 5, "it should have come through the passage"))
 				.thenExecute(scene::finish)
 				.thenSucceed();
 	}
@@ -210,6 +218,56 @@ public class ScreecherCrawlGameTest {
 	@GameTest(environment = NIGHT, structure = FIELD, maxTicks = 900)
 	public void followsAPassageOfTwentyFourBlocks(GameTestHelper helper) {
 		followsPassage(helper, 24, 4.5);
+	}
+
+	/**
+	 * They shuffle to and fro in the room, and it does not plan the whole way anew each time. Farther in, a short search
+	 * finds them, and that it may repeat.
+	 */
+	@GameTest(environment = NIGHT, structure = FIELD, maxTicks = 900)
+	public void keepsToALongWayWhileItLeadsToThem(GameTestHelper helper) {
+		ScreecherScene scene = passage(helper, 24);
+		Set<Path> ways = Collections.newSetFromMap(new IdentityHashMap<>());
+		int[] ticks = new int[1];
+		helper.onEachTick(() -> {
+			if (scene.screecher() == null || scene.hasStruck() || scene.place().x < 10 || scene.place().x > 16) {
+				return;
+			}
+			if (ticks[0]++ % 10 == 0) {
+				TestPlayers.moveTo(scene.player(), helper.absoluteVec(new Vec3(35.5, FEET, ticks[0] % 20 == 1 ? 25.5 : 24.5)));
+			}
+			if (scene.screecher().getNavigation().getPath() != null) {
+				ways.add(scene.screecher().getNavigation().getPath());
+			}
+		});
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertFalse(scene.isPlayerUnderOpenSky(), "the roof should keep out the sky"))
+				.thenExecute(() -> scene.hunt(4.5, 30.5))
+				.thenWaitUntil(() -> helper.assertTrue(scene.hasStruck(), "it should strike the player"))
+				.thenExecute(() -> helper.assertTrue(ticks[0] > 30 && ways.size() <= 1, ways.size() + " ways in " + ticks[0] + " ticks"))
+				.thenExecute(scene::finish)
+				.thenSucceed();
+	}
+
+	/** They go from one end of a shut box to the other, each with a slit to reach in by. */
+	@GameTest(environment = NIGHT, structure = WIDE, maxTicks = 500)
+	public void turnsToTheOpeningThatTheyAreAtNow(GameTestHelper helper) {
+		ScreecherScene scene = new ScreecherScene(helper, new Vec3(3.5, FEET, 16.5));
+		scene.fill(2, FEET, 15, 21, FEET + 2, 17, Blocks.STONE);
+		scene.fill(3, FEET, 16, 20, FEET + 1, 16, Blocks.AIR);
+		scene.set(3, FEET + 1, 15, Blocks.STONE_SLAB);
+		scene.set(20, FEET + 1, 15, Blocks.STONE_SLAB);
+		scene.hunt(12.5, 3.5);
+		Supplier<Path> way = () -> scene.screecher().getNavigation().getPath();
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(way.get() != null && way.get().canReach() && !scene.hasStruck(),
+						"it should be on its way to the first slit"))
+				.thenExecute(() -> TestPlayers.moveTo(scene.player(), helper.absoluteVec(new Vec3(20.5, FEET, 16.5))))
+				.thenExecuteAfter(18, () -> helper.assertTrue(way.get() != null && way.get().getTarget().closerToCenterThan(
+						scene.player().position(), 8), "it should be on its way to the second"))
+				.thenWaitUntil(() -> helper.assertTrue(scene.hasStruck(), "it should strike the player"))
+				.thenExecute(scene::finish)
+				.thenSucceed();
 	}
 
 	/** One block, shut in this way, fills the only gap in the wall. */

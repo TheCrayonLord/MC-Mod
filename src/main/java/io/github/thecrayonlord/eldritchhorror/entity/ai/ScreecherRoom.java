@@ -88,17 +88,21 @@ public final class ScreecherRoom {
 		return level().isLoaded(pos) && !level().getFluidState(pos).isEmpty();
 	}
 
-	/** The height of its feet in this block: on what is below or lies in it, or afloat. */
+	/**
+	 * The height of its feet in this block: on what is below or lies in it, whichever reaches higher, or afloat. A fence
+	 * goes up through what lies on it.
+	 */
 	double floorOf(BlockPos pos) {
 		if (isFluid(pos)) {
 			return pos.getY();
 		}
+		VoxelShape below = shapeOf(pos.below());
+		double floor = below.isEmpty() ? pos.getY() : pos.getY() - 1 + below.max(Direction.Axis.Y);
 		VoxelShape litter = shapeOf(pos);
 		if (!litter.isEmpty() && litter.max(Direction.Axis.Y) <= HIGHEST_LITTER) {
-			return pos.getY() + litter.max(Direction.Axis.Y);
+			return Math.max(floor, pos.getY() + litter.max(Direction.Axis.Y));
 		}
-		VoxelShape floor = shapeOf(pos.below());
-		return floor.isEmpty() ? pos.getY() : pos.getY() - 1 + floor.max(Direction.Axis.Y);
+		return floor;
 	}
 
 	/** The place in this block that it takes up in the tallest posture that fits there, if any does. */

@@ -134,6 +134,14 @@ final class ScreecherScene {
 		built.replaceAll((other, state) -> other.distManhattan(pos) <= 1 ? level.getBlockState(other) : state);
 	}
 
+	/** Puts this where it could not stay, and where nothing that happens beside it may tell it so. */
+	void balance(int x, int y, int z, BlockState state) {
+		BlockPos pos = helper.absolutePos(new BlockPos(x, y, z));
+		before.putIfAbsent(pos, level.getBlockState(pos));
+		level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+		built.put(pos, state);
+	}
+
 	void fill(int x0, int y0, int z0, int x1, int y1, int z1, Block block) {
 		for (BlockPos pos : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) {
 			set(pos.getX(), pos.getY(), pos.getZ(), block);

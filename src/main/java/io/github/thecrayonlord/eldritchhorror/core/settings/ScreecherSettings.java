@@ -63,7 +63,8 @@ public record ScreecherSettings(
 		int climbHeight,
 		/* Whether fire, lava and magma keep it off a way to its prey. */
 		boolean shunsFire,
-		/* How long a way it finds, in blocks from where it is, if it has to go through low places. */
+		/* How long a way it finds, in blocks from where it is, if it has to go through low places. Less
+		 * than sightRange makes no difference, as it always looks that far. */
 		int longWay) {
 
 	/* The screecher searches every block in reach for an opening, so the work grows with the cube of this. */
@@ -72,7 +73,8 @@ public record ScreecherSettings(
 	private static final double MIN_CRAWL_SPEED = 0.1;
 	private static final double MIN_CLIMB_SPEED = 0.05;
 	private static final double MAX_CLIMB_SPEED = 1;
-	private static final int MIN_LONG_WAY = 16;
+	/* The usual sight range. */
+	private static final int MIN_LONG_WAY = 48;
 	/* The time that a search takes grows with it. */
 	private static final int MAX_LONG_WAY = 192;
 	/* The whole height of the Overworld. */

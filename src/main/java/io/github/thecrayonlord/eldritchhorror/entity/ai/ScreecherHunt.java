@@ -4,8 +4,8 @@ import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import java.util.EnumSet;
-import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -34,9 +34,11 @@ public final class ScreecherHunt extends Goal {
 	private int untilStrike;
 	/** The exact place to stand to reach in, as following a path only brings it near. */
 	private @Nullable Vec3 opening;
-	/** The search for places to reach in from that is going on, and what the last that came to an end has found. */
+	/** The search for places to reach in from that is going on, and the last that came to an end. */
 	private @Nullable ScreecherStrikePlaces search;
-	private @Nullable Map<BlockPos, Vec3> places;
+	private @Nullable ScreecherStrikePlaces places;
+	/** Whether any search has come to an end since it last had a way to them. One who keeps running outdates them all. */
+	private boolean hasSearched;
 	/** Where its quarry was when it set out to climb to them, or last turned out to be still beyond the wall. */
 	private Vec3 climbedFor = Vec3.ZERO;
 
@@ -64,6 +66,7 @@ public final class ScreecherHunt extends Goal {
 		}
 		ServerPlayer quarry = screecher.quarry();
 		Vec3 noticed = screecher.quarryLastNoticed();
+		climb.noticePreyAt(noticed);
 		untilStrike--;
 		untilRepath--;
 		screecher.getLookControl().setLookAt(noticed.add(0, quarry.getEyeHeight(), 0));
@@ -82,16 +85,19 @@ public final class ScreecherHunt extends Goal {
 			untilRepath = 0;
 			if (untilStrike <= 0) {
 				untilStrike = Mth.ceil(screecher.movementSettings().attackSeconds() * TICKS_PER_SECOND);
+				climb.noticeStrike();
 				screecher.strike((ServerLevel) screecher.level(), quarry);
 			}
 		} else if (!climb.isUnderWay()) {
+			dropOutdated(quarry, noticed);
 			if (search != null && search.isDoneAfterMore()) {
 				if (places == null) {
 					// It has waited for this.
 					untilRepath = 0;
 				}
-				places = search.found();
+				places = search;
 				search = null;
+				hasSearched = true;
 			}
 			if (untilRepath <= 0) {
 				untilRepath = REPATH_TICKS;
@@ -127,11 +133,12 @@ public final class ScreecherHunt extends Goal {
 		if (leadsTo(direct, noticed)) {
 			search = null;
 			places = null;
+			hasSearched = false;
 		} else {
 			if (places != null) {
-				Path toOpening = navigation.planTo(places.keySet());
+				Path toOpening = navigation.planTo(places.found().keySet());
 				if (toOpening != null && toOpening.canReach()) {
-					opening = places.get(toOpening.getTarget());
+					opening = places.found().get(toOpening.getTarget());
 					navigation.moveTo(toOpening, 1);
 					searchAgain(quarry, noticed);
 					return;
@@ -139,13 +146,13 @@ public final class ScreecherHunt extends Goal {
 			}
 			direct = navigation.clearOfFire(direct, prey);
 			// It does not climb before it knows that it cannot reach in from below.
-			if (places != null && isAtTheEndOf(direct)) {
-				Vec3 above = Vec3.atBottomCenterOf(prey);
-				if (mustClimbTo(quarry, noticed) && climb.begin(new Vec3(above.x, noticed.y, above.z))) {
+			if (hasSearched && isAtTheEndOf(direct)) {
+				Vec3 above = Vec3.atBottomCenterOf(prey).with(Direction.Axis.Y, noticed.y);
+				if (mayClimbTo(quarry, noticed) ? climb.begin(above) : climb.beginOverBarrier(above)) {
 					climbedFor = noticed;
 					return;
 				}
-				if (climb.leavesNook()) {
+				if (climb.leavesNook(noticed)) {
 					climbedFor = noticed;
 					return;
 				}
@@ -153,6 +160,19 @@ public final class ScreecherHunt extends Goal {
 			searchAgain(quarry, noticed);
 		}
 		navigation.moveTo(direct, 1);
+	}
+
+	/** What it found for where they were is of no use where they are now, so it looks afresh. */
+	private void dropOutdated(ServerPlayer quarry, Vec3 noticed) {
+		if (places != null && places.isOutdated(noticed)) {
+			places = null;
+			opening = null;
+			searchAgain(quarry, noticed);
+		}
+		if (search != null && search.isOutdated(noticed)) {
+			search = null;
+			searchAgain(quarry, noticed);
+		}
 	}
 
 	private void searchAgain(ServerPlayer quarry, Vec3 noticed) {
@@ -202,8 +222,11 @@ public final class ScreecherHunt extends Goal {
 				&& Vec3.atBottomCenterOf(path.getEndNode().asBlockPos()).closerThan(screecher.position(), AT_THE_END);
 	}
 
-	/** Not to one who is under a roof no higher than it can strike, or it would end up on top of every house. */
-	private boolean mustClimbTo(ServerPlayer quarry, Vec3 noticed) {
+	/**
+	 * Whether it may climb anything to get to them. If they are under a roof, no higher than it can strike, it may only
+	 * get over what is low and in its way, or it would end up on top of every house.
+	 */
+	private boolean mayClimbTo(ServerPlayer quarry, Vec3 noticed) {
 		double highestStrike = screecher.getY() + ScreecherPosture.STANDING.height() + screecher.movementSettings().reach();
 		return noticed.y > highestStrike || NightTracker.hasOpenSky((ServerLevel) screecher.level(),
 				BlockPos.containing(noticed.add(0, quarry.getEyeHeight(), 0)));

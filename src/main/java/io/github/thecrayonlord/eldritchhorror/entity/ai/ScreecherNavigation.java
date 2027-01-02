@@ -4,6 +4,7 @@ import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
@@ -35,6 +36,8 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 
 	/** How long it does without another look for a long way through low places, after one that found none. */
 	private static final int LONG_WAY_RETRY_TICKS = 40;
+	/** How far its prey can be from the end of a long way that it is on, and it still follows that. */
+	private static final double LONG_WAY_ASIDE = 2;
 
 	private final ScreecherEntity screecher;
 	private final LongWay toPrey = new LongWay();
@@ -43,8 +46,9 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 	private int heldUpTicks;
 	private int squeezeTicks;
 
-	/** When it last looked for a long way to one kind of place, and found none. */
+	/** The last long way to one kind of place, and when it last looked for one and found none. */
 	private static final class LongWay {
+		private @Nullable Path found;
 		private int failed = -LONG_WAY_RETRY_TICKS;
 	}
 
@@ -64,7 +68,7 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 	/** A way to this place, or as near as it can get, through fire and lava too unless it shuns them. */
 	public @Nullable Path planTo(BlockPos pos) {
 		braveFire();
-		return orLongWay(() -> createPath(pos, 0), toPrey, toOpenings);
+		return orLongWay(() -> createPath(pos, 0), end -> end.closerThan(pos, LONG_WAY_ASIDE), toPrey, toOpenings);
 	}
 
 	/** As {@link #planTo(BlockPos)}, but never looks for a long way. */
@@ -76,19 +80,26 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 	/** A way to the nearest of these places, as {@link #planTo(BlockPos)}. */
 	public @Nullable Path planTo(Set<BlockPos> places) {
 		braveFire();
-		return orLongWay(() -> createPath(places, 0), toOpenings, toPrey);
+		return orLongWay(() -> createPath(places, 0), places::contains, toOpenings, toPrey);
 	}
 
 	/**
 	 * The game gives up a search after so many places, and as low places are dear, it would sooner look at all the open
 	 * land about than go far into a passage. So if this finds no way, it looks once more, farther and with low places as
-	 * cheap as any. That takes time, so it does not do it for both kinds of place on one tick.
+	 * cheap as any. That takes time, so it does not do it for both kinds of place on one tick, nor while it is on such a
+	 * way and that still leads there.
 	 */
-	private @Nullable Path orLongWay(Supplier<@Nullable Path> search, LongWay kind, LongWay other) {
+	private @Nullable Path orLongWay(Supplier<@Nullable Path> search, Predicate<BlockPos> leadsThere, LongWay kind,
+			LongWay other) {
 		Path path = search.get();
 		int now = screecher.tickCount;
-		if (path == null || path.canReach() || path == this.path || screecher.room().neverStoops()
-				|| now < kind.failed + LONG_WAY_RETRY_TICKS || now == other.failed) {
+		if (path == null || path.canReach() || path == this.path || screecher.room().neverStoops()) {
+			return path;
+		}
+		if (kind.found != null && !isDone() && kind.found.sameAs(this.path) && leadsThere.test(kind.found.getTarget())) {
+			return this.path;
+		}
+		if (now < kind.failed + LONG_WAY_RETRY_TICKS || now == other.failed) {
 			return path;
 		}
 		// Or else the game gives back the way that it is on.
@@ -102,6 +113,7 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 		evaluator.setDearLowPlaces(true);
 		this.path = current;
 		if (longWay != null && longWay.canReach()) {
+			kind.found = longWay;
 			return longWay;
 		}
 		kind.failed = now;

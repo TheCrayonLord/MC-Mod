@@ -748,9 +748,9 @@ class HorrorConfigTest {
 			assertEquals(64, sanitizedWith("{\"screecherClimbHeight\": " + height + "}").screecher().climbHeight());
 		}
 		assertTrue(sanitizedWith("{\"screecherShunsFire\": true}").screecher().shunsFire());
-		assertEquals(16, sanitizedWith("{\"screecherLongWay\": 16}").screecher().longWay());
+		assertEquals(48, sanitizedWith("{\"screecherLongWay\": 48}").screecher().longWay());
 		assertEquals(192, sanitizedWith("{\"screecherLongWay\": 192}").screecher().longWay());
-		assertEquals(96, sanitizedWith("{\"screecherLongWay\": 15}").screecher().longWay());
+		assertEquals(96, sanitizedWith("{\"screecherLongWay\": 47}").screecher().longWay());
 		assertEquals(96, sanitizedWith("{\"screecherLongWay\": 193}").screecher().longWay());
 	}
 }
