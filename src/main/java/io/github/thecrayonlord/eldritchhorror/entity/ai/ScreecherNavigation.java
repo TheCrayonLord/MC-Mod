@@ -4,6 +4,7 @@ import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.level.Level;
@@ -32,10 +33,20 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 	private static final int SQUEEZE_TICKS = 20;
 	private static final double HARDLY_MOVING = 0.03;
 
+	/** How long it does without another look for a long way through low places, after one that found none. */
+	private static final int LONG_WAY_RETRY_TICKS = 40;
+
 	private final ScreecherEntity screecher;
+	private final LongWay toPrey = new LongWay();
+	private final LongWay toOpenings = new LongWay();
 	private Vec3 lastPosition = Vec3.ZERO;
 	private int heldUpTicks;
 	private int squeezeTicks;
+
+	/** When it last looked for a long way to one kind of place, and found none. */
+	private static final class LongWay {
+		private int failed = -LONG_WAY_RETRY_TICKS;
+	}
 
 	public ScreecherNavigation(ScreecherEntity screecher, Level level) {
 		super(screecher, level);
@@ -53,22 +64,56 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 	/** A way to this place, or as near as it can get, through fire and lava too unless it shuns them. */
 	public @Nullable Path planTo(BlockPos pos) {
 		braveFire();
+		return orLongWay(() -> createPath(pos, 0), toPrey, toOpenings);
+	}
+
+	/** As {@link #planTo(BlockPos)}, but never looks for a long way. */
+	@Nullable Path planNear(BlockPos pos) {
+		braveFire();
 		return createPath(pos, 0);
 	}
 
 	/** A way to the nearest of these places, as {@link #planTo(BlockPos)}. */
 	public @Nullable Path planTo(Set<BlockPos> places) {
 		braveFire();
-		return createPath(places, 0);
+		return orLongWay(() -> createPath(places, 0), toOpenings, toPrey);
 	}
 
-	/** This way, if it has no fire or lava in it, or else one to the same place that does not go into any. */
+	/**
+	 * The game gives up a search after so many places, and as low places are dear, it would sooner look at all the open
+	 * land about than go far into a passage. So if this finds no way, it looks once more, farther and with low places as
+	 * cheap as any. That takes time, so it does not do it for both kinds of place on one tick.
+	 */
+	private @Nullable Path orLongWay(Supplier<@Nullable Path> search, LongWay kind, LongWay other) {
+		Path path = search.get();
+		int now = screecher.tickCount;
+		if (path == null || path.canReach() || path == this.path || screecher.room().neverStoops()
+				|| now < kind.failed + LONG_WAY_RETRY_TICKS || now == other.failed) {
+			return path;
+		}
+		// Or else the game gives back the way that it is on.
+		Path current = this.path;
+		this.path = null;
+		ScreecherNodeEvaluator evaluator = (ScreecherNodeEvaluator) nodeEvaluator;
+		evaluator.setDearLowPlaces(false);
+		setRequiredPathLength(screecher.movementSettings().longWay());
+		Path longWay = search.get();
+		setRequiredPathLength(0);
+		evaluator.setDearLowPlaces(true);
+		this.path = current;
+		if (longWay != null && longWay.canReach()) {
+			return longWay;
+		}
+		kind.failed = now;
+		return path;
+	}
+
+	/** This way, if it has no fire or lava in it, or else one as near to the same place as it gets without going into any. */
 	public @Nullable Path clearOfFire(@Nullable Path path, BlockPos pos) {
 		if (path == null || !goesThroughFire(path)) {
 			return path;
 		}
-		shunFire();
-		// Or else the game gives back the way that it is on.
+		forbidFire();
 		Path current = this.path;
 		this.path = null;
 		Path clear = createPath(pos, 0);
@@ -88,7 +133,7 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 
 	private void braveFire() {
 		if (screecher.movementSettings().shunsFire()) {
-			shunFire();
+			forbidFire();
 			return;
 		}
 		screecher.setPathfindingMalus(PathType.LAVA, LAVA_COST);
@@ -96,7 +141,16 @@ public final class ScreecherNavigation extends GroundPathNavigation {
 		screecher.setPathfindingMalus(PathType.FIRE_IN_NEIGHBOR, 0);
 	}
 
-	/** Has every way keep clear of fire and lava, until the next that is planned to a place. */
+	/** No way may go through fire any more than through lava. */
+	private void forbidFire() {
+		shunFire();
+		screecher.setPathfindingMalus(PathType.FIRE, PathType.LAVA.getMalus());
+	}
+
+	/**
+	 * Has every way keep clear of fire and lava as those of the game's own creatures do, until the next that is planned
+	 * to a place. They go through fire, but not lava, if there is no other way.
+	 */
 	public void shunFire() {
 		for (PathType type : Set.of(PathType.LAVA, PathType.FIRE, PathType.FIRE_IN_NEIGHBOR)) {
 			screecher.setPathfindingMalus(type, type.getMalus());

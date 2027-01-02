@@ -81,6 +81,15 @@ public class ScreecherFireGameTest {
 		scene.itNeverStrikesIn(300, () -> helper.assertValueEqual(burns(scene), 0.0, "burns"));
 	}
 
+	@GameTest(environment = NIGHT, structure = WIDE, maxTicks = 500)
+	public void staysOutOfFireIfItShunsFire(GameTestHelper helper) {
+		ScreecherScene scene = new ScreecherScene(helper, SPOT);
+		ring(scene, 6, 7, FEET - 1, Blocks.NETHERRACK);
+		ring(scene, 6, 7, FEET, Blocks.FIRE);
+		scene.hunt(2.5, Z + 0.5, "{\"screecherShunsFire\": true}");
+		scene.itNeverStrikesIn(300, () -> helper.assertValueEqual(burns(scene), 0.0, "burns"));
+	}
+
 	/** A pool lies in the straight way to the player, with room to go round it. */
 	@GameTest(environment = NIGHT, structure = WIDE, maxTicks = 500)
 	public void goesRoundLavaThatIsNotInTheWay(GameTestHelper helper) {

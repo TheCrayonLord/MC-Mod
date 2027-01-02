@@ -1,6 +1,8 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import static io.github.thecrayonlord.eldritchhorror.gametest.ScreecherScene.FEET;
+import static io.github.thecrayonlord.eldritchhorror.gametest.ScreecherScene.FIELD;
+import static io.github.thecrayonlord.eldritchhorror.gametest.ScreecherScene.FIELD_SIZE;
 import static io.github.thecrayonlord.eldritchhorror.gametest.ScreecherScene.NIGHT;
 import static io.github.thecrayonlord.eldritchhorror.gametest.ScreecherScene.SIZE;
 import static io.github.thecrayonlord.eldritchhorror.gametest.ScreecherScene.WIDE;
@@ -20,6 +22,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
@@ -168,7 +172,71 @@ public class ScreecherCrawlGameTest {
 		helper.assertTrue(scene.place().x > from && scene.place().x < to, "it should be kept in: " + scene.place());
 	}
 
-	/** Driven off in there, with the way ahead shut, it backs out or is gone in time. */
+	/** A passage one block high through open land into a shut room, which the player is in. */
+	private static void followsPassage(GameTestHelper helper, int length, double x) {
+		int room = 8 + length;
+		ScreecherScene scene = new ScreecherScene(helper, new Vec3(room + 3.5, FEET, 24.5), FIELD_SIZE);
+		scene.fill(8, FEET, 23, room - 1, FEET + 2, 25, Blocks.STONE);
+		scene.fill(8, FEET, 24, room - 1, FEET, 24, Blocks.AIR);
+		scene.walls(room, 21, room + 6, 27, 3, Blocks.STONE);
+		scene.fill(room, FEET + 3, 21, room + 6, FEET + 3, 27, Blocks.STONE);
+		scene.set(room, FEET, 24, Blocks.AIR);
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertFalse(scene.isPlayerUnderOpenSky(), "the roof should keep out the sky"))
+				.thenExecute(() -> scene.hunt(x, 30.5))
+				.thenWaitUntil(() -> helper.assertTrue(scene.hasStruck(), "it should strike the player; it is "
+						+ scene.screecher().posture() + " at " + scene.place()))
+				.thenExecute(() -> helper.assertTrue(scene.place().x > room - 3, "it should have come through the passage"))
+				.thenExecute(scene::finish)
+				.thenSucceed();
+	}
+
+	@GameTest(environment = NIGHT, structure = FIELD, maxTicks = 700)
+	public void followsAPassageOfTwelveBlocks(GameTestHelper helper) {
+		followsPassage(helper, 12, 4.5);
+	}
+
+	/** It comes up beside the room, and has to go all the way back to where the passage begins. */
+	@GameTest(environment = NIGHT, structure = FIELD, maxTicks = 900)
+	public void findsTheFarEndOfAPassageOfTwelveBlocks(GameTestHelper helper) {
+		followsPassage(helper, 12, 23.5);
+	}
+
+	@GameTest(environment = NIGHT, structure = FIELD, maxTicks = 1200)
+	public void findsTheFarEndOfAPassageOfTwentyFourBlocks(GameTestHelper helper) {
+		followsPassage(helper, 24, 35.5);
+	}
+
+	@GameTest(environment = NIGHT, structure = FIELD, maxTicks = 900)
+	public void followsAPassageOfTwentyFourBlocks(GameTestHelper helper) {
+		followsPassage(helper, 24, 4.5);
+	}
+
+	/** One block, shut in this way, fills the only gap in the wall. */
+	private static void keepsOut(GameTestHelper helper, BlockState shut) {
+		ScreecherScene scene = wall(helper, 1);
+		scene.set(WALL, FEET, MIDDLE, shut);
+		scene.hunt(4.5, MIDDLE + 0.5);
+		scene.itNeverComesInFor(300, WALL);
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE, maxTicks = 400)
+	public void aClosedTrapdoorStopsIt(GameTestHelper helper) {
+		keepsOut(helper, Blocks.OAK_TRAPDOOR.defaultBlockState());
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE, maxTicks = 400)
+	public void aClosedFenceGateStopsIt(GameTestHelper helper) {
+		keepsOut(helper, Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(FenceGateBlock.FACING, Direction.EAST));
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE, maxTicks = 400)
+	public void ironBarsStopIt(GameTestHelper helper) {
+		keepsOut(helper, Blocks.IRON_BARS.defaultBlockState().setValue(IronBarsBlock.NORTH, true)
+				.setValue(IronBarsBlock.SOUTH, true));
+	}
+
+	/** Driven off in there, with the way shut before it and behind it, it is gone in time. */
 	@GameTest(environment = NIGHT, structure = WIDE, maxTicks = 800)
 	public void leavesFromInsideATunnel(GameTestHelper helper) {
 		ScreecherScene scene = tunnel(helper, 1);
@@ -176,7 +244,11 @@ public class ScreecherCrawlGameTest {
 		int leaveTicks = EldritchHorror.config().screecher().leaveSeconds() * 20;
 		helper.startSequence()
 				.thenWaitUntil(() -> helper.assertTrue(scene.place().x > WALL + 2.2, "it should be in the tunnel"))
-				.thenExecute(() -> scene.screecher().leave(true))
+				.thenExecute(() -> {
+					scene.set(Mth.floor(scene.place().x + 0.35) + 1, FEET, MIDDLE, Blocks.STONE);
+					scene.set(Mth.floor(scene.place().x - 0.35) - 1, FEET, MIDDLE, Blocks.STONE);
+					scene.screecher().leave(true);
+				})
 				.thenExecuteAfter(leaveTicks + 5, () -> helper.assertTrue(scene.screecher().isRemoved(), "it should be gone"))
 				.thenExecute(scene::finish)
 				.thenSucceed();

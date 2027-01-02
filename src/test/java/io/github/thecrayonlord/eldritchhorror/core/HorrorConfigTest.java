@@ -92,6 +92,7 @@ class HorrorConfigTest {
 		assertEquals(0.2, c.screecher().climbSpeed());
 		assertEquals(64, c.screecher().climbHeight());
 		assertFalse(c.screecher().shunsFire());
+		assertEquals(96, c.screecher().longWay());
 		assertEquals(20, c.stranger().minMinutes());
 		assertEquals(45, c.stranger().maxMinutes());
 		assertEquals(30, c.stranger().retrySeconds());
@@ -747,5 +748,9 @@ class HorrorConfigTest {
 			assertEquals(64, sanitizedWith("{\"screecherClimbHeight\": " + height + "}").screecher().climbHeight());
 		}
 		assertTrue(sanitizedWith("{\"screecherShunsFire\": true}").screecher().shunsFire());
+		assertEquals(16, sanitizedWith("{\"screecherLongWay\": 16}").screecher().longWay());
+		assertEquals(192, sanitizedWith("{\"screecherLongWay\": 192}").screecher().longWay());
+		assertEquals(96, sanitizedWith("{\"screecherLongWay\": 15}").screecher().longWay());
+		assertEquals(96, sanitizedWith("{\"screecherLongWay\": 193}").screecher().longWay());
 	}
 }

@@ -2,7 +2,9 @@ package io.github.thecrayonlord.eldritchhorror.entity.ai;
 
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -29,16 +31,18 @@ public final class ScreecherClimb {
 	/** How long it may be without getting any further, and how long it then leaves climbing alone, in ticks. */
 	private static final int PATIENCE = 40;
 	private static final int RETRY_TICKS = 100;
+	/** How far from the ledge it can be and still count as no farther than that. */
+	private static final double NOOK_DEPTH = 4;
 
 	private enum Stage {
-		NONE, TO_THE_FOOT, UP, OVER
+		NONE, TO_THE_FOOT, UP, OVER, BACK_DOWN
 	}
 
 	/**
 	 * A way up a wall, all of it with room for its body: from the foot straight up in the first posture, and from there
-	 * level onto the ledge in the second.
+	 * level onto the ledge in the second. The block is the one that its feet are in on the ledge.
 	 */
-	private record Way(Vec3 foot, Vec3 ledge, ScreecherPosture climbing, ScreecherPosture onLedge, Direction toWall) {
+	private record Way(Vec3 foot, Vec3 ledge, BlockPos block, ScreecherPosture climbing, ScreecherPosture onLedge, Direction toWall) {
 	}
 
 	private final ScreecherEntity screecher;
@@ -47,6 +51,12 @@ public final class ScreecherClimb {
 	private boolean holding;
 	private int ticksWithoutProgress;
 	private int notBefore;
+	/** The last that it got to the end of. */
+	private @Nullable Way climbed;
+	/** Ledges that it found no way on from. It does not climb to them again. */
+	private final Set<BlockPos> nooks = new HashSet<>();
+	private int ticksInNook;
+	private int lastTickInNook;
 
 	public ScreecherClimb(ScreecherEntity screecher) {
 		this.screecher = screecher;
@@ -86,7 +96,7 @@ public final class ScreecherClimb {
 			return false;
 		}
 		ScreecherNavigation navigation = screecher.getNavigation();
-		Path toFoot = navigation.planTo(BlockPos.containing(found.get().foot()));
+		Path toFoot = navigation.planNear(BlockPos.containing(found.get().foot()));
 		if (toFoot == null || !toFoot.canReach()) {
 			return false;
 		}
@@ -109,15 +119,54 @@ public final class ScreecherClimb {
 		stop();
 	}
 
+	/** Whether this place is still behind the wall that it is on. Before it is on one it can as well look again. */
+	public boolean leadsTowards(Vec3 prey) {
+		Vec3 line = prey.subtract(screecher.position());
+		return isOnWall() && line.x * way.toWall().getStepX() + line.z * way.toWall().getStepZ() > 0;
+	}
+
+	/**
+	 * To be called while it can get no farther, on foot or by another climb. If it is still where its last climb took it
+	 * after a while, it goes back down.
+	 */
+	public boolean leavesNook() {
+		int now = screecher.tickCount;
+		if (climbed == null || now < notBefore || climbed.ledge().distanceTo(screecher.position()) > NOOK_DEPTH) {
+			return false;
+		}
+		ticksInNook = now - lastTickInNook > PATIENCE ? 0 : ticksInNook + now - lastTickInNook;
+		lastTickInNook = now;
+		if (ticksInNook < PATIENCE) {
+			return false;
+		}
+		nooks.add(climbed.block());
+		way = climbed;
+		climbed = null;
+		screecher.getNavigation().moveTo(screecher.getNavigation().planNear(BlockPos.containing(way.foot())), 1);
+		enter(Stage.BACK_DOWN);
+		return true;
+	}
+
 	/** To be called on every tick of a climb that is under way. While it holds on, it stays where it is on the wall. */
 	public void tick(boolean holdOn) {
 		holding = holdOn;
+		if (stage == Stage.BACK_DOWN) {
+			boolean isDown = screecher.onGround() && screecher.getY() < way.ledge().y - AT_THE_FOOT;
+			if (isDown || screecher.getNavigation().isDone() && ++ticksWithoutProgress > PATIENCE) {
+				stop();
+			}
+			return;
+		}
 		if (stage != Stage.TO_THE_FOOT) {
 			return;
 		}
 		Vec3 foot = way.foot();
 		if (horizontalDistance(foot) < AT_THE_FOOT && Math.abs(foot.y - screecher.getY()) < AT_THE_FOOT) {
 			screecher.getNavigation().stop();
+			if (!room().fits(foot, way.climbing())) {
+				giveUp();
+				return;
+			}
 			if (way.climbing().compareTo(screecher.posture()) > 0) {
 				screecher.setPosture(way.climbing());
 			}
@@ -132,6 +181,10 @@ public final class ScreecherClimb {
 		screecher.resetFallDistance();
 		screecher.setDeltaMovement(Vec3.ZERO);
 		screecher.setYRot(way.toWall().toYRot());
+		if (!hasHold()) {
+			stop();
+			return;
+		}
 		if (holding) {
 			return;
 		}
@@ -140,7 +193,13 @@ public final class ScreecherClimb {
 		if (horizontalDistance(aim) > THERE) {
 			go(new Vec3(aim.x - before.x, 0, aim.z - before.z));
 		} else if (stage == Stage.UP) {
-			screecher.setPosture(way.climbing());
+			if (screecher.posture() != way.climbing()) {
+				if (!room().fits(before, way.climbing())) {
+					giveUp();
+					return;
+				}
+				screecher.setPosture(way.climbing());
+			}
 			go(new Vec3(0, way.ledge().y + OFF_THE_WALL - before.y, 0));
 		}
 		boolean moved = screecher.position().distanceToSqr(before) > THERE * THERE;
@@ -151,10 +210,25 @@ public final class ScreecherClimb {
 			}
 			enter(Stage.OVER);
 		} else if (stage == Stage.OVER && horizontalDistance(aim) <= THERE) {
+			climbed = way;
 			stop();
 		} else if (ticksWithoutProgress > PATIENCE) {
 			giveUp();
 		}
+	}
+
+	/** Whether there still is a wall beside it, or a ledge to go onto. */
+	private boolean hasHold() {
+		if (stage == Stage.OVER) {
+			return isSolid(way.block().below());
+		}
+		int highest = Mth.floor(screecher.getY() + Math.max(way.climbing().height(), LARGEST_HOLE + 1));
+		for (int y = Mth.floor(screecher.getY()) - 1; y <= highest; y++) {
+			if (isSolid(way.block().atY(y))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void go(Vec3 way) {
@@ -199,18 +273,24 @@ public final class ScreecherClimb {
 			}
 			boolean low = isSolid(next);
 			boolean high = isSolidAbove(next);
-			if (high || low && isSolid(next.above(Mth.ceil(ScreecherPosture.STANDING.height())))) {
+			// A fence is one block, but too high for a step.
+			boolean fence = low && !isStep(front.last, next.getY() + room().shapeOf(next).max(Direction.Axis.Y));
+			if (high || fence || low && isSolid(next.above(Mth.ceil(ScreecherPosture.STANDING.height())))) {
 				Optional<Way> up = wayUp(front.last, next, prey);
 				if (up.isPresent()) {
 					return up;
 				}
 			}
-			if (low && isSolid(next.above())) {
+			if (fence || low && isSolid(next.above())) {
 				return Optional.empty();
 			}
 			front.last = low ? next.above() : surfaceIn(next);
 			return null;
 		}, front -> Optional.empty());
+	}
+
+	private boolean isStep(BlockPos foot, double top) {
+		return top - room().floorOf(foot) <= screecher.maxUpStep();
 	}
 
 	private boolean isSolid(BlockPos pos) {
@@ -259,7 +339,7 @@ public final class ScreecherClimb {
 		Optional<Way> best = Optional.empty();
 		double clear = start.y;
 		int hole = 0;
-		for (int up = 2; up <= screecher.movementSettings().climbHeight(); up++) {
+		for (int up = 1; up <= screecher.movementSettings().climbHeight(); up++) {
 			BlockPos ledge = wall.atY(foot.getY() + up);
 			hole = isSolid(ledge.below()) ? 0 : hole + 1;
 			if (hole > LARGEST_HOLE) {
@@ -269,11 +349,17 @@ public final class ScreecherClimb {
 				continue;
 			}
 			double floor = room().floorOf(ledge);
+			if (isStep(foot, floor)) {
+				continue;
+			}
 			AABB body = bodyAt(start, posture).setMaxY(floor + OFF_THE_WALL + posture.height()).setMinY(clear);
 			if (!room().isFree(body)) {
 				break;
 			}
 			clear = floor;
+			if (nooks.contains(ledge)) {
+				continue;
+			}
 			Optional<Way> over = overTheEdge(start, ledge, toWall, posture);
 			if (over.isPresent()) {
 				best = over;
@@ -300,7 +386,7 @@ public final class ScreecherClimb {
 			Optional<Vec3> place = room().placeIn(ledge, posture).map(ScreecherRoom.Place::feet)
 					.filter(feet -> room().fitsBetween(new Vec3(start.x, feet.y, start.z), feet, posture));
 			if (place.isPresent()) {
-				return Optional.of(new Way(start, place.get(), climbing, posture, toWall));
+				return Optional.of(new Way(start, place.get(), ledge, climbing, posture, toWall));
 			}
 		}
 		return Optional.empty();

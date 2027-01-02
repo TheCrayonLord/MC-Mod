@@ -34,7 +34,9 @@ import net.minecraft.world.phys.Vec3;
 final class ScreecherScene {
 	static final String NIGHT = "eldritchhorror-gametest:screecher_night";
 	static final String WIDE = "eldritchhorror-gametest:wide";
+	static final String FIELD = "eldritchhorror-gametest:field";
 	static final int SIZE = 24;
+	static final int FIELD_SIZE = 48;
 	/** The height at which everybody stands. The floor is two blocks thick, so that it has room for a moat. */
 	static final int FEET = 2;
 	private static final long NIGHT_TIME = 15000;
@@ -42,22 +44,28 @@ final class ScreecherScene {
 	private static final double TOUCHING = 1e-4;
 
 	private final GameTestHelper helper;
+	private final int size;
 	private final ServerLevel level;
 	private final Map<BlockPos, BlockState> before = new LinkedHashMap<>();
 	private final Map<BlockPos, BlockState> built = new LinkedHashMap<>();
 	private final Set<ScreecherPosture> seen = EnumSet.noneOf(ScreecherPosture.class);
 	private final ServerPlayer player;
 	private ScreecherEntity screecher;
-	private double highest;
 	private int climbs;
 	private boolean wasClimbing;
 	private boolean hasStruck;
 
 	ScreecherScene(GameTestHelper helper, Vec3 playerSpot) {
+		this(helper, playerSpot, SIZE);
+	}
+
+	/** In a test that is so many blocks wide both ways. */
+	ScreecherScene(GameTestHelper helper, Vec3 playerSpot, int size) {
 		this.helper = helper;
+		this.size = size;
 		this.level = helper.getLevel();
 		helper.setTime(NIGHT_TIME);
-		fill(0, 0, 0, SIZE - 1, FEET - 1, SIZE - 1, Blocks.STONE);
+		fill(0, 0, 0, size - 1, FEET - 1, size - 1, Blocks.STONE);
 		player = TestPlayers.join(helper);
 		clearOnFailure();
 		player.setGameMode(GameType.SURVIVAL);
@@ -118,6 +126,14 @@ final class ScreecherScene {
 		built.put(pos, state);
 	}
 
+	/** A fence or the like, joined to those of its kind that are there already. */
+	void connected(int x, int y, int z, Block block) {
+		BlockPos pos = helper.absolutePos(new BlockPos(x, y, z));
+		set(x, y, z, Block.updateFromNeighbourShapes(block.defaultBlockState(), level, pos));
+		// Those beside it join up with it too, which is no doing of the screecher.
+		built.replaceAll((other, state) -> other.distManhattan(pos) <= 1 ? level.getBlockState(other) : state);
+	}
+
 	void fill(int x0, int y0, int z0, int x1, int y1, int z1, Block block) {
 		for (BlockPos pos : BlockPos.betweenClosed(x0, y0, z0, x1, y1, z1)) {
 			set(pos.getX(), pos.getY(), pos.getZ(), block);
@@ -152,7 +168,6 @@ final class ScreecherScene {
 		// Time runs on while the land of other tests loads.
 		helper.setTime(NIGHT_TIME);
 		seen.add(screecher.posture());
-		highest = Math.max(highest, place().y);
 		if (screecher.isClimbing() && !wasClimbing) {
 			climbs++;
 		}
@@ -164,7 +179,7 @@ final class ScreecherScene {
 		}
 		// Farther out the land need not be loaded, and it would stand still.
 		Vec3 place = place();
-		helper.assertTrue(Math.min(place.x, place.z) > -1 && Math.max(place.x, place.z) < SIZE + 1,
+		helper.assertTrue(Math.min(place.x, place.z) > -1 && Math.max(place.x, place.z) < size + 1,
 				"it should stay within the test: " + place);
 		helper.assertTrue(level.noBlockCollision(screecher, screecher.getBoundingBox().deflate(TOUCHING)),
 				"it should not be inside a block: " + screecher.posture() + " at " + place());
@@ -173,11 +188,6 @@ final class ScreecherScene {
 
 	Set<ScreecherPosture> posturesSeen() {
 		return seen;
-	}
-
-	/** The greatest height that its feet have been at. */
-	double highest() {
-		return highest;
 	}
 
 	boolean hasClimbed() {
@@ -213,6 +223,11 @@ final class ScreecherScene {
 				})
 				.thenExecute(this::finish)
 				.thenSucceed();
+	}
+
+	/** As above, and it stays on the near side of a wall at this x. */
+	void itNeverComesInFor(int ticks, int wall) {
+		itNeverStrikesIn(ticks, () -> helper.assertTrue(place().x < wall, "it should stay outside: " + place()));
 	}
 
 	/** Checks that it changed no block. Flames may burn higher or lower by themselves. */

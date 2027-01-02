@@ -29,6 +29,7 @@ final class ScreecherNodeEvaluator extends WalkNodeEvaluator {
 	private final Long2BooleanMap lowPlaces = new Long2BooleanOpenHashMap();
 	private @Nullable ScreecherRoom room;
 	private boolean stoops;
+	private boolean dearLowPlaces = true;
 	private List<ScreecherPosture> postures = List.of();
 
 	@Override
@@ -43,6 +44,11 @@ final class ScreecherNodeEvaluator extends WalkNodeEvaluator {
 			entityDepth = 1;
 			entityHeight = screecher.movementSettings().lowestGap();
 		}
+	}
+
+	/** Whether low places cost more than others, as they do at first. */
+	void setDearLowPlaces(boolean dear) {
+		dearLowPlaces = dear;
 	}
 
 	@Override
@@ -81,7 +87,9 @@ final class ScreecherNodeEvaluator extends WalkNodeEvaluator {
 		if (!isLowPlace(node)) {
 			return null;
 		}
-		node.costMalus = Math.max(node.costMalus, LOW_PLACE_COST);
+		if (dearLowPlaces) {
+			node.costMalus = Math.max(node.costMalus, LOW_PLACE_COST);
+		}
 		return node;
 	}
 
