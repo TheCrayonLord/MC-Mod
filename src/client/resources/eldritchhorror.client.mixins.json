@@ -5,6 +5,7 @@
 	"client": [
 		"AvatarRendererMixin",
 		"BoatControlMixin",
+		"BoatRendererMixin",
 		"PlayerTravelMixin"
 	],
 	"injectors": {

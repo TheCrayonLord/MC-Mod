@@ -20,6 +20,7 @@ import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
+import io.github.thecrayonlord.eldritchhorror.world.WardingFloats;
 import io.github.thecrayonlord.eldritchhorror.world.WardingLanterns;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -63,6 +64,7 @@ public class EldritchHorror implements ModInitializer {
 		StrangerDirector.register();
 		GauntDirector.register();
 		DeepOneDirector.register();
+		WardingFloats.register();
 		KrakenDirector.register();
 		EldritchCommand.register();
 		LOG.info("Eldritch Horror initialised");

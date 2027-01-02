@@ -16,6 +16,7 @@ import com.google.gson.JsonParser;
 import io.github.thecrayonlord.eldritchhorror.client.CreatureFiles.Change;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenBody;
+import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -288,8 +289,13 @@ class KrakenAssetsTest {
 	@Test
 	void theBodyAndItsShadeMoveTogether() throws IOException {
 		Map<String, ActorAnimation> both = CreatureFiles.animations(SHADOW);
-		assertEquals(named("thenLoop\\(\"(\\w+)\"\\)", CreatureFiles.source("main", "entity/KrakenShadowEntity.java")),
-				both.keySet());
+		String entity = CreatureFiles.source("main", "entity/KrakenShadowEntity.java");
+		assertEquals(Set.of("swim", "reach", "slack"), named("thenLoop\\(\"(\\w+)\"\\)", entity));
+		assertEquals(Set.of("die"), named("thenPlayAndHold\\(\"(\\w+)\"\\)", entity));
+		assertEquals(Set.of("swim", "reach", "slack", "die"), both.keySet());
+		both.forEach((name, animation) -> assertEquals(!name.equals("die"), animation.loop().left().orElse(false), name));
+		// So that it does not stop short, and has come to rest when it is gone.
+		assertEquals((ticks("THROE_TICKS", entity) - ticks("THROE_BLEND_TICKS", entity)) * TICK, both.get("die").animLength(), 1e-6);
 		Set<String> bones = CreatureFiles.boneNames(CreatureFiles.geometry(SHADOW));
 		bones.addAll(CreatureFiles.boneNames(CreatureFiles.geometry(SHADOW_BODY)));
 		both.forEach((name, animation) -> assertTrue(bones.containsAll(animation.boneAnimations().keySet()), name));
@@ -314,14 +320,16 @@ class KrakenAssetsTest {
 		GeometryDefinition body = CreatureFiles.geometry(SHADOW_BODY);
 		Map<String, ActorAnimation> both = CreatureFiles.animations(SHADOW);
 		for (int turned : new int[] {0, 1, -1}) {
-			ActorAnimation animation = both.get(turned == 0 ? "swim" : "reach");
-			for (double time = 0; time <= animation.animLength(); time += 0.25) {
-				List<Vector3d> corners = CreatureFiles.corners(body, turned(CreatureFiles.pose(animation, time), turned), ALL);
-				double lowest = corners.stream().mapToDouble(corner -> corner.y).min().orElseThrow() / UNITS_PER_BLOCK;
-				double front = corners.stream().mapToDouble(corner -> -corner.z).max().orElseThrow() / UNITS_PER_BLOCK;
-				assertTrue(lowest >= -(turned == 0 ? KrakenBody.BELOW_SWIMMING : KrakenBody.BELOW) - 0.05,
-						"turned " + turned + " it goes " + lowest + " down after " + time);
-				assertTrue(front > KrakenBody.LENGTH - 2.5 && front < KrakenBody.LENGTH + 0.3, "turned " + turned + " it is " + front);
+			for (String name : turned == 0 ? List.of("swim") : List.of("reach", "slack")) {
+				ActorAnimation animation = both.get(name);
+				for (double time = 0; time <= animation.animLength(); time += 0.25) {
+					List<Vector3d> corners = CreatureFiles.corners(body, turned(CreatureFiles.pose(animation, time), turned), ALL);
+					double lowest = corners.stream().mapToDouble(corner -> corner.y).min().orElseThrow() / UNITS_PER_BLOCK;
+					double front = corners.stream().mapToDouble(corner -> -corner.z).max().orElseThrow() / UNITS_PER_BLOCK;
+					assertTrue(lowest >= -(turned == 0 ? KrakenBody.BELOW_SWIMMING : KrakenBody.BELOW) - 0.05,
+							"turned " + turned + " it goes " + lowest + " down after " + time);
+					assertTrue(front > KrakenBody.LENGTH - 2.5 && front < KrakenBody.LENGTH + 0.3, "turned " + turned + " it is " + front);
+				}
 			}
 		}
 	}
@@ -335,6 +343,32 @@ class KrakenAssetsTest {
 			double farthest = beak.stream().mapToDouble(corner -> turned * corner.y).max().orElseThrow() / UNITS_PER_BLOCK;
 			assertTrue(farthest > 1 && farthest < 2.2, "it reaches " + farthest + " to its prey");
 			assertTrue(beak.stream().allMatch(corner -> Math.hypot(corner.x, corner.z) < 1.5 * UNITS_PER_BLOCK), "it should be in the middle");
+		}
+	}
+
+	/** What can be hit of it is what is drawn: nothing of the beak stands far out of that, and it is not much larger. */
+	@Test
+	void itsBeakCanBeHitWhereItIsSeen() {
+		GeometryDefinition body = CreatureFiles.geometry(SHADOW_BODY);
+		for (int turned : new int[] {1, -1}) {
+			double ahead = 0;
+			double wide = 0;
+			for (double opened : new double[] {0, 0.5, 1}) {
+				Map<String, Change> pose = turned(Map.of(), turned);
+				pose.put("beak_upper", new Change(new Vec3(KrakenShadowRenderer.UPPER_OPENS * opened, 0, 0), Vec3.ZERO));
+				pose.put("beak_lower", new Change(new Vec3(-KrakenShadowRenderer.LOWER_OPENS * opened, 0, 0), Vec3.ZERO));
+				for (Vector3d corner : CreatureFiles.corners(body, pose, Set.of("beak_upper", "beak_lower")::contains)) {
+					double along = turned * corner.y / UNITS_PER_BLOCK;
+					double aside = Math.max(Math.abs(corner.x), Math.abs(corner.z)) / UNITS_PER_BLOCK;
+					String where = "turned " + turned + " and " + opened + " open it reaches " + along + " and " + aside;
+					assertTrue(along <= KrakenShadowEntity.BEAK_AHEAD + 0.3 && along >= -KrakenShadowEntity.BEAK_BEHIND - 0.5, where);
+					assertTrue(aside <= KrakenShadowEntity.BEAK_WIDTH / 2 + 0.3, where);
+					ahead = Math.max(ahead, along);
+					wide = Math.max(wide, aside);
+				}
+			}
+			assertTrue(ahead > KrakenShadowEntity.BEAK_AHEAD - 0.3, "it only reaches " + ahead);
+			assertTrue(wide > KrakenShadowEntity.BEAK_WIDTH / 2 - 0.1, "it is only " + wide + " to each side");
 		}
 	}
 

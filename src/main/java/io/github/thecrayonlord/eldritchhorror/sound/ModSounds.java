@@ -50,8 +50,14 @@ public final class ModSounds {
 	/** Plays a sound at a place to everyone within this many blocks of it. */
 	public static void playAround(ServerLevel level, Holder<SoundEvent> sound, SoundSource source, Vec3 pos,
 			double range) {
+		playAround(level, sound, source, pos, range, 1);
+	}
+
+	/** The same, higher or lower than it was recorded, and so faster or slower. The game goes no lower than 0.5. */
+	public static void playAround(ServerLevel level, Holder<SoundEvent> sound, SoundSource source, Vec3 pos,
+			double range, float pitch) {
 		float volume = (float) Math.max(1, range / RANGE_PER_VOLUME);
-		level.playSound(null, pos.x, pos.y, pos.z, sound, source, volume, 1);
+		level.playSound(null, pos.x, pos.y, pos.z, sound, source, volume, pitch);
 	}
 
 	private static Holder<SoundEvent> create(String name) {

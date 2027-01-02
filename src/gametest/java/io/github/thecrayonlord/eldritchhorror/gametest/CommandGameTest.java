@@ -104,6 +104,14 @@ public class CommandGameTest {
 		return MutableComponent.create(replyTo(helper, command)).getString();
 	}
 
+	/** What the status of this player says of the kraken. */
+	static String statusOfKraken(GameTestHelper helper, String name) {
+		Replies replies = new Replies();
+		accepts(source(helper, replies, LevelBasedPermissionSet.GAMEMASTER), "eldritch status " + name);
+		return replies.received.stream().filter(line -> line.getKey().equals("commands.eldritchhorror.status.kraken"))
+				.map(line -> MutableComponent.create(line).getString()).findFirst().orElse("nothing");
+	}
+
 	private static TranslatableContents replyTo(GameTestHelper helper, String command) {
 		Replies replies = new Replies();
 		helper.assertTrue(accepts(source(helper, replies, LevelBasedPermissionSet.GAMEMASTER), command),

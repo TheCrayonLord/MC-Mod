@@ -50,6 +50,10 @@ public final class KrakenDirector {
 	private static final AttachmentType<Integer> GRACE = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_grace"), builder -> builder.persistent(Codec.INT).copyOnDeath());
 
+	/** The time of the game until which none comes for the player, as they were there when one was killed. Absent if not. */
+	private static final AttachmentType<Long> QUIET_UNTIL = AttachmentRegistry.create(
+			EldritchHorror.id("kraken_quiet_until"), builder -> builder.persistent(Codec.LONG).copyOnDeath());
+
 	/** The encounters in a dimension. Kept with it, so they go when it does. */
 	private static final AttachmentType<List<KrakenVisit>> VISITS = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_visits"));
@@ -94,13 +98,16 @@ public final class KrakenDirector {
 		HorrorConfig c = EldritchHorror.config();
 		tickGrace(p);
 		if (mayCome(p, c)) {
+			if (WardingFloats.isGuarded(p, c)) {
+				return;
+			}
 			int left = ticksUntilNext(p) - 1;
 			if (left <= 0) {
 				begin(p, c);
 				left = untilNext(p.getRandom(), c);
 			}
 			setTicksUntilNext(p, left);
-		} else if (mayTake(p, graceLeft(p) > 0, c)) {
+		} else if (mayTake(p, isSpared(p), c) && !WardingFloats.isGuarded(p, c)) {
 			double passed = p.getAttachedOrElse(PART_OF_A_TICK, 0.0) + searchRate(p, c);
 			p.setAttached(PART_OF_A_TICK, passed - (int) passed);
 			int left = ticksUntilTaken(p) - (int) passed;
@@ -169,10 +176,30 @@ public final class KrakenDirector {
 		}
 	}
 
+	/* The quiet after a kill */
+
+	/** For how many more ticks no kraken comes for the player, as they were there when one was killed. 0 if they were not. */
+	public static long quietLeft(ServerPlayer p) {
+		Long until = p.getAttached(QUIET_UNTIL);
+		return until == null ? 0 : Math.max(0, until - p.level().getGameTime());
+	}
+
+	public static void setQuiet(ServerPlayer p, long ticks) {
+		if (ticks > 0) {
+			p.setAttached(QUIET_UNTIL, p.level().getGameTime() + ticks);
+		} else {
+			p.removeAttached(QUIET_UNTIL);
+		}
+	}
+
+	private static boolean isSpared(ServerPlayer p) {
+		return graceLeft(p) > 0 || quietLeft(p) > 0;
+	}
+
 	/* Whom it comes for */
 
 	private static boolean mayCome(ServerPlayer p, HorrorConfig c) {
-		return p.isAlive() && mayCome(p, graceLeft(p) > 0, p.isCreative() || p.isSpectator(), c);
+		return p.isAlive() && mayCome(p, isSpared(p), p.isCreative() || p.isSpectator(), c);
 	}
 
 	private static boolean mayCome(ServerPlayer p, boolean inGrace, boolean creativeOrSpectator, HorrorConfig c) {
@@ -215,6 +242,15 @@ public final class KrakenDirector {
 		return p.isAlive() && mayTake(p, false, false, false, c);
 	}
 
+	/** Whether the boat floats where the kraken comes, whoever may be in it. */
+	static boolean isOnItsWaters(AbstractBoat boat, HorrorConfig c) {
+		ServerLevel level = (ServerLevel) boat.level();
+		return KrakenRules.mayCome(true, level.dimension() == Level.OVERWORLD,
+				DeepWater.isOcean(level, boat.blockPosition()),
+				DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.krakenMinDepth()),
+				false, false, false, level.getDifficulty() == Difficulty.PEACEFUL, c);
+	}
+
 	/** Whether the player is where the kraken comes, in a boat or swimming at any depth, whatever else may keep it away. */
 	public static boolean isOnItsWaters(ServerPlayer p) {
 		HorrorConfig c = EldritchHorror.config();
@@ -225,8 +261,8 @@ public final class KrakenDirector {
 
 	/**
 	 * Has the kraken come at once for the boat that this player is in, whoever they are, or for them if they swim,
-	 * however lately it came. False if they are not on deep ocean, if there is an encounter near already, or in
-	 * Peaceful. A swimmer in creative mode is left alone too, as it could not hold them.
+	 * however lately it came or was killed. False if they are not on deep ocean, if a warding float guards them, if there
+	 * is an encounter near already, or in Peaceful. A swimmer in creative mode is left alone too, as it could not hold them.
 	 */
 	public static boolean rise(ServerPlayer p) {
 		return rise(p, EldritchHorror.config());
@@ -234,6 +270,9 @@ public final class KrakenDirector {
 
 	/** As {@link #rise(ServerPlayer)}, under other settings than those read at startup. */
 	public static boolean rise(ServerPlayer p, HorrorConfig c) {
+		if (WardingFloats.isGuarded(p, c)) {
+			return false;
+		}
 		if (p.isAlive() && mayCome(p, false, false, c)) {
 			begin(p, c);
 			return true;
@@ -253,17 +292,30 @@ public final class KrakenDirector {
 		add(new SwimmerAttack(p, c));
 	}
 
-	private static void add(KrakenVisit visit) {
+	static void add(KrakenVisit visit) {
 		visit.level().getAttachedOrCreate(VISITS, ArrayList::new).add(visit);
 	}
 
 	/** Ends the encounter that this player is in or, failing that, the nearest. False if there is none near them. */
 	public static boolean end(ServerPlayer p) {
-		Optional<KrakenVisit> visit = visits(p.level()).stream()
-				.filter(going -> going.isFor(p)).findFirst()
-				.or(() -> nearest(p.level(), p.position(), EldritchHorror.config()));
+		Optional<KrakenVisit> visit = near(p);
 		visit.ifPresent(KrakenDirector::end);
 		return visit.isPresent();
+	}
+
+	private static Optional<KrakenVisit> near(ServerPlayer p) {
+		return visits(p.level()).stream()
+				.filter(going -> going.isFor(p)).findFirst()
+				.or(() -> nearest(p.level(), p.position(), EldritchHorror.config()));
+	}
+
+	/** What health a kraken has left, and how much it came with. */
+	public record Health(int left, int full) {
+	}
+
+	/** The health of the kraken of the encounter that this player is in or, failing that, of the nearest. */
+	public static Optional<Health> health(ServerPlayer p) {
+		return near(p).map(visit -> visit.shade().life().health());
 	}
 
 	public static void end(KrakenVisit visit) {
@@ -295,7 +347,13 @@ public final class KrakenDirector {
 
 	/** Lets one tick pass for the encounters in this dimension. */
 	public static void tickAttacks(ServerLevel level) {
-		visits(level).forEach(KrakenVisit::tick);
+		for (KrakenVisit visit : visits(level)) {
+			if (visit.shade().life().isDead()) {
+				KrakenDeath.of(visit);
+			} else {
+				visit.tick();
+			}
+		}
 		forgetThoseOver(level);
 	}
 

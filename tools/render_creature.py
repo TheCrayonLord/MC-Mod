@@ -558,11 +558,11 @@ def kraken():
     form = Model.load(ASSETS / "geckolib/models/entity/kraken_shadow_body.geo.json")
     skin = load_texture(ASSETS / "textures/entity/kraken_shadow_body.png")
 
-    def body(turned, opened=0):
+    def body(turned, opened=0, animation=None, seconds=1):
         """As the game's renderer poses it: 0 is swimming, and 1 is with its crown up to its prey."""
-        pose = pose_at(poses["reach" if turned else "swim"], 1)
+        pose = pose_at(poses[animation or ("reach" if turned else "swim")], seconds)
         up = turned * math.pi / 2
-        pose["body"] = {"position": (0, BODY_HEAD * (1 - math.sin(up)), -BODY_HEAD * math.cos(up))}
+        pose.setdefault("body", {})["position"] = (0, BODY_HEAD * (1 - math.sin(up)), -BODY_HEAD * math.cos(up))
         pose["head"] = {"rotation": (90 * turned - 90, 0, 0)}
         bend, aside, roll = pose["mantle_1"]["rotation"]
         pose["mantle_1"] = {"rotation": (bend + MANTLE_SLOPES * turned, aside, roll)}
@@ -580,6 +580,23 @@ def kraken():
     near = {"size": (900, 900), "target": (0, 2, 0), "tall": 92, "scene": under}
     sheet([("its beak, closed", draw(body(1), 125, 42, **near)), ("open", draw(body(1, 1), 125, 42, **near)),
            ("open, from straight above", draw(body(1, 1), 125, 86, **near))], out / "beak.png")
+
+    def exposed(seconds=1):
+        return body(1, 1, "slack", seconds)
+
+    sheet([("guarded, with its arms up round its beak", draw(body(1), 125, 30, **{**near, "tall": 190})),
+           ("exposed, with its arms fallen apart", draw(exposed(), 125, 30, **{**near, "tall": 190})),
+           ("exposed, as a diver beside it sees it", draw(exposed(), 125, 12, **{**near, "tall": 110}))], out / "exposed.png")
+    throe = {**whole, "size": (800, 800), "tall": 330, "target": (0, -10, -30)}
+    sheet([(f"{seconds} s after the last blow", draw(body(1, 1, "die", seconds), 60, 6, **throe))
+           for seconds in (0, 0.3, 1, 2, 3, 4.4)], out / "throe.png")
+
+    lantern = Model.load(ASSETS / "geckolib/models/block/warding_float.geo.json")
+    close = {"size": (700, 700), "target": (0, 9, 8), "tall": 46, "scene": OPEN_SEA}
+    sheet([(name, draw(boat_faces((0, 0, 0), 0)
+                       + creature_faces(lantern, load_texture(ASSETS / f"textures/block/warding_float_{step}.png"), {}),
+                       150, 22, **close))
+           for step, name in ((3, "new"), (2, "a third of it used"), (1, "nearly used up"))], out / "warding-float.png")
 
 
 CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt, "deep_one": deep_one, "kraken": kraken}

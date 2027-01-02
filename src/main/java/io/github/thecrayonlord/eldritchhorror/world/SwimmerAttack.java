@@ -107,6 +107,11 @@ public final class SwimmerAttack implements KrakenVisit {
 	}
 
 	@Override
+	public KrakenShade shade() {
+		return shade;
+	}
+
+	@Override
 	public boolean isFor(ServerPlayer p) {
 		return p == swimmer;
 	}
@@ -182,6 +187,7 @@ public final class SwimmerAttack implements KrakenVisit {
 			}
 		} else if (!partOfAnother) {
 			shade.stay();
+			shade.guard(p -> isFor(p));
 		}
 		if (tentacle != null) {
 			hold(tentacle);
@@ -312,9 +318,11 @@ public final class SwimmerAttack implements KrakenVisit {
 			tentacle.sink();
 		}
 		shade.open(0);
-		// Once the tentacle is cut, the body is left where it is. It sinks away by itself a moment later.
 		if (!partOfAnother && state.end() != End.CUT) {
 			shade.sink();
+		} else if (!partOfAnother) {
+			// Else the body is left where it is. It sinks away by itself a moment later.
+			KrakenExposed.begin(level, shade, c);
 		}
 		tell(SwimmerHoldPayload.FREE);
 	}

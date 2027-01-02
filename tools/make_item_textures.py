@@ -200,11 +200,90 @@ def warding_lantern_item():
     ])
 
 
+def lettered(rows, colors):
+    return [[colors[letter] for letter in row.ljust(SIZE, ".")] for row in rows + [""] * (SIZE - len(rows))]
+
+
+def warding_float():
+    """A small lantern with a sea-green light in a frame of iron and scales, hung by a loop of pale tendon."""
+    colors = {".": CLEAR, "f": (16, 20, 22, 255), "e": (52, 60, 60, 255), "t": (196, 146, 126, 255), "r": (118, 66, 62, 255),
+              "s": (38, 72, 66, 255), "g": (108, 156, 128, 255), "1": (92, 196, 168, 255), "2": (164, 234, 204, 255),
+              "3": (232, 255, 238, 255)}
+    return lettered([
+        "......tttr",
+        ".....t...r",
+        ".....t...r",
+        "......ttr",
+        ".......r",
+        ".....effe",
+        "...effffffe",
+        "..gf112211fg",
+        ".gsf123321fsg",
+        ".ssf233332fss",
+        ".gsf123321fsg",
+        "..sf112211fs",
+        "...effffffe",
+        "....r.ff.t",
+        "....r....t",
+        ".........r",
+    ], colors)
+
+
+def kraken_beak():
+    """Two dark, hooked halves, one shut inside the other, with worn pale edges and torn flesh at the root."""
+    colors = {".": CLEAR, "o": (18, 13, 10, 255), "b": (52, 40, 30, 255), "m": (92, 72, 50, 255), "l": (146, 120, 84, 255),
+              "w": (206, 186, 146, 255), "r": (122, 42, 42, 255), "p": (200, 116, 104, 255)}
+    return lettered([
+        "",
+        "......ooooo",
+        "....oobmmmbo",
+        "...obmmllmmbo",
+        "..obmllllmmmbo",
+        "..obmlwwllmmbor",
+        ".obmlw.owlmmbrp",
+        ".obmw...owlmrpr",
+        ".obw....oowbrpp",
+        ".obw...obmwrppr",
+        "..o...obmmlbrpr",
+        ".....obmlllmbrp",
+        ".....owwllmbor",
+        "......oowwbo",
+        "........oo",
+    ], colors)
+
+
+def kraken_ink():
+    """A full, black sac with a violet sheen, tied off with a strip of tendon, and a drop that has run from it."""
+    colors = {".": CLEAR, "k": (8, 7, 14, 255), "d": (20, 17, 34, 255), "v": (46, 38, 78, 255), "s": (104, 92, 158, 255),
+              "w": (196, 190, 228, 255), "t": (196, 146, 126, 255), "r": (118, 66, 62, 255)}
+    return lettered([
+        "......d.v",
+        ".......dv.d",
+        ".......dvd",
+        "......trttr",
+        ".......ddk",
+        ".....kddvdk",
+        "....kdvvvddk",
+        "...kdvsssvddk",
+        "...kdvswsvddk",
+        "..kddvsssvdddk",
+        "..kdddvvvddddk",
+        "..kkdddddddvdk",
+        "...kkddddvvdk",
+        "....kkkkddkk",
+        ".......kkk",
+        "........v",
+    ], colors)
+
+
 write_png(OUT / "item/strange_sinew.png", strange_sinew())
 write_png(OUT / "item/torn_page.png", torn_page())
 write_png(OUT / "item/gaunt_hide.png", gaunt_hide())
 write_png(OUT / "item/deep_scale.png", deep_scale())
 write_png(OUT / "item/kraken_tendon.png", kraken_tendon())
 write_png(OUT / "item/sea_idol.png", sea_idol())
+write_png(OUT / "item/warding_float.png", warding_float())
+write_png(OUT / "item/kraken_beak.png", kraken_beak())
+write_png(OUT / "item/kraken_ink.png", kraken_ink())
 write_png(OUT / "item/warding_lantern.png", warding_lantern_item())
 write_png(OUT / "block/warding_lantern.png", warding_lantern_block())

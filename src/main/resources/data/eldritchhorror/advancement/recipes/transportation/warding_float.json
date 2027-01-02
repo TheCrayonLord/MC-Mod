@@ -1,0 +1,32 @@
+{
+	"parent": "minecraft:recipes/root",
+	"criteria": {
+		"has_kraken_tendon": {
+			"trigger": "minecraft:inventory_changed",
+			"conditions": {
+				"items": [
+					{
+						"items": "eldritchhorror:kraken_tendon"
+					}
+				]
+			}
+		},
+		"has_the_recipe": {
+			"trigger": "minecraft:recipe_unlocked",
+			"conditions": {
+				"recipes": "eldritchhorror:warding_float"
+			}
+		}
+	},
+	"requirements": [
+		[
+			"has_the_recipe",
+			"has_kraken_tendon"
+		]
+	],
+	"rewards": {
+		"recipes": [
+			"eldritchhorror:warding_float"
+		]
+	}
+}

@@ -52,13 +52,24 @@ public final class ModItems {
 	/** What a Deep One seldom leaves when it dies. */
 	public static final Item SEA_IDOL = create("sea_idol", SeaIdolItem::new, new Item.Properties().stacksTo(1));
 
-	/** What a tentacle of the kraken leaves when it is cut. It has no use yet. */
+	/** What a tentacle of the kraken leaves when it is cut. */
 	public static final Item KRAKEN_TENDON = create("kraken_tendon", Item::new, new Item.Properties());
 
 	/** Placed, it holds night-gaunts back. In the hand it does nothing. */
 	public static final Item WARDING_LANTERN = create("warding_lantern",
 			properties -> new BlockItem(ModBlocks.WARDING_LANTERN, properties),
 			new Item.Properties().useBlockDescriptionPrefix());
+
+	/** Hung on a boat, it keeps the kraken away for a while. */
+	public static final Item WARDING_FLOAT = create("warding_float", WardingFloatItem::new, new Item.Properties());
+
+	/** What the kraken leaves when it is killed, and nothing else does. It has no use yet. */
+	public static final Item KRAKEN_BEAK = create("kraken_beak", properties -> new DescribedItem(1, properties),
+			new Item.Properties());
+
+	/** The same. */
+	public static final Item KRAKEN_INK = create("kraken_ink", properties -> new DescribedItem(1, properties),
+			new Item.Properties());
 
 	private ModItems() {
 	}

@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.world;
 
+import io.github.thecrayonlord.eldritchhorror.core.KrakenGrab;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -21,6 +22,8 @@ final class KrakenJumpers {
 	private final Set<UUID> taken = new HashSet<>();
 
 	private final Set<UUID> eaten = new HashSet<>();
+	/** Whether it was by cutting the tentacle that the last one of them got free. */
+	private boolean lastWasCutFree;
 
 	KrakenJumpers(ServerLevel level) {
 		this.level = level;
@@ -33,6 +36,10 @@ final class KrakenJumpers {
 	/** Those of them who died there. */
 	Set<UUID> eaten() {
 		return eaten;
+	}
+
+	boolean lastWasCutFree() {
+		return lastWasCutFree;
 	}
 
 	void add(UUID id) {
@@ -66,6 +73,8 @@ final class KrakenJumpers {
 	void tick() {
 		held.forEach(SwimmerAttack::tick);
 		held.stream().filter(one -> one.isOver() && one.isDead()).forEach(one -> eaten.add(one.swimmer().getUUID()));
+		held.stream().filter(SwimmerAttack::isOver)
+				.forEach(one -> lastWasCutFree = one.state().end() == KrakenGrab.End.CUT);
 		held.removeIf(SwimmerAttack::isOver);
 	}
 

@@ -195,6 +195,18 @@ class HorrorConfigTest {
 		assertEquals(28.0, c.krakenSwimTentacleHealth());
 		assertEquals(0.1, c.krakenDeepSwimRate());
 		assertEquals(24, c.krakenSilhouetteDepth());
+		assertEquals(6, c.wardingFloatRadius());
+		assertEquals(20, c.wardingFloatMinutes());
+		assertEquals(350, c.krakenHealth());
+		assertEquals(0.25, c.krakenGuardedFactor());
+		assertEquals(15, c.krakenExposedSeconds());
+		assertEquals(2, c.krakenInkMin());
+		assertEquals(4, c.krakenInkMax());
+		assertEquals(4, c.krakenKillTendonMin());
+		assertEquals(8, c.krakenKillTendonMax());
+		assertEquals(100, c.krakenKillExperience());
+		assertEquals(64, c.krakenKillRadius());
+		assertEquals(5, c.krakenKillQuietDays());
 	}
 
 	@Test
@@ -279,7 +291,10 @@ class HorrorConfigTest {
 				"krakenShadowDepth, 32", "krakenTendonMax, 4", "krakenHorrorDistance, 64",
 				"krakenSeparation, 256", "krakenLoseSeconds, 120", "krakenSwimMaxSeconds, 600", "krakenPullSpeed, 1",
 				"krakenBeakDepth, 48", "krakenBiteReach, 4", "krakenBiteSeconds, 10", "krakenBiteDamage, 40",
-				"krakenSwimTentacleHealth, 200", "krakenDeepSwimRate, 1", "krakenSilhouetteDepth, 128"})
+				"krakenSwimTentacleHealth, 200", "krakenDeepSwimRate, 1", "krakenSilhouetteDepth, 128",
+				"wardingFloatRadius, 32", "wardingFloatMinutes, 600", "krakenHealth, 5000", "krakenGuardedFactor, 1",
+				"krakenExposedSeconds, 120", "krakenInkMax, 64", "krakenKillTendonMax, 64", "krakenKillExperience, 10000",
+				"krakenKillRadius, 512", "krakenKillQuietDays, 100"})
 	void sanitizedReplacesValuesAboveTheirLimit(String field, int limit) {
 		JsonObject atLimit = GSON.toJsonTree(sanitizedWith("{\"" + field + "\": " + limit + "}")).getAsJsonObject();
 		assertEquals(limit, atLimit.get(field).getAsInt());
@@ -615,7 +630,11 @@ class HorrorConfigTest {
 			"krakenHorrorDistance, 0, -1", "krakenSeparation, 16, 15", "krakenLoseSeconds, 1, 0",
 			"krakenSwimMinSeconds, 5, 4", "krakenSwimMaxSeconds, 5, 4", "krakenPullSpeed, 0.05, 0.04",
 			"krakenBeakDepth, 4, 3", "krakenBiteReach, 0.5, 0.4", "krakenBiteSeconds, 0.25, 0.2", "krakenBiteDamage, 1, 0.9",
-			"krakenSwimTentacleHealth, 1, 0.9", "krakenDeepSwimRate, 0, -0.1", "krakenSilhouetteDepth, 2, 1"})
+			"krakenSwimTentacleHealth, 1, 0.9", "krakenDeepSwimRate, 0, -0.1", "krakenSilhouetteDepth, 2, 1",
+			"wardingFloatRadius, 1, 0", "wardingFloatMinutes, 1, 0", "krakenHealth, 20, 19", "krakenGuardedFactor, 0, -0.1",
+			"krakenExposedSeconds, 0, -1", "krakenInkMin, 0, -1", "krakenInkMax, 2, -1", "krakenKillTendonMin, 0, -1",
+			"krakenKillTendonMax, 4, -1", "krakenKillExperience, 0, -1", "krakenKillRadius, 8, 7",
+			"krakenKillQuietDays, 0, -1"})
 	void sanitizedReplacesKrakenValuesBelowTheirLimit(String field, double limit, double below) {
 		// The other half of the pair is moved out of the way, so that only this field's limit is at work.
 		JsonObject json = GSON.fromJson("{\"krakenMinSeconds\": 10, \"krakenSwimMinSeconds\": 5}", JsonObject.class);
@@ -643,6 +662,11 @@ class HorrorConfigTest {
 		assertEquals(6, sanitizedWith("{\"krakenReach\": 16.1}").krakenReach());
 		assertEquals(4, sanitizedWith("{\"krakenTendonMin\": 4, \"krakenTendonMax\": 4}").krakenTendonMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"krakenTendonMin\": 5, \"krakenTendonMax\": 5}"));
+		for (String pair : List.of("krakenInk", "krakenKillTendon")) {
+			String both = "{\"" + pair + "Min\": %1$s, \"" + pair + "Max\": %1$s}";
+			assertEquals(64, GSON.toJsonTree(sanitizedWith(both.formatted(64))).getAsJsonObject().get(pair + "Min").getAsInt());
+			assertEquals(HorrorConfig.defaults(), sanitizedWith(both.formatted(65)), pair);
+		}
 	}
 
 	/** A ring it cannot reach, or a boat that is away while still within reach, resets all three. */
@@ -650,7 +674,8 @@ class HorrorConfigTest {
 	void sanitizedResetsKrakenGroupsWhenCrossed() {
 		for (String bad : List.of("{\"krakenMinSeconds\": 901}", "{\"krakenMaxSeconds\": 239}",
 				"{\"krakenSwimMinSeconds\": 61}", "{\"krakenSwimMaxSeconds\": 19}",
-				"{\"krakenTendonMin\": 2}", "{\"krakenRingRadius\": 6.5}",
+				"{\"krakenTendonMin\": 2}", "{\"krakenInkMin\": 5}", "{\"krakenInkMax\": 1}",
+				"{\"krakenKillTendonMin\": 9}", "{\"krakenKillTendonMax\": 3}", "{\"krakenRingRadius\": 6.5}",
 				"{\"krakenRingRadius\": 3, \"krakenReach\": 2.5}", "{\"krakenEscapeDistance\": 7}",
 				"{\"krakenReach\": 15, \"krakenEscapeDistance\": 16}")) {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);

@@ -1,0 +1,17 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "equipment",
+	"key": {
+		"#": "minecraft:lantern",
+		"S": "eldritchhorror:deep_scale",
+		"T": "eldritchhorror:kraken_tendon"
+	},
+	"pattern": [
+		" T ",
+		"S#S",
+		" T "
+	],
+	"result": {
+		"id": "eldritchhorror:warding_float"
+	}
+}

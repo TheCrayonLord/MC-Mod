@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
+import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
@@ -8,7 +9,9 @@ import io.github.thecrayonlord.eldritchhorror.net.BoatHoldPayload;
 import io.github.thecrayonlord.eldritchhorror.net.SwimmerHoldPayload;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenAttack;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
+import io.github.thecrayonlord.eldritchhorror.world.KrakenExposed;
 import io.github.thecrayonlord.eldritchhorror.world.SwimmerAttack;
+import io.github.thecrayonlord.eldritchhorror.world.WardingFloats;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -243,13 +246,17 @@ final class KrakenScene {
 	}
 
 	/**
-	 * Has the player look straight at the nearest part of the tentacle and strike what the game finds there, as their
-	 * client does, if their weapon is ready. False if that is not the tentacle.
+	 * Has the player look straight at the nearest part of the tentacle, or of the beak, and strike what the game finds
+	 * there, as their client does, if their weapon is ready. False if that is not what they aim at.
 	 */
-	boolean aimAndStrike(ServerPlayer striker, KrakenTentacleEntity tentacle) {
+	boolean aimAndStrike(ServerPlayer striker, Entity tentacle) {
 		AABB box = tentacle.getBoundingBox();
 		Vec3 eye = striker.getEyePosition();
 		Vec3 way = new Vec3(tentacle.getX(), Math.clamp(eye.y, box.minY, box.maxY), tentacle.getZ()).subtract(eye);
+		if (tentacle instanceof KrakenShadowEntity && box.contains(eye)) {
+			// In its mouth they can look anywhere but at a tentacle.
+			way = tentacles().stream().map(other -> eye.subtract(other.position()).multiply(1, 0, 1)).findFirst().orElse(way);
+		}
 		striker.setYRot((float) Math.toDegrees(Math.atan2(-way.x, way.z)));
 		striker.setYHeadRot(striker.getYRot());
 		striker.setXRot((float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())));
@@ -282,13 +289,21 @@ final class KrakenScene {
 		return KrakenDirector.attacks(level).getFirst();
 	}
 
+	/** Whether no encounter goes on. The body may still lie there with its beak exposed. */
 	boolean isOver() {
-		return KrakenDirector.visits(level).isEmpty();
+		return KrakenDirector.visits(level).stream().allMatch(KrakenExposed.class::isInstance);
 	}
 
-	/** That the encounter is over, and that within three seconds nothing is left of it. */
+	/** Lets time pass until the kraken no longer lies there with its beak exposed. */
+	void sitOut() {
+		helper.assertTrue(passUntil(EldritchHorror.config().krakenExposedSeconds() + 1,
+				() -> KrakenDirector.visits(level).isEmpty()), "it should go away in the end");
+	}
+
+	/** That the encounter is over, and that within three seconds after that, and the time it lies there, nothing is left. */
 	void assertNothingLeft(String when) {
 		helper.assertTrue(isOver(), "it should be over " + when);
+		sitOut();
 		pass(3 * GauntScene.TICKS_PER_SECOND);
 		helper.assertTrue(isOver(), "no other should begin " + when);
 		helper.assertValueEqual(tentacles().size(), 0, "tentacles left " + when);
@@ -324,6 +339,7 @@ final class KrakenScene {
 		if (krakenTicks) {
 			KrakenDirector.tickAttacks(level);
 		}
+		WardingFloats.tick(level);
 		for (ServerPlayer present : level.getServer().getPlayerList().getPlayers()) {
 			if (holds.containsKey(present.getUUID()) || present.position().closerThan(scene.start, EVERYWHERE)) {
 				present.connection.tick();

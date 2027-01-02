@@ -6,7 +6,8 @@
 		"EntityMixin",
 		"LeavesBlockMixin",
 		"ProjectileUtilMixin",
-		"ServerPlayerMixin"
+		"ServerPlayerMixin",
+		"VehicleEntityMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

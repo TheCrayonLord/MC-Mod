@@ -357,6 +357,7 @@ public class KrakenSwimGameTest {
 		Struggle struggle = new Struggle(player.isAlive(), drag, ticks - first, sea.shadows().getFirst().bites(), player.getHealth());
 		LOGGER.info("Kraken struggle with {}{}{}: {}", weapon, onArriving ? ", begun at the beak" : "",
 				armoured ? ", in iron" : "", struggle);
+		sea.sitOut();
 		sea.pass(60);
 		sea.stop(client);
 		TestPlayers.leave(player);
@@ -626,6 +627,7 @@ public class KrakenSwimGameTest {
 				sea.player.setHealth(20);
 				SwimmerAttack grab = sea.pull(DEFAULTS);
 				strikeUntilCut(sea, sea.player, sea.tentacles().getFirst(), grab);
+				sea.sitOut();
 				sea.pass(50);
 				sea.stop(sea.client);
 			}

@@ -29,7 +29,9 @@
 			"io.github.thecrayonlord.eldritchhorror.gametest.DeepWaterGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.KrakenGameTest",
 			"io.github.thecrayonlord.eldritchhorror.gametest.KrakenSwimGameTest",
-			"io.github.thecrayonlord.eldritchhorror.gametest.KrakenUnloadGameTest"
+			"io.github.thecrayonlord.eldritchhorror.gametest.KrakenUnloadGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.KrakenKillGameTest",
+			"io.github.thecrayonlord.eldritchhorror.gametest.WardingFloatGameTest"
 		]
 	},
 	"depends": {

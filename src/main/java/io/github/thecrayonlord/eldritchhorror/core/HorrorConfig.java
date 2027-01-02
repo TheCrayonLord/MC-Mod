@@ -264,7 +264,25 @@ public record HorrorConfig(
 		/* How fast the time until it comes runs for a swimmer far down, as a share of how fast it does at the surface. */
 		double krakenDeepSwimRate,
 		/* How far under the surface that is. Nearer to it, they stand out more against the sky. */
-		int krakenSilhouetteDepth) {
+		int krakenSilhouetteDepth,
+		/* How near to a boat with a warding float the kraken comes for nobody, in blocks, and how long one lasts at sea. */
+		int wardingFloatRadius,
+		int wardingFloatMinutes,
+		/* Health of the kraken, which it has again in full each time it comes. Only its beak can be hurt. */
+		int krakenHealth,
+		/* The share of a blow on the beak that counts while it still has a tentacle that is not cut. */
+		double krakenGuardedFactor,
+		/* How long it lies there with its beak exposed once they are cut. With 0 it sinks away at once. */
+		int krakenExposedSeconds,
+		/* What it leaves when it is killed, besides its beak. */
+		int krakenInkMin,
+		int krakenInkMax,
+		int krakenKillTendonMin,
+		int krakenKillTendonMax,
+		int krakenKillExperience,
+		/* Those within this many blocks of it as it dies have killed it, and are left alone for so many days. */
+		int krakenKillRadius,
+		int krakenKillQuietDays) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	private static final int MAX_LIGHT_LEVEL = 15;
@@ -348,7 +366,8 @@ public record HorrorConfig(
 				2, 4, 300, 900, 3, 4, 6, 8, 12, 64, 20, 20, 40, 200, 5, 24, 24.0, 5.0, 0.23, 1.6, 32, 0.5, 4, 0, 2, 0.05,
 				1, 4, 0.15, 16, 30, 10,
 				240, 900, 20, 8, 0.4, 4, 4.0, 2, 3, 6.0, 16.0, 14, 24, 900, 8, 0, 1, 24, 64, 10,
-				20, 60, 0.25, 14, 1.5, 1.0, 6.0, 28.0, 0.1, 24);
+				20, 60, 0.25, 14, 1.5, 1.0, 6.0, 28.0, 0.1, 24,
+				6, 20, 350, 0.25, 15, 2, 4, 4, 8, 100, 64, 5);
 	}
 
 	/** The highest stage: one more than the number of thresholds, as the first stage needs none. */
@@ -554,6 +573,18 @@ public record HorrorConfig(
 			tendonMin = d.krakenTendonMin;
 			tendonMax = d.krakenTendonMax;
 		}
+		int inkMin = between(krakenInkMin, 0, MAX_STACK, d.krakenInkMin);
+		int inkMax = between(krakenInkMax, 0, MAX_STACK, d.krakenInkMax);
+		if (inkMin > inkMax) {
+			inkMin = d.krakenInkMin;
+			inkMax = d.krakenInkMax;
+		}
+		int killTendonMin = between(krakenKillTendonMin, 0, MAX_STACK, d.krakenKillTendonMin);
+		int killTendonMax = between(krakenKillTendonMax, 0, MAX_STACK, d.krakenKillTendonMax);
+		if (killTendonMin > killTendonMax) {
+			killTendonMin = d.krakenKillTendonMin;
+			killTendonMax = d.krakenKillTendonMax;
+		}
 
 		double max = positive(sanityMax, d.sanityMax);
 		double tier1 = positive(tier1Below, d.tier1Below);
@@ -735,7 +766,19 @@ public record HorrorConfig(
 				between(krakenBiteDamage, 1, 40, d.krakenBiteDamage),
 				between(krakenSwimTentacleHealth, 1, 200, d.krakenSwimTentacleHealth),
 				between(krakenDeepSwimRate, 0, 1, d.krakenDeepSwimRate),
-				between(krakenSilhouetteDepth, 2, 128, d.krakenSilhouetteDepth));
+				between(krakenSilhouetteDepth, 2, 128, d.krakenSilhouetteDepth),
+				between(wardingFloatRadius, 1, 32, d.wardingFloatRadius),
+				between(wardingFloatMinutes, 1, 600, d.wardingFloatMinutes),
+				between(krakenHealth, 20, 5000, d.krakenHealth),
+				between(krakenGuardedFactor, 0, 1, d.krakenGuardedFactor),
+				between(krakenExposedSeconds, 0, 120, d.krakenExposedSeconds),
+				inkMin,
+				inkMax,
+				killTendonMin,
+				killTendonMax,
+				between(krakenKillExperience, 0, 10000, d.krakenKillExperience),
+				between(krakenKillRadius, 8, 512, d.krakenKillRadius),
+				between(krakenKillQuietDays, 0, 100, d.krakenKillQuietDays));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {

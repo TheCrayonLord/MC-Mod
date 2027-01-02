@@ -549,14 +549,53 @@ def reaching(time, length):
     return BodyPose(sideways, mantle_bends, leans, twists)
 
 
+# How its arms lie once they are slack. Farther down they would be in the sea bed where that is near.
+APART = np.array((80, 94, 102, 106, 104, 100, 96, 94))
+
+
+def slack(time, length):
+    """It has nothing left to guard itself with: its arms have fallen apart, away from the beak, and only drift."""
+    phase = time / length
+    sideways = [wave(phase - 0.5 * at / len(SLICES), 0.05 * BLOCK) for at in range(len(SLICES))]
+    mantle_bends = [(wave(phase - 0.1 * at, 0.8), wave(phase - 0.12 * at + 0.2, 0.8)) for at in range(MANTLE_PARTS)]
+    leans = [APART + 5 * wave(0.31 * arm) + [(2 + 5 * at) * wave(phase - 0.3 * at + 0.37 * arm) for at in ALONG_ARM]
+             for arm in range(ARMS)]
+    twists = [[(6 if arm % 2 else -6) * (1 - at) + 3 * at * wave(phase + 0.29 * arm) for at in ALONG_ARM] for arm in range(ARMS)]
+    return BodyPose(sideways, mantle_bends, leans, twists)
+
+
+def die(time, length):
+    """It starts up, draws its arms together and rolls over, and then they trail above it as it goes down."""
+    jolt = keys(time, (0, 0), (0.25, 1), (0.8, 0.35), (1.1, 0.8), (1.9, 0))
+    limp = keys(time, (0.9, 0), (2.4, 1))
+    sideways = [wave(0.9 * time - 0.5 * at / len(SLICES), 0.3 * BLOCK * (1 - limp)) for at in range(len(SLICES))]
+    mantle_bends = [(9 * limp - 9 * jolt, wave(0.8 * time - 0.2 * at, 7 * (1 - limp))) for at in range(MANTLE_PARTS)]
+    clenched = np.array((30, 34, 20, -10, -50, -90, -130, -160))
+    trailing = np.array((24, 26, 24, 20, 16, 12, 10, 8))
+    rest = APART * (1 - jolt) + clenched * jolt
+    rest = rest * (1 - limp) + trailing * limp
+    leans = [rest + [(3 + 12 * at) * (1 - 0.7 * limp) * wave(0.9 * time - 0.5 * at + 0.37 * arm) for at in ALONG_ARM]
+             for arm in range(ARMS)]
+    twists = [[14 * (1 - 0.6 * limp) * at * wave(0.7 * time - 0.4 * at + 0.29 * arm) for at in ALONG_ARM] for arm in range(ARMS)]
+    pose = BodyPose(sideways, mantle_bends, leans, twists)
+    pose.pose["body"] = {"rotation": (keys(time, (0, 0), (0.3, -9), (1.2, 6), (length, 16)), 0,
+                                      keys(time, (0.2, 0), (0.7, -10), (length, 150)))}
+    return pose
+
+
+def write_body_animations():
+    bones = (*SLICES, *MANTLE, *ARM_BONES)
+    write_json(ANIMATIONS / "kraken_shadow.animation.json",
+               animate({"swim": (swim, 5.0, True, bones), "reach": (reaching, 6.0, True, bones),
+                        "slack": (slack, 6.0, True, bones), "die": (die, 4.5, False, ("body", *bones))}))
+
+
 def write_body():
     shape = build_body()
     geometry = shape.geometry()
     faces = lay_out(geometry, BODY_DENSITY)
     write_json(MODELS / "kraken_shadow_body.geo.json", geometry)
-    bones = (*SLICES, *MANTLE, *ARM_BONES)
-    write_json(ANIMATIONS / "kraken_shadow.animation.json",
-               animate({"swim": (swim, 5.0, True, bones), "reach": (reaching, 6.0, True, bones)}))
+    write_body_animations()
     BodyPainter(geometry, shape, faces).paint().save(TEXTURES / "kraken_shadow_body.png", optimize=True)
 
 

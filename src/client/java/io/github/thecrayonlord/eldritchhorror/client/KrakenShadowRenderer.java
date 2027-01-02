@@ -55,14 +55,20 @@ public class KrakenShadowRenderer extends GeoEntityRenderer<KrakenShadowEntity, 
 	static final double UPPER_OPENS = 32;
 	static final double LOWER_OPENS = 36;
 
+	/** How its head starts back from a blow: how far in sixteenths of a block, how far round, and how far its beak shuts. */
+	private static final float FLINCH_BACK = 4;
+	private static final float FLINCH_TURNS = 12;
+	private static final float FLINCH_SHUTS = 0.75F;
+
 	private static final DataTicket<Looks> LOOKS = DataTickets.create("eldritchhorror_kraken_looks", Looks.class);
 	private static final DataTicket<Boats> BOATS = DataTickets.create("eldritchhorror_kraken_boats", Boats.class);
 
 	/**
 	 * @param turned which way its crown is turned: 0 is back, 1 up and -1 down
 	 * @param opened how far its beak is open, from 0 to 1
+	 * @param flinches how far it starts back from a blow, from 0 to 1
 	 */
-	private record Looks(float turned, float opened) {
+	private record Looks(float turned, float opened, float flinches) {
 	}
 
 	/** The boats that its shade must not lie in. */
@@ -82,7 +88,8 @@ public class KrakenShadowRenderer extends GeoEntityRenderer<KrakenShadowEntity, 
 
 	@Override
 	public void addRenderData(KrakenShadowEntity shadow, @Nullable Void related, EntityRenderState state, float partialTick) {
-		state.addGeckolibData(LOOKS, new Looks(shadow.turned(partialTick), shadow.opened(partialTick)));
+		state.addGeckolibData(LOOKS, new Looks(shadow.turned(partialTick), shadow.opened(partialTick),
+				shadow.flinches(partialTick)));
 		Double surface = surfaceOver(shadow);
 		if (surface != null && entityRenderDispatcher.camera.position().y > surface) {
 			state.addGeckolibData(KrakenShadowModel.SURFACE, surface);
@@ -105,11 +112,14 @@ public class KrakenShadowRenderer extends GeoEntityRenderer<KrakenShadowEntity, 
 		double up = looks.turned * Math.PI / 2;
 		bones.ifPresent("body", body -> body.setTranslateY((float) (HEAD * (1 - Math.sin(up))))
 				.setTranslateZ((float) (-HEAD * Math.cos(up))));
-		bones.ifPresent("head", head -> head.setRotX((float) (Math.PI / 2 - up)));
+		bones.ifPresent("head", head -> head.setRotX((float) (Math.PI / 2 - up))
+				.setRotY((float) Math.toRadians(FLINCH_TURNS) * looks.flinches)
+				.setTranslateY(-FLINCH_BACK * looks.flinches));
+		float opened = looks.opened * (1 - FLINCH_SHUTS * looks.flinches);
 		bones.ifPresent("mantle_1", mantle -> mantle.setRotX((float) (mantle.getRotX()
 				- Math.toRadians(MANTLE_SLOPES) * looks.turned)));
-		bones.ifPresent("beak_upper", half -> half.setRotX((float) -Math.toRadians(UPPER_OPENS * looks.opened)));
-		bones.ifPresent("beak_lower", half -> half.setRotX((float) Math.toRadians(LOWER_OPENS * looks.opened)));
+		bones.ifPresent("beak_upper", half -> half.setRotX((float) -Math.toRadians(UPPER_OPENS * opened)));
+		bones.ifPresent("beak_lower", half -> half.setRotX((float) Math.toRadians(LOWER_OPENS * opened)));
 	}
 
 	/** It comes out of the dark and goes back into it, and is not suddenly there or gone. */

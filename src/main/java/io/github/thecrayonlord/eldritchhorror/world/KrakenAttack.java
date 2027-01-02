@@ -214,6 +214,11 @@ public final class KrakenAttack implements KrakenVisit {
 	}
 
 	@Override
+	public KrakenShade shade() {
+		return shade;
+	}
+
+	@Override
 	public boolean isFor(ServerPlayer p) {
 		return p.getVehicle() == boat || swimmers().stream().anyMatch(swimmer -> swimmer.isFor(p));
 	}
@@ -265,12 +270,18 @@ public final class KrakenAttack implements KrakenVisit {
 			end();
 			return;
 		}
+		boolean holdsSomeone = !swimmers().isEmpty();
 		jumpers.tick();
 		if (!isBoatDone()) {
 			tickBoat();
 		} else if (!swimmers().isEmpty()) {
 			// The boat is gone, but the body stays for as long as it has someone at its beak.
 			shade.stay();
+		} else if (holdsSomeone && jumpers.lastWasCutFree()) {
+			KrakenExposed.begin(level, shade, c);
+		}
+		if (!isOver()) {
+			shade.guard(p -> swimmers().stream().anyMatch(swimmer -> swimmer.isFor(p)));
 		}
 	}
 
@@ -473,7 +484,7 @@ public final class KrakenAttack implements KrakenVisit {
 				arm.tentacle.sink();
 			}
 		}
-		if (swimmers().isEmpty()) {
+		if (swimmers().isEmpty() && !(state.end() == End.ALL_CUT && KrakenExposed.begin(level, shade, c))) {
 			shade.sink();
 		}
 		graced.removeAll(jumpers.eaten());

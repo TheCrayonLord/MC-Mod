@@ -105,6 +105,22 @@ class ConfigIOTest {
 		assertEquals(List.of(), warnings);
 	}
 
+	/** As it was written before the kraken could be killed or warded off. */
+	@Test
+	void aFileWithoutTheFloatAndTheKillGainsThem() throws IOException {
+		JsonObject json = new Gson().toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
+		List.copyOf(json.keySet()).stream().filter(name -> name.startsWith("wardingFloat") || name.startsWith("krakenKill")
+				|| name.startsWith("krakenInk")).forEach(json::remove);
+		List.of("krakenHealth", "krakenGuardedFactor", "krakenExposedSeconds").forEach(json::remove);
+		json.addProperty("krakenBiteDamage", 3);
+		HorrorConfig config = load(json.toString());
+		assertEquals(3, config.krakenBiteDamage());
+		assertEquals(20, config.wardingFloatMinutes());
+		assertEquals(350, config.krakenHealth());
+		assertEquals(5, config.krakenKillQuietDays());
+		assertEquals(List.of(), warnings);
+	}
+
 	@Test
 	void loadWarnsOnceForEachCrossedStrangerPair() throws IOException {
 		for (String bad : List.of("{\"strangerMinMinutes\": 30, \"strangerMaxMinutes\": 25}",

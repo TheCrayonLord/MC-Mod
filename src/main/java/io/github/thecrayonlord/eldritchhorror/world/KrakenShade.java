@@ -5,8 +5,10 @@ import io.github.thecrayonlord.eldritchhorror.core.KrakenBody;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter.Phase;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.phys.Vec3;
@@ -39,6 +41,7 @@ final class KrakenShade {
 
 	private final ServerLevel level;
 	private final HorrorConfig c;
+	private final KrakenLife life;
 	private final float yaw;
 	/** The way the prey points at first, along which the body passes. */
 	private final Vec3 heading;
@@ -54,6 +57,7 @@ final class KrakenShade {
 	KrakenShade(ServerLevel level, float yaw, HorrorConfig c) {
 		this.level = level;
 		this.c = c;
+		this.life = new KrakenLife(level, c);
 		this.yaw = yaw;
 		this.heading = Vec3.directionFromRotation(0, yaw);
 	}
@@ -83,6 +87,9 @@ final class KrakenShade {
 			// From now on it keeps its depth, as it has hold of its prey.
 			settle(prey);
 			settled = true;
+			if (shadow != null) {
+				shadow.setStrikable();
+			}
 		} else {
 			beak = new Vec3(prey.x, beak.y, prey.z);
 		}
@@ -115,6 +122,7 @@ final class KrakenShade {
 			shadow = ModEntities.KRAKEN_SHADOW.create(level, EntitySpawnReason.EVENT);
 			if (shadow != null) {
 				shadow.snapTo(place, yaw, 0);
+				shadow.whenStruck(life::strike);
 				level.addFreshEntity(shadow);
 				KrakenAttack.playRumble(level, place);
 			}
@@ -210,8 +218,40 @@ final class KrakenShade {
 		return best;
 	}
 
-	void sink() {
+	/* Its life */
+
+	KrakenLife life() {
+		return life;
+	}
+
+	/** Where its beak is just now. */
+	Vec3 place() {
+		return shadow == null ? beak : shadow.position();
+	}
+
+	/** To be called every tick once the tentacles have risen, for as long as one is not cut. */
+	void guard(Predicate<ServerPlayer> held) {
+		if (shadow != null && settled && !life.isDead()) {
+			life.guard(shadow, held);
+		}
+	}
+
+	/** Has it lie there with its arms slack and its beak open. */
+	void expose() {
+		life.expose();
 		if (shadow != null) {
+			shadow.expose();
+		}
+	}
+
+	/** Has it go down and be gone, or die if there is no life left in it. */
+	void sink() {
+		if (shadow == null) {
+			return;
+		}
+		if (life.isDead()) {
+			shadow.die();
+		} else {
 			shadow.sink();
 		}
 	}

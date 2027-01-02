@@ -1,0 +1,21 @@
+{
+	"parent": "minecraft:adventure/root",
+	"criteria": {
+		"killed": {
+			"trigger": "minecraft:impossible"
+		}
+	},
+	"display": {
+		"icon": {
+			"id": "eldritchhorror:kraken_beak"
+		},
+		"title": {
+			"translate": "advancements.eldritchhorror.kill_kraken.title"
+		},
+		"description": {
+			"translate": "advancements.eldritchhorror.kill_kraken.description"
+		},
+		"frame": "challenge",
+		"hidden": true
+	}
+}

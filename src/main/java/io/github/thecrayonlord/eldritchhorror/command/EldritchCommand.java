@@ -5,6 +5,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenKill;
 import io.github.thecrayonlord.eldritchhorror.core.StageRules;
 import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
@@ -14,6 +15,7 @@ import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
+import io.github.thecrayonlord.eldritchhorror.world.WardingFloats;
 import java.util.Locale;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -145,14 +147,26 @@ public final class EldritchCommand {
 								.executes(c -> raiseKraken(c.getSource(), player(c)))))
 				.then(Commands.literal("end")
 						.then(Commands.argument(PLAYER, EntityArgument.player())
-								.executes(c -> endKraken(c.getSource(), player(c)))));
+								.executes(c -> endKraken(c.getSource(), player(c)))))
+				.then(Commands.literal("health")
+						.then(Commands.argument(PLAYER, EntityArgument.player())
+								.executes(c -> krakenHealth(c.getSource(), player(c)))));
 	}
 
 	private static int raiseKraken(CommandSourceStack source, ServerPlayer p) {
-		return KrakenDirector.rise(p)
-				? reply(source, Component.translatable(KEY + "kraken.rise", p.getDisplayName()))
-				: fail(source, Component.translatable(KEY + (KrakenDirector.isOnItsWaters(p) ? "kraken.not_now" : "kraken.no_deep_water"),
-						p.getDisplayName()));
+		if (KrakenDirector.rise(p)) {
+			return reply(source, Component.translatable(KEY + "kraken.rise", p.getDisplayName()));
+		}
+		String reason = !KrakenDirector.isOnItsWaters(p) ? "no_deep_water"
+				: WardingFloats.isGuarded(p, EldritchHorror.config()) ? "warded" : "not_now";
+		return fail(source, Component.translatable(KEY + "kraken." + reason, p.getDisplayName()));
+	}
+
+	private static int krakenHealth(CommandSourceStack source, ServerPlayer p) {
+		return KrakenDirector.health(p)
+				.map(health -> reply(source, Component.translatable(KEY + "kraken.health", p.getDisplayName(),
+						health.left(), health.full())))
+				.orElseGet(() -> fail(source, Component.translatable(KEY + "kraken.none", p.getDisplayName())));
 	}
 
 	private static int endKraken(CommandSourceStack source, ServerPlayer p) {
@@ -220,7 +234,8 @@ public final class EldritchCommand {
 		return reply(source, Component.translatable(KEY + "status.kraken", p.getDisplayName(),
 				Math.ceilDiv(KrakenDirector.ticksUntilNext(p), TICKS_PER_SECOND),
 				Math.ceilDiv(KrakenDirector.ticksUntilTaken(p), TICKS_PER_SECOND),
-				Math.ceilDiv(KrakenDirector.graceLeft(p), TICKS_PER_SECOND)));
+				Math.ceilDiv(KrakenDirector.graceLeft(p), TICKS_PER_SECOND),
+				KrakenKill.quietDays(KrakenDirector.quietLeft(p))));
 	}
 
 	/** Also drops any pending omen, which would otherwise move them up a stage at the next dusk. */

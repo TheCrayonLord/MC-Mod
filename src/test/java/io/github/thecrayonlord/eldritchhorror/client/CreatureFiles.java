@@ -52,6 +52,12 @@ final class CreatureFiles {
 				.definitions()[0];
 	}
 
+	/** The shape of something that is no creature: {@code folder} is what the files of its kind are in. */
+	static GeometryDefinition geometry(String name, String folder) {
+		return read(Geometry.GSON, Geometry.class, "geckolib/models/",
+				Identifier.fromNamespaceAndPath("eldritchhorror", folder + "/" + name), ".geo.json").definitions()[0];
+	}
+
 	static Map<String, ActorAnimation> animations(String name) {
 		return read(ActorAnimations.GSON, ActorAnimations.class, "geckolib/animations/",
 				model(name).getAnimationResource(null), ".animation.json").animations();
