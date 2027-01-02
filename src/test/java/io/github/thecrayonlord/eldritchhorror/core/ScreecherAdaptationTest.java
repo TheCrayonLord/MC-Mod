@@ -83,6 +83,15 @@ class ScreecherAdaptationTest {
 	}
 
 	@Test
+	void onlyTheNewestWithinTheLimitCount() {
+		Adaptations a = new Adaptations(List.of(DamageKind.MAGIC, DamageKind.MELEE, DamageKind.FIRE), 7);
+		assertEquals(new Adaptations(List.of(DamageKind.MELEE, DamageKind.FIRE), 7),
+				a.limited(TestConfigs.with("screecherMaxAdaptations", 2)));
+		assertEquals(a, a.limited(TestConfigs.with("screecherMaxAdaptations", 3)));
+		assertEquals(new Adaptations(List.of(), 7), a.limited(TestConfigs.with("screecherMaxAdaptations", 0)));
+	}
+
+	@Test
 	void aLimitOfZeroKeepsNone() {
 		Adaptations a = ScreecherAdaptation.afterDriveOff(new Adaptations(List.of(DamageKind.FIRE), 1),
 				Map.of(DamageKind.MELEE, 1.0), TestConfigs.with("screecherMaxAdaptations", 0));

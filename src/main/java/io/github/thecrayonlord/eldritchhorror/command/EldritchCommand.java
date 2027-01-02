@@ -4,6 +4,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.KrakenKill;
 import io.github.thecrayonlord.eldritchhorror.core.StageRules;
@@ -16,6 +17,7 @@ import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
 import io.github.thecrayonlord.eldritchhorror.world.WardingFloats;
+import io.github.thecrayonlord.eldritchhorror.world.WorldHorror;
 import java.util.Locale;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -25,6 +27,7 @@ import net.minecraft.commands.arguments.DoubleArgument;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -232,11 +235,22 @@ public final class EldritchCommand {
 		reply(source, Component.translatable(KEY + "status.deepone", p.getDisplayName(),
 				DeepOneDirector.grudge(p), Math.ceilDiv(DeepOneDirector.ticksUntilNext(p), TICKS_PER_SECOND)));
 		KrakenDirector.Health next = KrakenDirector.healthOfNext(p);
-		return reply(source, Component.translatable(KEY + "status.kraken", p.getDisplayName(),
+		reply(source, Component.translatable(KEY + "status.kraken", p.getDisplayName(),
 				Math.ceilDiv(KrakenDirector.ticksUntilNext(p), TICKS_PER_SECOND),
 				Math.ceilDiv(KrakenDirector.ticksUntilTaken(p), TICKS_PER_SECOND),
 				Math.ceilDiv(KrakenDirector.graceLeft(p), TICKS_PER_SECOND),
 				KrakenKill.quietDays(KrakenDirector.quietLeft(p)), next.left(), next.full()));
+		Adaptations adaptations = WorldHorror.get(source.getServer()).adaptations().limited(EldritchHorror.config());
+		return reply(source, Component.translatable(KEY + "status.screecher", adaptations.returns(),
+				resisted(adaptations)));
+	}
+
+	private static Component resisted(Adaptations a) {
+		if (a.resisted().isEmpty()) {
+			return Component.translatable(KEY + "status.screecher.nothing");
+		}
+		return Component.translatable(KEY + "status.screecher.oldest_first", ComponentUtils.formatList(a.resisted(),
+				kind -> Component.translatable(KEY + "status.screecher." + kind.name().toLowerCase(Locale.ROOT))));
 	}
 
 	/** Also drops any pending omen, which would otherwise move them up a stage at the next dusk. */

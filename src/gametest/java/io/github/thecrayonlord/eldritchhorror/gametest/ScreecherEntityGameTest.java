@@ -251,6 +251,37 @@ public class ScreecherEntityGameTest {
 		});
 	}
 
+	/** What it drops falls into the lava that drove it off. */
+	@GameTest(environment = NIGHT, maxTicks = 200)
+	public void itsSinewOutlastsTheLavaThatDroveItOff(GameTestHelper helper) {
+		ServerPlayer player = joinPrey(helper);
+		TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(6.5, FLOOR + 1, 6.5)));
+		for (BlockPos pos : BlockPos.betweenClosed(0, FLOOR + 1, 0, 4, FLOOR + 3, 4)) {
+			boolean inside = pos.getX() > 0 && pos.getX() < 4 && pos.getZ() > 0 && pos.getZ() < 4;
+			helper.setBlock(pos, inside ? pos.getY() == FLOOR + 1 ? Blocks.LAVA : Blocks.AIR : Blocks.STONE);
+		}
+		ScreecherEntity screecher = hunt(helper, player, new Vec3(2.5, FLOOR + 1, 2.5), Adaptations.none());
+		screecher.setNoAi(true);
+		hit(screecher, screecher.damageSources().lava(), 596);
+		int[] dropped = new int[1];
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(screecher.isDrivenOff(), "the lava itself should do the rest"))
+				.thenExecute(TestPlayers.step(() -> {
+					dropped[0] = sinewsNear(helper, screecher);
+					helper.assertTrue(dropped[0] > 0, "it should drop its sinew");
+				}, player))
+				.thenIdle(40)
+				.thenExecute(TestPlayers.step(() -> {
+					helper.assertValueEqual(sinewsNear(helper, screecher), dropped[0], "sinews left");
+					helper.getLevel().getEntitiesOfClass(ItemEntity.class, screecher.getBoundingBox().inflate(3)).forEach(item -> {
+						helper.assertTrue(item.isInLava(), "it should have lain in the lava all along");
+						item.discard();
+					});
+					BlockPos.betweenClosed(0, FLOOR + 1, 0, 4, FLOOR + 3, 4).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+					finish(helper, screecher, player);
+				}, player));
+	}
+
 	/** In the same tick, either one first, and however much stronger the other is. */
 	@GameTest(environment = NIGHT)
 	public void aBlowWhileItBurnsCountsInFull(GameTestHelper helper) {

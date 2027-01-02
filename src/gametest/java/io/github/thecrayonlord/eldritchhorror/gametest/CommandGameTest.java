@@ -3,6 +3,8 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
+import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
 import io.github.thecrayonlord.eldritchhorror.world.DeepOneDirector;
 import io.github.thecrayonlord.eldritchhorror.world.GauntDirector;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
@@ -10,6 +12,7 @@ import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.StrangerDirector;
+import io.github.thecrayonlord.eldritchhorror.world.WorldHorror;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -106,9 +109,13 @@ public class CommandGameTest {
 
 	/** What the status of this player says of the kraken. */
 	static String statusOfKraken(GameTestHelper helper, String name) {
+		return statusOf(helper, name, "kraken");
+	}
+
+	private static String statusOf(GameTestHelper helper, String name, String creature) {
 		Replies replies = new Replies();
 		accepts(source(helper, replies, LevelBasedPermissionSet.GAMEMASTER), "eldritch status " + name);
-		return replies.received.stream().filter(line -> line.getKey().equals("commands.eldritchhorror.status.kraken"))
+		return replies.received.stream().filter(line -> line.getKey().equals("commands.eldritchhorror.status." + creature))
 				.map(line -> MutableComponent.create(line).getString()).findFirst().orElse("nothing");
 	}
 
@@ -234,8 +241,8 @@ public class CommandGameTest {
 					.withPermission(LevelBasedPermissionSet.GAMEMASTER);
 			helper.assertTrue(accepts(self, "eldritch status"), "status of oneself");
 			helper.assertTrue(accepts(self, "eldritch status " + name), "status by name");
-			helper.assertValueEqual(replies.received.size(), 10, "lines of reply");
-			for (int i = 0; i < 10; i += 5) {
+			helper.assertValueEqual(replies.received.size(), 12, "lines of reply");
+			for (int i = 0; i < 12; i += 6) {
 				TranslatableContents reply = replies.received.get(i);
 				helper.assertValueEqual(reply.getKey(), "commands.eldritchhorror.status", "reply");
 				Object[] args = reply.getArgs();
@@ -264,6 +271,32 @@ public class CommandGameTest {
 				helper.assertValueEqual(kraken.getArgs()[1], 71, "seconds afloat until the next encounter");
 				helper.assertValueEqual(kraken.getArgs()[2], 31, "seconds of swimming until it comes for them");
 				helper.assertValueEqual(kraken.getArgs()[3], 0, "seconds of grace");
+
+				helper.assertValueEqual(replies.received.get(i + 5).getKey(), "commands.eldritchhorror.status.screecher",
+						"sixth line");
+			}
+		});
+	}
+
+	/** Those that count, as there may be more saved than the limit allows. */
+	@GameTest
+	public void statusListsWhatTheScreecherResists(GameTestHelper helper) {
+		withPlayer(helper, (player, name) -> {
+			WorldHorror world = WorldHorror.get(helper.getLevel().getServer());
+			WorldState before = WorldState.of(world);
+			try {
+				world.setAdaptations(Adaptations.none());
+				helper.assertValueEqual(statusOf(helper, name, "screecher"),
+						"The screecher: driven off 0 times, resists nothing", "status of a new world");
+				world.setAdaptations(new Adaptations(List.of(DamageKind.OTHER, DamageKind.MELEE, DamageKind.FIRE,
+						DamageKind.MELEE, DamageKind.PROJECTILE, DamageKind.EXPLOSION), 7));
+				helper.assertValueEqual(statusOf(helper, name, "screecher"), "The screecher: driven off 7 times, "
+						+ "resists (oldest first) blows, fire, blows, projectiles, explosions", "status with too many");
+				world.setAdaptations(new Adaptations(List.of(DamageKind.MAGIC, DamageKind.OTHER), 2));
+				helper.assertValueEqual(statusOf(helper, name, "screecher"), "The screecher: driven off 2 times, "
+						+ "resists (oldest first) magic, other harm", "status with the other kinds");
+			} finally {
+				before.restore(world);
 			}
 		});
 	}

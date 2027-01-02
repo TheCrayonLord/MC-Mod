@@ -1,6 +1,8 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import com.mojang.datafixers.util.Either;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
 import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
@@ -28,6 +30,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Unit;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.clock.ClockTimeMarkers;
 import net.minecraft.world.clock.WorldClocks;
@@ -497,6 +500,33 @@ public class ScreecherDirectorGameTest {
 			second.hurtServer(scene.level, second.damageSources().lava(), 600);
 			helper.assertFalse(second.isDrivenOff(), "the same again should not be enough");
 			helper.assertValueEqual(second.damageThisVisit(), Map.of(DamageKind.FIRE, 75.0), "damage counted");
+		});
+	}
+
+	/** As a world has it whose owner has lowered the limit: two more than that here. All stay saved until the next drive-off. */
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void onlyTheNewestOfTooManySavedResistancesCount(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			helper.assertValueEqual(EldritchHorror.config().screecher().maxAdaptations(), 5, "the limit");
+			Adaptations saved = WorldHorror.TYPE.codec().parse(JsonOps.INSTANCE, JsonParser.parseString("""
+					{"adaptations": {"resisted": ["FIRE", "MELEE", "MELEE", "MAGIC", "FIRE", "OTHER", "OTHER"], "returns": 7}}
+					""")).getOrThrow().adaptations();
+			helper.assertValueEqual(saved.resisted().size(), 7, "resistances read");
+			scene.world.setAdaptations(saved);
+
+			ScreecherEntity screecher = scene.summon();
+			DamageSource sword = scene.player.damageSources().playerAttack(scene.player);
+			screecher.hurtServer(scene.level, sword, 100);
+			screecher.hurtServer(scene.level, scene.player.damageSources().lava(), 100);
+			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(DamageKind.MELEE, 50.0, DamageKind.FIRE, 12.5),
+					"damage counted");
+
+			screecher.damageCooldownTime = 0;
+			screecher.hurtServer(scene.level, sword, 1000);
+			helper.assertTrue(screecher.isDrivenOff(), "it should be driven off");
+			untilGone(scene, screecher);
+			scene.assertOver(false, new Adaptations(List.of(DamageKind.MAGIC, DamageKind.FIRE, DamageKind.OTHER,
+					DamageKind.OTHER, DamageKind.MELEE), 8));
 		});
 	}
 

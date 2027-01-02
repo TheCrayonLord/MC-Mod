@@ -229,21 +229,26 @@ nor as getting away.
 - A cave inside a mountain, above sea level, counts as the surface. Underground means both below
   sea level and roofed over.
 - A glass roof counts as open sky, so sanity drains under it at night as if you were outside.
-- In the Nether and End, sanity still follows the Overworld's day and night.
+- In the Nether and End, sanity still follows the Overworld's day and night, but the night is only a quarter
+  as strong there.
 
 **The screecher**
 - It walks through leaves, as it is too tall for most woods. It never changes them. You cannot see each
   other through them, but it can hit you through them.
 - On top of a pillar 10 blocks high you are out of its reach.
-- It adapts at most 4 times in total. After that, driving it off makes it a little faster (up to a
-  limit) but no tougher.
+- It holds at most 5 adaptations. After that, each new one pushes out the oldest, so what you have not
+  used for a while hurts it again. `/eldritch status` lists them, the oldest first.
+- **A settings file from an earlier build keeps `"screecherMaxAdaptations": 4`.** Change it to 5 by hand in
+  `config/eldritchhorror.json` and restart, or it goes on holding four. If you lower the number, only the newest count
+  from its next visit on.
 - Someone who always goes to bed at dusk will dodge every visit.
 - A player already in bed when it arrives can still sleep the night away. That counts as getting away.
 - A player high above the land (a tall tower or sky base) gets no visit: it finds nowhere to stand.
   That counts as getting away too, so it tries again sooner.
 - A player in a mine above sea level counts as on the surface, so it appears on top of the land.
-- Only damage that a player (or their pet) causes counts toward driving it off. Burning and lava do
-  not, including after Fire Aspect or a flaming arrow.
+- Damage that a player (or their pet) causes counts toward driving it off. So do fire, lava, magma and
+  burning, whoever lit them, but only for a quarter: lava alone takes over a minute, and burning alone ten.
+  If fire did it the most harm, it comes back resistant to fire. Nothing else hurts it. Its sinew does not burn.
 - Its head and claws stick out beyond the area that registers hits.
 - Its feet slide when it walks, and its head does not turn to follow you.
 - Sneaking or keeping still out of its sight hides you from it.

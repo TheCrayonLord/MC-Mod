@@ -18,6 +18,12 @@ public record Adaptations(List<DamageKind> resisted, int returns) {
 		return new Adaptations(List.of(), 0);
 	}
 
+	/** These with no more resistances than the limit allows. The oldest go first. */
+	public Adaptations limited(HorrorConfig c) {
+		int tooMany = Math.max(0, resisted.size() - c.screecher().maxAdaptations());
+		return new Adaptations(resisted.subList(tooMany, resisted.size()), returns);
+	}
+
 	/** How many times over it resists this kind. */
 	public int stacks(DamageKind kind) {
 		return Collections.frequency(resisted, kind);

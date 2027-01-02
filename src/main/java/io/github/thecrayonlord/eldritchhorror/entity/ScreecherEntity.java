@@ -159,11 +159,12 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		quarry = target;
 		quarryLastPosition = target.position();
 		quarryLastNoticed = target.position();
-		adaptations = a;
+		HorrorConfig c = EldritchHorror.config();
+		// The limit may have been lowered since they were saved.
+		adaptations = a.limited(c);
 		if (level() instanceof ServerLevel level) {
 			setColour(Lands.screecherColour(level, blockPosition()));
 		}
-		HorrorConfig c = EldritchHorror.config();
 		getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(c.screecher().baseSpeed() * (1 + a.speedBonus(c)));
 	}
 

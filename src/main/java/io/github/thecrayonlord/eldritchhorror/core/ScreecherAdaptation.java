@@ -29,7 +29,6 @@ public final class ScreecherAdaptation {
 		if (worst != null) {
 			resisted.add(worst);
 		}
-		int tooMany = Math.max(0, resisted.size() - c.screecher().maxAdaptations());
-		return new Adaptations(resisted.subList(tooMany, resisted.size()), a.returns() + 1);
+		return new Adaptations(resisted, a.returns() + 1).limited(c);
 	}
 }

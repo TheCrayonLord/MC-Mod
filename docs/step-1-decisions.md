@@ -42,13 +42,13 @@ Levi was away while step 1 was built, and answered the open questions on 2027-01
 
 Nothing in this list has been built, except where it says so. It comes as one piece of work after step 3.
 
-- **The screecher's colour.** Use all three (bone-grey, ash-black, grave-pale), a different one for each area. **Not built yet**: it is always bone-grey.
+- **The screecher's colour.** Use all three (bone-grey, ash-black, grave-pale), a different one for each area. **Partly built**: it goes by the land where it appears (grave-pale in snow and cold, ash-black in swamps, dark forest, jungle, desert and badlands, bone-grey elsewhere), but all three still look bone-grey until their textures are in the game.
 - **Its head and claws reach outside the area that registers hits, so swings at them miss.** Your answer was: "Is it slight? If its not much then lets leave it". You also asked whether it can crawl. It is about 1.6 blocks at the head, which was judged not to be slight. So the call made for you is to make the head and claws hittable, without widening the body, and to let it crawl into low spaces. Cost if wrong: that work, where you might have left it as it is. One word from you stops it. **Not built yet.**
 - **Going to bed at dusk dodges every visit.** Fine as it is. Nothing to change.
 - **A pillar 10 blocks high is out of its reach.** It should climb when it cannot reach you on foot. **Not built yet.**
-- **Fire does not count toward driving it off; only damage traced to a player does.** Fire should help, but it should take many more hits, and the screecher then adapts to fire. **Not built yet.**
-- **It adapts at most four times in total.** It should have five adaptations. Once it is full, the oldest drops out to make room for a new one. **Not built yet.**
-- **In the Nether and the End, "night" follows the Overworld clock.** The effects of night should be felt there, at a slower rate. **Not built yet**: there is no slower rate, and what depends on night there simply follows the Overworld's clock.
+- **Fire does not count toward driving it off; only damage traced to a player does.** Fire should help, but it should take many more hits, and the screecher then adapts to fire. **Built**: fire, lava, magma and burning count for a quarter, whoever lit them (`screecherFireFactor`).
+- **It adapts at most four times in total.** It should have five adaptations. Once it is full, the oldest drops out to make room for a new one. **Built.** A settings file that already exists keeps `"screecherMaxAdaptations": 4` until you change it to 5 by hand.
+- **In the Nether and the End, "night" follows the Overworld clock.** The effects of night should be felt there, at a slower rate. **Built**: the drain on sanity, false screeches and hallucinations come at a quarter of the rate there (`otherDimensionNightRate`).
 - **Its feet slide when it walks.** Its legs should step as it walks. **Not built yet.**
 - **Its head does not turn toward the player.** It should look at you. **Not built yet.**
 - **The five sounds.** You have listened to them:

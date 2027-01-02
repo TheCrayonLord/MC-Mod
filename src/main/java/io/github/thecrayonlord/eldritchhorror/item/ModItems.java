@@ -37,8 +37,11 @@ public final class ModItems {
 					.networkSynchronized(ByteBufCodecs.VAR_INT)
 					.build());
 
-	/** What the screecher leaves behind when it is driven off. It has no use yet. */
-	public static final Item STRANGE_SINEW = create("strange_sinew", Item::new, new Item.Properties());
+	/**
+	 * What the screecher leaves behind when it is driven off. It has no use yet. Fire can drive the screecher off, and
+	 * would burn what it drops if it could.
+	 */
+	public static final Item STRANGE_SINEW = create("strange_sinew", Item::new, new Item.Properties().fireResistant());
 
 	/** What the stranger sometimes leaves where it stood. */
 	public static final Item TORN_PAGE = create("torn_page", TornPageItem::new, new Item.Properties().stacksTo(1));
