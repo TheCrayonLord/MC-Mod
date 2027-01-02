@@ -581,7 +581,8 @@ script.
 **Seen working in a real game** (a development copy, drawn in software, without sound): a raid of three coming ashore
 and attacking at night; the kraken from warning to crushing, by day and by night; cutting free; a swimmer dragged
 to the beak and eaten, with the message and the things left behind; one cut free with an iron sword; a diver taken from
-the sea bed; a jump out of a held boat; everything fading in and out; a warding float hung, used up, and keeping the
+the sea bed; a jump out of a held boat; a boat that a held swimmer cannot get into, and can once the tentacle is cut; a
+boat that ends the warning as you get in; everything fading in and out; a warding float hung, used up, and keeping the
 kraken away; an exposed kraken struck with a Sharpness V sword until it sank away; and one killed, with a sword that only
 a command can make.
 
@@ -609,13 +610,13 @@ a command can make.
 
 ## Automated checks
 
-- **607 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
+- **609 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
   sounds. All passed.
-- **452 game tests**, which run in a real server world without a screen. After the last change they were run 10 times in
-  a row, and all passed every time. In ten earlier runs the stranger at a window behind a broken pane failed twice.
+- **471 game tests**, which run in a real server world without a screen. After the last change they were run 20 times in
+  a row, and all passed every time.
 
-While step 3 was built, two more game tests failed now and then for a reason nobody has found yet: a night-gaunt hunting
-beside the world's border, and a Deep One swimming faster than it walks. Neither failed in these runs. That does not mean
-they are mended. For the stranger there is now a likely reason: the test does not wait for the light after it closes the
-hole in the wall, so that the room can still seem to be outdoors. The stranger itself is not at fault then. It is not
-mended yet.
+Four of them failed now and then while step 3 was built. For three the reason was found and mended. The test of the
+stranger at a broken window did not wait for the light in all the land that its hut stood on. And a night-gaunt flew on for
+a moment as it took hold of somebody, which could carry it a quarter of a block too far. In a test of armour against drowning, a Deep
+One that was slow to notice its player went for the other one instead. Why a Deep One once did not
+notice a player in time was not found. The test that failed then was about its speed, and no longer waits for that.

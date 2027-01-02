@@ -240,7 +240,7 @@ These were put off while building. The last round of fixes has been, and left th
 - For many parts the tests were written after the code, or together with it. For some of those the code was then broken on purpose, to show that the tests notice.
 
 **Put off and since done**
-- Two other tests failed now and then. At a hut that stood across the border of two chunks, the stranger's test did not wait for the light in both. And a night-gaunt flew on for one tick as it took hold of somebody, up to a quarter of a block, which could take it past the world's border. That was a fault in the mod, if a tiny one.
+- Three other tests failed now and then. In one, about armour against drowning, a Deep One that was slow to notice its player came upon the other one first. At a hut that stood across the border of two chunks, the stranger's test did not wait for the light in both. And a night-gaunt flew on for one tick as it took hold of somebody, up to a quarter of a block, which could take it past the world's border. That was a fault in the mod, if a tiny one.
 - The fin on a Deep One's back stood slightly off its hump, and its pupils looked like plus signs.
 - Riding an animal hid you from the kraken, a raid at the outermost distance could send nobody, and a Deep One without water stayed for ever. See above.
 - The limit of the grudge was not applied to the wait. It is now, where the grudge is read.
