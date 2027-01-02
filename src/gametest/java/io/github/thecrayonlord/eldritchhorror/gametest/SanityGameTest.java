@@ -7,12 +7,16 @@ import io.github.thecrayonlord.eldritchhorror.world.Omens;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import java.util.List;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -145,6 +149,70 @@ public class SanityGameTest {
 				long screeches = soundsOver(4 * c.falseSenses().falseScreechMaxSeconds(), player, 30).stream()
 						.filter("screech_far"::equals).count();
 				helper.assertTrue(screeches >= 4 && screeches <= 11, "wrong number of screeches: " + screeches);
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
+		helper.succeed();
+	}
+
+	@GameTest
+	public void falseScreechesInTheNetherComeMoreSlowly(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		ServerPlayer player = TestPlayers.joinOnSurface(helper);
+		try {
+			atTime(helper, MIDNIGHT, () -> {
+				goTo(helper, player, Level.NETHER);
+				int earliest = 4 * c.falseSenses().falseScreechMinSeconds();
+				int latest = 4 * c.falseSenses().falseScreechMaxSeconds();
+				helper.assertFalse(soundsOver(earliest - 1, player, 30).contains("screech_far"),
+						"no false screech too early");
+				long screeches = soundsOver(4 * latest, player, 30).stream().filter("screech_far"::equals).count();
+				helper.assertTrue(screeches >= 4 && screeches <= 4 * latest / earliest + 1,
+						"wrong number of screeches: " + screeches);
+
+				SanityTicker.forceEffects(player);
+				helper.assertTrue(takeModSounds(player).contains("screech_far"), "one can be brought on at once");
+				helper.setTime(NOON);
+				SanityTicker.forceEffects(player);
+				helper.assertFalse(takeModSounds(player).contains("screech_far"), "but not by day");
+			});
+		} finally {
+			TestPlayers.leave(player);
+		}
+		helper.succeed();
+	}
+
+	/** High in the air, where there is neither light nor fire. */
+	private static void goTo(GameTestHelper helper, ServerPlayer player, ResourceKey<Level> dimension) {
+		ServerLevel level = helper.getLevel().getServer().getLevel(dimension);
+		player.teleportTo(level, 0.5, 200, 0.5, Set.of(), 0, 0, true);
+		helper.assertTrue(player.level() == level, "the player should be elsewhere");
+	}
+
+	@GameTest
+	public void nightInTheNetherWearsOnTheMindAtItsRate(GameTestHelper helper) {
+		HorrorConfig none = StrangerScene.configWith("{\"otherDimensionNightRate\": 0}");
+		ServerPlayer player = TestPlayers.joinOnSurface(helper);
+		try {
+			atTime(helper, MIDNIGHT, () -> {
+				for (ResourceKey<Level> dimension : List.of(Level.NETHER, Level.END)) {
+					String where = " in " + dimension.identifier();
+					goTo(helper, player, dimension);
+					helper.setTime(MIDNIGHT);
+					setSanity(player, 50);
+					SanityTicker.tick(player);
+					assertClose(helper, 50 - 1.5 / 4 / 60, sanity(player), "sanity by night" + where);
+
+					setSanity(player, 50);
+					SanityTicker.tick(player, none);
+					assertClose(helper, 50, sanity(player), "sanity by night at a rate of 0" + where);
+
+					helper.setTime(NOON);
+					setSanity(player, 50);
+					SanityTicker.tick(player);
+					assertClose(helper, 50, sanity(player), "sanity by day" + where);
+				}
 			});
 		} finally {
 			TestPlayers.leave(player);

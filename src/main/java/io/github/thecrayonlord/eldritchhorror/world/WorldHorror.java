@@ -7,6 +7,9 @@ import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
 import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherSchedule;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
@@ -34,10 +37,22 @@ public final class WorldHorror extends SavedData {
 			DamageKind::name);
 
 	private static final Codec<Adaptations> ADAPTATIONS_CODEC = RecordCodecBuilder.create(instance -> instance.group(
+			DAMAGE_KIND_CODEC.listOf().optionalFieldOf("resisted").forGetter(a -> Optional.of(a.resisted())),
+			// As steps 1 to 3 saved it. Read if there is no list, and no longer written.
 			Codec.unboundedMap(DAMAGE_KIND_CODEC, Codec.INT).optionalFieldOf("resist_stacks", Map.of())
-					.forGetter(Adaptations::resistStacks),
+					.forGetter(a -> Map.of()),
 			Codec.INT.optionalFieldOf("returns", 0).forGetter(Adaptations::returns)
-	).apply(instance, Adaptations::new));
+	).apply(instance, (resisted, stacks, returns) ->
+			new Adaptations(resisted.orElseGet(() -> inOrderOfKind(stacks)), returns)));
+
+	/** Nobody knows any more which of them came first. */
+	private static List<DamageKind> inOrderOfKind(Map<DamageKind, Integer> stacks) {
+		List<DamageKind> resisted = new ArrayList<>();
+		for (DamageKind kind : DamageKind.values()) {
+			resisted.addAll(Collections.nCopies(Math.max(0, stacks.getOrDefault(kind, 0)), kind));
+		}
+		return resisted;
+	}
 
 	// Every field is optional, so that a field added later does not lose older saves.
 	private static final Codec<WorldHorror> CODEC = RecordCodecBuilder.create(instance -> instance.group(

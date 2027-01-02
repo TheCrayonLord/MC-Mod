@@ -11,8 +11,10 @@ import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
 import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherColour;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
+import io.github.thecrayonlord.eldritchhorror.world.Lands;
 import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import java.util.EnumMap;
@@ -49,6 +51,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
@@ -59,8 +62,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The screecher: it hunts one player for a night and cannot be killed, only hurt by players
- * until it leaves. It never changes a block, but passes through leaves, as no woodland has room for
+ * The screecher: it hunts one player for a night and cannot be killed, only hurt by players, or
+ * burnt, until it leaves. It never changes a block, but passes through leaves, as no woodland has room for
  * it. They hide it, and hide others from it, all the same. One that is not on a visit leaves at once.
  */
 public class ScreecherEntity extends Monster implements GeoEntity {
@@ -80,6 +83,8 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	private static final EntityDataAccessor<Boolean> LEAVING = SynchedEntityData.defineId(ScreecherEntity.class,
 			EntityDataSerializers.BOOLEAN);
+	private static final EntityDataAccessor<Integer> COLOUR_ID = SynchedEntityData.defineId(ScreecherEntity.class,
+			EntityDataSerializers.INT);
 
 	private static final int TICKS_PER_SECOND = 20;
 	/** How often it thinks again about where to go. */
@@ -121,6 +126,9 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	private int ticksLeaving;
 	private boolean visitEnded;
 	private boolean strikeBlocked;
+	/* What the game keeps for the moment of safety after a blow, kept apart for burns. */
+	private int burnCooldownTime;
+	private float lastBurn;
 
 	public ScreecherEntity(EntityType<? extends ScreecherEntity> type, Level level) {
 		super(type, level);
@@ -143,12 +151,18 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	/* The visit */
 
-	/** Sets it on this player, whose whereabouts it knows to begin with. Call this when spawning it. */
+	/**
+	 * Sets it on this player, whose whereabouts it knows to begin with. Call this when spawning it, once it is in
+	 * its place.
+	 */
 	public void beginVisit(ServerPlayer target, Adaptations a) {
 		quarry = target;
 		quarryLastPosition = target.position();
 		quarryLastNoticed = target.position();
 		adaptations = a;
+		if (level() instanceof ServerLevel level) {
+			setColour(Lands.screecherColour(level, blockPosition()));
+		}
 		HorrorConfig c = EldritchHorror.config();
 		getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(c.screecher().baseSpeed() * (1 + a.speedBonus(c)));
 	}
@@ -173,13 +187,25 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		return drivenOff;
 	}
 
-	/** The damage that players have done to it, by kind, after its resistance. */
+	/** The damage that players and fire have done to it, by kind, as it counted towards driving it off. */
 	public Map<DamageKind, Double> damageThisVisit() {
 		return Map.copyOf(damageThisVisit);
 	}
 
+	/** That of the land where its visit began. */
+	public ScreecherColour colour() {
+		return ScreecherColour.byId(entityData.get(COLOUR_ID));
+	}
+
+	public void setColour(ScreecherColour colour) {
+		entityData.set(COLOUR_ID, colour.ordinal());
+	}
+
 	@Override
 	public void tick() {
+		if (burnCooldownTime > 0) {
+			burnCooldownTime--;
+		}
 		super.tick();
 		if (level() instanceof ServerLevel level && !isRemoved()) {
 			tickVisit(level);
@@ -278,10 +304,30 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		return cause instanceof Player || cause instanceof OwnableEntity pet && pet.getOwner() instanceof Player;
 	}
 
-	/** Nothing but a player can hurt it. */
+	/** Nothing but a player can hurt it, save for fire, whoever lit it. */
 	@Override
 	public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+		if (kindOf(source) == DamageKind.FIRE) {
+			return burn(level, source, damage);
+		}
 		return isCausedByPlayer(source) && super.hurtServer(level, source, damage);
+	}
+
+	/**
+	 * For a moment after it is hurt, the game lets nothing hurt it again but what is stronger. A burn has a moment of
+	 * its own, or standing in fire would protect it from blows, and blows from fire.
+	 */
+	private boolean burn(ServerLevel level, DamageSource source, float damage) {
+		int blowCooldownTime = damageCooldownTime;
+		float lastBlow = lastHurt;
+		damageCooldownTime = burnCooldownTime;
+		lastHurt = lastBurn;
+		boolean burnt = super.hurtServer(level, source, damage);
+		burnCooldownTime = damageCooldownTime;
+		lastBurn = lastHurt;
+		damageCooldownTime = blowCooldownTime;
+		lastHurt = lastBlow;
+		return burnt;
 	}
 
 	/** Counts the damage towards driving it off, in place of taking it from its health. */
@@ -292,7 +338,8 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		}
 		HorrorConfig c = EldritchHorror.config();
 		DamageKind kind = kindOf(source);
-		damageThisVisit.merge(kind, damage * adaptations.damageMultiplier(kind, c), Double::sum);
+		double factor = kind == DamageKind.FIRE ? c.screecher().fireFactor() : 1;
+		damageThisVisit.merge(kind, damage * factor * adaptations.damageMultiplier(kind, c), Double::sum);
 		if (damageThisVisit.values().stream().mapToDouble(Double::doubleValue).sum() >= c.screecher().driveOffDamage()) {
 			driveOff(level, c);
 		}
@@ -349,10 +396,10 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		}
 	}
 
-	/** Keeps it from crushing turtle eggs. */
+	/** Keeps it from crushing turtle eggs. Magma would not burn it if it always did so. */
 	@Override
 	public boolean isSteppingCarefully() {
-		return true;
+		return !level().getBlockState(getOnPosLegacy()).is(Blocks.MAGMA_BLOCK);
 	}
 
 	/** Keeps it from opening doors by way of pressure plates and tripwires. */
@@ -579,6 +626,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	protected void defineSynchedData(SynchedEntityData.Builder data) {
 		super.defineSynchedData(data);
 		data.define(LEAVING, false);
+		data.define(COLOUR_ID, ScreecherColour.BONE_GREY.ordinal());
 	}
 
 	@Override

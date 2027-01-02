@@ -1,6 +1,7 @@
 package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
@@ -9,7 +10,6 @@ import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.world.WorldHorror;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
@@ -24,7 +24,8 @@ public class WorldHorrorGameTest {
 	public void worldStateSurvivesReload(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();
 		WorldHorror state = WorldHorror.get(server);
-		Adaptations adaptations = new Adaptations(Map.of(DamageKind.MELEE, 2, DamageKind.FIRE, 1), 3);
+		Adaptations adaptations = new Adaptations(List.of(DamageKind.MELEE, DamageKind.FIRE,
+				DamageKind.MELEE), 3);
 
 		WorldState before = WorldState.of(state);
 		try {
@@ -69,6 +70,29 @@ public class WorldHorrorGameTest {
 		helper.assertValueEqual(state.visitDodgeable(), false, "visit dodgeable");
 		helper.assertValueEqual(state.lastVisitDodged(), false, "last visit dodged");
 		helper.assertValueEqual(state.lastTickedNight(), -1L, "last ticked night");
+		helper.succeed();
+	}
+
+	/** As steps 1 to 3 saved them: how many times each kind was resisted, and not in which order. */
+	@GameTest
+	public void oldSavesKeepTheirResistances(GameTestHelper helper) {
+		HorrorConfig c = EldritchHorror.config();
+		WorldHorror old = WorldHorror.TYPE.codec().parse(JsonOps.INSTANCE, JsonParser.parseString(
+				"{\"adaptations\": {\"resist_stacks\": {\"FIRE\": 1, \"MELEE\": 3}, \"returns\": 6}}")).getOrThrow();
+		Adaptations expected = new Adaptations(List.of(DamageKind.MELEE, DamageKind.MELEE, DamageKind.MELEE,
+				DamageKind.FIRE), 6);
+		helper.assertValueEqual(old.adaptations(), expected, "adaptations");
+		helper.assertValueEqual(old.adaptations().damageMultiplier(DamageKind.MELEE, c), 0.125, "share of blows");
+		helper.assertValueEqual(old.adaptations().damageMultiplier(DamageKind.FIRE, c), 0.5, "share of fire");
+		helper.assertValueEqual(old.adaptations().damageMultiplier(DamageKind.MAGIC, c), 1.0, "share of magic");
+
+		JsonObject saved = WorldHorror.TYPE.codec().encodeStart(JsonOps.INSTANCE, old).getOrThrow().getAsJsonObject();
+		JsonObject adaptations = saved.getAsJsonObject("adaptations");
+		helper.assertValueEqual(adaptations.get("resisted"),
+				JsonParser.parseString("[\"MELEE\", \"MELEE\", \"MELEE\", \"FIRE\"]"), "what is saved");
+		helper.assertFalse(adaptations.has("resist_stacks"), "only the list should be saved: " + adaptations);
+		helper.assertValueEqual(WorldHorror.TYPE.codec().parse(JsonOps.INSTANCE, saved).getOrThrow().adaptations(),
+				expected, "adaptations once saved again");
 		helper.succeed();
 	}
 

@@ -56,7 +56,7 @@ public class ScreecherDirectorGameTest {
 	private static final long DUSK = 13000;
 	private static final long NIGHT_TIME = 15000;
 	private static final int TICKS_PER_SECOND = 20;
-	private static final Adaptations ADAPTED = new Adaptations(Map.of(DamageKind.FIRE, 1), 1);
+	private static final Adaptations ADAPTED = new Adaptations(List.of(DamageKind.FIRE), 1);
 
 	private record Scene(GameTestHelper helper, MinecraftServer server, ServerLevel level, ServerPlayer player,
 			WorldHorror world) {
@@ -478,7 +478,25 @@ public class ScreecherDirectorGameTest {
 				screecher.tick();
 			}
 			helper.assertTrue(screecher.isRemoved(), "it should be gone");
-			scene.assertOver(false, new Adaptations(Map.of(DamageKind.FIRE, 1, DamageKind.MELEE, 1), 2));
+			scene.assertOver(false, new Adaptations(List.of(DamageKind.FIRE, DamageKind.MELEE), 2));
+		});
+	}
+
+	/** With nobody's hand in it, and then again with twice as much. */
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void itComesBackResistantToFire(GameTestHelper helper) {
+		withTarget(helper, 3, scene -> {
+			scene.world.setAdaptations(Adaptations.none());
+			ScreecherEntity first = scene.summon();
+			first.hurtServer(scene.level, first.damageSources().lava(), 600);
+			helper.assertTrue(first.isDrivenOff(), "600 points of fire should drive it off");
+			untilGone(scene, first);
+			scene.assertOver(false, new Adaptations(List.of(DamageKind.FIRE), 1));
+
+			ScreecherEntity second = scene.summon();
+			second.hurtServer(scene.level, second.damageSources().lava(), 600);
+			helper.assertFalse(second.isDrivenOff(), "the same again should not be enough");
+			helper.assertValueEqual(second.damageThisVisit(), Map.of(DamageKind.FIRE, 75.0), "damage counted");
 		});
 	}
 

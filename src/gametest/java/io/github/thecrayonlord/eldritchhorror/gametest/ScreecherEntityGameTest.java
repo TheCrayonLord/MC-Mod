@@ -4,6 +4,7 @@ import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
 import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherColour;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -44,6 +46,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FarmlandBlock;
@@ -163,13 +166,14 @@ public class ScreecherEntityGameTest {
 	}
 
 	@GameTest(environment = NIGHT)
-	public void theWorldCannotHurtIt(GameTestHelper helper) {
+	public void onlyFireHurtsItWithoutAPlayer(GameTestHelper helper) {
 		withScreecher(helper, (screecher, player) -> {
 			DamageSources sources = player.damageSources();
+			Mob zombie = EntityTypes.ZOMBIE.create(helper.getLevel(), EntitySpawnReason.EVENT);
 			screecher.kill(helper.getLevel());
 			for (DamageSource source : List.of(sources.genericKill(), sources.fellOutOfWorld(), sources.fall(),
-					sources.drown(), sources.inWall(), sources.lava(), sources.onFire(), sources.generic(),
-					sources.explosion(null, null), sources.mobAttack(screecher))) {
+					sources.drown(), sources.cactus(), sources.inWall(), sources.generic(), sources.explosion(null, null),
+					sources.mobAttack(zombie), sources.mobAttack(screecher))) {
 				hit(screecher, source, Float.MAX_VALUE);
 				helper.assertTrue(screecher.isAlive(), "it should survive " + source.getMsgId());
 			}
@@ -181,6 +185,99 @@ public class ScreecherEntityGameTest {
 			hit(screecher, sources.genericKill(), Float.MAX_VALUE);
 			hit(screecher, new DamageSource(sources.genericKill().typeHolder(), player), Float.MAX_VALUE);
 			helper.assertTrue(screecher.isAlive() && screecher.isDrivenOff(), "a player can at most drive it off");
+		});
+	}
+
+	/** Each as the game itself deals it, over 4 seconds. Lava does 4 points and the rest 1, twice a second or once. */
+	@GameTest(environment = NIGHT)
+	public void fireInTheWorldCountsForAQuarter(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			double factor = EldritchHorror.config().screecher().fireFactor();
+			helper.assertValueEqual(factor, 0.25, "what fire counts for");
+
+			for (BlockPos pos : BlockPos.betweenClosed(0, FLOOR, 0, 2, FLOOR, 2)) {
+				helper.setBlock(pos, Blocks.MAGMA_BLOCK);
+			}
+			assertBurnt(helper, player, screecher, 8 * factor, "on magma");
+			helper.assertFalse(screecher.isOnFire(), "magma should not set it alight");
+			floor(helper);
+
+			ScreecherEntity burning = still(helper, player);
+			burning.igniteForSeconds(8);
+			assertBurnt(helper, player, burning, 4 * factor, "while alight");
+
+			helper.setBlock(new BlockPos(1, FLOOR + 1, 1), Blocks.FIRE);
+			assertBurnt(helper, player, still(helper, player), 8 * factor, "in fire");
+
+			helper.setBlock(new BlockPos(1, FLOOR + 1, 1), Blocks.LAVA);
+			assertBurnt(helper, player, still(helper, player), 8 * 4 * factor, "in lava");
+			helper.setBlock(new BlockPos(1, FLOOR + 1, 1), Blocks.AIR);
+		});
+	}
+
+	private static void assertBurnt(GameTestHelper helper, ServerPlayer player, ScreecherEntity screecher,
+			double expected, String where) {
+		for (int i = 0; i < 80; i++) {
+			// Without a will of its own it does not fall, and so does not learn that it stands on anything.
+			screecher.setOnGround(true);
+			tickOnce(screecher);
+		}
+		Map<DamageKind, Double> counted = screecher.damageThisVisit();
+		screecher.discard();
+		helper.assertValueEqual(counted.keySet(), Set.of(DamageKind.FIRE), "kinds of damage " + where);
+		// The first burn can come a moment late.
+		double burnt = counted.get(DamageKind.FIRE);
+		helper.assertTrue(burnt > expected * 0.7 && burnt <= expected + 1e-6,
+				"damage " + where + " should be " + expected + ", was " + burnt);
+	}
+
+	@GameTest(environment = NIGHT)
+	public void fireAloneDrivesItOff(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			hit(screecher, screecher.damageSources().lava(), 300);
+			for (int i = 0; i < 20; i++) {
+				tickOnce(screecher);
+			}
+			hit(screecher, screecher.damageSources().onFire(), 296);
+			helper.assertFalse(screecher.isDrivenOff(), "596 points of fire should not be enough");
+			for (int i = 0; i < 20; i++) {
+				tickOnce(screecher);
+			}
+			hit(screecher, screecher.damageSources().hotFloor(), 4);
+			helper.assertTrue(screecher.isDrivenOff() && screecher.isLeaving(), "600 points of fire should be enough");
+			int sinews = sinewsNear(helper, screecher);
+			helper.assertTrue(sinews >= 1 && sinews <= 2, "wrong number of sinews: " + sinews);
+			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(DamageKind.FIRE, 150.0), "damage counted");
+		});
+	}
+
+	/** In the same tick, either one first, and however much stronger the other is. */
+	@GameTest(environment = NIGHT)
+	public void aBlowWhileItBurnsCountsInFull(GameTestHelper helper) {
+		withScreecher(helper, (screecher, player) -> {
+			ServerLevel level = helper.getLevel();
+			DamageSource sword = player.damageSources().playerAttack(player);
+			DamageSource lava = player.damageSources().lava();
+			helper.assertTrue(screecher.hurtServer(level, lava, 4), "the lava should burn it");
+			helper.assertTrue(screecher.hurtServer(level, sword, 3), "a weak blow should count while it burns");
+			helper.assertFalse(screecher.hurtServer(level, sword, 3), "a second blow should come too soon");
+			helper.assertFalse(screecher.hurtServer(level, lava, 4), "a second burn should come too soon");
+			helper.assertValueEqual(screecher.damageThisVisit(), Map.of(DamageKind.FIRE, 1.0, DamageKind.MELEE, 3.0),
+					"damage counted, the lava first");
+
+			ScreecherEntity other = still(helper, player);
+			helper.assertTrue(other.hurtServer(level, sword, 8), "the blow should land");
+			helper.assertTrue(other.hurtServer(level, lava, 4), "the lava should burn it after a strong blow");
+			helper.assertValueEqual(other.damageThisVisit(), Map.of(DamageKind.FIRE, 1.0, DamageKind.MELEE, 8.0),
+					"damage counted, the blow first");
+			for (int i = 0; i < 10; i++) {
+				tickOnce(other);
+			}
+			helper.assertTrue(other.hurtServer(level, sword, 8), "the next blow should be due");
+			helper.assertTrue(other.hurtServer(level, lava, 4), "the next burn should be due");
+			helper.assertValueEqual(other.damageThisVisit(), Map.of(DamageKind.FIRE, 2.0, DamageKind.MELEE, 16.0),
+					"damage counted half a second later");
+			other.discard();
 		});
 	}
 
@@ -219,7 +316,7 @@ public class ScreecherEntityGameTest {
 		ServerPlayer player = joinPrey(helper);
 		TestPlayers.step(() -> {
 			ScreecherEntity screecher = hunt(helper, player, SCREECHER_SPOT,
-					new Adaptations(Map.of(DamageKind.MELEE, 1), 2));
+					new Adaptations(List.of(DamageKind.MELEE), 2));
 			hit(screecher, player.damageSources().playerAttack(player), 100);
 			hit(screecher, player.damageSources().thrown(player, player), 10);
 			helper.assertValueEqual(screecher.damageThisVisit(),
@@ -227,6 +324,33 @@ public class ScreecherEntityGameTest {
 			double speed = screecher.getAttributeValue(Attributes.MOVEMENT_SPEED);
 			helper.assertTrue(Math.abs(speed - 0.36 * 1.1) < 1e-6, "two returns should make it faster: " + speed);
 			finish(helper, screecher, player);
+		}, player).run();
+	}
+
+	@GameTest(environment = NIGHT)
+	public void itsColourGoesByTheLand(GameTestHelper helper) {
+		ServerPlayer player = joinPrey(helper);
+		TestPlayers.step(() -> {
+			BlockPos spot = BlockPos.containing(helper.absoluteVec(SCREECHER_SPOT));
+			try (LandsGameTest.Land land = new LandsGameTest.Land(helper.getLevel(), spot)) {
+				land.set(Biomes.PLAINS);
+				ScreecherEntity screecher = still(helper, player);
+				helper.assertValueEqual(screecher.colour(), ScreecherColour.BONE_GREY, "colour on the plains");
+				land.set(Biomes.SNOWY_TAIGA);
+				helper.assertValueEqual(screecher.colour(), ScreecherColour.BONE_GREY, "colour of one already here");
+				screecher.discard();
+				ScreecherEntity pale = still(helper, player);
+				helper.assertValueEqual(pale.colour(), ScreecherColour.GRAVE_PALE, "colour in the snow");
+				land.set(Biomes.SWAMP);
+				helper.assertValueEqual(pale.colour(), ScreecherColour.GRAVE_PALE, "colour once it is elsewhere");
+				ScreecherEntity black = still(helper, player);
+				helper.assertValueEqual(black.colour(), ScreecherColour.ASH_BLACK, "colour in the swamp");
+				helper.assertTrue(black.getEntityData().getNonDefaultValues().stream()
+						.anyMatch(value -> value.value().equals(ScreecherColour.ASH_BLACK.ordinal())),
+						"clients should be told");
+				pale.discard();
+				finish(helper, black, player);
+			}
 		}, player).run();
 	}
 

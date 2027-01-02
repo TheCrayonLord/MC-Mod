@@ -1,6 +1,7 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
-import java.util.EnumMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /** What the screecher gains each time it is driven off. */
@@ -9,14 +10,11 @@ public final class ScreecherAdaptation {
 	}
 
 	/**
-	 * The adaptations for the next visit: one more return, and one more stack of resistance to
-	 * the kind of damage that hurt most, unless the stacks are full or nothing hurt it.
+	 * The adaptations for the next visit: one more return, and a resistance to the kind of damage that
+	 * hurt most, if anything did. Once there are too many, the oldest go to make room.
 	 */
 	public static Adaptations afterDriveOff(Adaptations a, Map<DamageKind, Double> damageThisVisit,
 			HorrorConfig c) {
-		Map<DamageKind, Integer> stacks = new EnumMap<>(DamageKind.class);
-		stacks.putAll(a.resistStacks());
-
 		DamageKind worst = null;
 		double most = 0;
 		for (DamageKind kind : DamageKind.values()) {
@@ -27,10 +25,11 @@ public final class ScreecherAdaptation {
 			}
 		}
 
-		int total = stacks.values().stream().mapToInt(Integer::intValue).sum();
-		if (worst != null && total < c.screecher().maxAdaptations()) {
-			stacks.merge(worst, 1, Integer::sum);
+		List<DamageKind> resisted = new ArrayList<>(a.resisted());
+		if (worst != null) {
+			resisted.add(worst);
 		}
-		return new Adaptations(stacks, a.returns() + 1);
+		int tooMany = Math.max(0, resisted.size() - c.screecher().maxAdaptations());
+		return new Adaptations(resisted.subList(tooMany, resisted.size()), a.returns() + 1);
 	}
 }

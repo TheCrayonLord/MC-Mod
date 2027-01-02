@@ -10,19 +10,19 @@ import org.junit.jupiter.api.Test;
 
 class SanityModelTest {
 	private static final HorrorConfig C = HorrorConfig.defaults();
-	private static final SanityInputs NIGHT_OUTDOORS = new SanityInputs(true, true, false, 4, false);
-	private static final SanityInputs DAY_OUTDOORS = new SanityInputs(false, true, false, 15, false);
+	private static final SanityInputs NIGHT_OUTDOORS = new SanityInputs(true, true, false, 4, false, false);
+	private static final SanityInputs DAY_OUTDOORS = new SanityInputs(false, true, false, 15, false, false);
 
 	private static void assertAfterOneMinute(double expected, double before, SanityInputs in) {
 		assertEquals(expected, SanityModel.step(before, in, 1, C), 1e-9);
 	}
 
 	private static SanityInputs underground(boolean night, int light) {
-		return new SanityInputs(night, false, true, light, false);
+		return new SanityInputs(night, false, true, light, false, false);
 	}
 
 	private static SanityInputs indoors(boolean night, int light) {
-		return new SanityInputs(night, false, false, light, false);
+		return new SanityInputs(night, false, false, light, false, false);
 	}
 
 	@Test
@@ -44,7 +44,7 @@ class SanityModelTest {
 
 	@Test
 	void firelightRestoresOnlyAtNight() {
-		assertAfterOneMinute(49, 50, new SanityInputs(true, true, false, 12, false));
+		assertAfterOneMinute(49, 50, new SanityInputs(true, true, false, 12, false, false));
 		assertAfterOneMinute(50.5, 50, indoors(true, 12));
 		assertAfterOneMinute(50, 50, indoors(true, 11));
 		assertAfterOneMinute(50, 50, indoors(false, 12));
@@ -55,10 +55,36 @@ class SanityModelTest {
 		assertAfterOneMinute(50, 50, indoors(true, 0));
 	}
 
+	private static SanityInputs elsewhere(boolean night, int light) {
+		return new SanityInputs(night, false, false, light, false, true);
+	}
+
+	@Test
+	void nightInAnotherDimensionDrainsAtItsRate() {
+		assertAfterOneMinute(50 - 1.5 / 4, 50, elsewhere(true, 0));
+		assertAfterOneMinute(50, 50, elsewhere(false, 0));
+		HorrorConfig none = TestConfigs.with("otherDimensionNightRate", 0);
+		assertEquals(50, SanityModel.step(50, elsewhere(true, 0), 1, none));
+	}
+
+	@Test
+	void otherChangesAreTheSameInAnotherDimension() {
+		assertAfterOneMinute(50.5 - 1.5 / 4, 50, elsewhere(true, 12));
+		assertAfterOneMinute(44 - 1.5 / 4, 50, new SanityInputs(true, false, false, 4, true, true));
+	}
+
+	@Test
+	void theNightIsAsStrongAsItsPlace() {
+		assertEquals(1, SanityModel.nightRate(true, false, C));
+		assertEquals(0.25, SanityModel.nightRate(true, true, C));
+		assertEquals(0, SanityModel.nightRate(false, false, C));
+		assertEquals(0, SanityModel.nightRate(false, true, C));
+	}
+
 	@Test
 	void seeingAHorrorStacksWithTheNight() {
-		assertAfterOneMinute(42.5, 50, new SanityInputs(true, true, false, 4, true));
-		assertAfterOneMinute(44, 50, new SanityInputs(false, false, false, 8, true));
+		assertAfterOneMinute(42.5, 50, new SanityInputs(true, true, false, 4, true, false));
+		assertAfterOneMinute(44, 50, new SanityInputs(false, false, false, 8, true, false));
 	}
 
 	@Test

@@ -29,6 +29,7 @@ public record ScreecherSettings(
 		int sleepBlockRadius,
 		double driveOffDamage,
 		double adaptResist,
+		/* How many resistances it can have at once. The oldest goes when there is one too many. */
 		int maxAdaptations,
 		double speedPerReturn,
 		double maxSpeedBonus,
@@ -47,15 +48,18 @@ public record ScreecherSettings(
 		int leaveSeconds,
 		/* How many strange sinews it drops when driven off. */
 		int sinewMin,
-		int sinewMax) {
+		int sinewMax,
+		/* The share of the damage done by fire, whoever lit it, that counts towards driving it off. */
+		double fireFactor) {
 
 	/* The screecher searches every block in reach for an opening, so the work grows with the cube of this. */
 	private static final double MAX_REACH = 16;
+	private static final int MAX_ADAPTATIONS = 32;
 
 	public static ScreecherSettings defaults() {
 		return new ScreecherSettings(
-				1, 3, 8, 15, 0.5, 3, 0, 75, 150, 48, 16, 5, 2, 64, 150, 0.5, 4, 0.05, 0.3, 48, 4.5, 9.0, 0.5, 5,
-				1.0, 0.36, 10, 1, 2);
+				1, 3, 8, 15, 0.5, 3, 0, 75, 150, 48, 16, 5, 2, 64, 150, 0.5, 5, 0.05, 0.3, 48, 4.5, 9.0, 0.5, 5,
+				1.0, 0.36, 10, 1, 2, 0.25);
 	}
 
 	/** These settings with every unusable value replaced by its default. */
@@ -122,7 +126,7 @@ public record ScreecherSettings(
 				positive(sleepBlockRadius, MAX_RADIUS, d.sleepBlockRadius),
 				positive(driveOffDamage, d.driveOffDamage),
 				adaptResist >= 0 && adaptResist <= 1 ? adaptResist : d.adaptResist,
-				notNegative(maxAdaptations, d.maxAdaptations),
+				notNegative(maxAdaptations, MAX_ADAPTATIONS, d.maxAdaptations),
 				notNegative(speedPerReturn, d.speedPerReturn),
 				notNegative(maxSpeedBonus, d.maxSpeedBonus),
 				positive(sightRange, MAX_RANGE, d.sightRange),
@@ -134,6 +138,7 @@ public record ScreecherSettings(
 				positive(baseSpeed, d.baseSpeed),
 				positive(leaveSeconds, MAX_SECONDS, d.leaveSeconds),
 				sinewMin,
-				sinewMax);
+				sinewMax,
+				notNegative(fireFactor, 1, d.fireFactor));
 	}
 }

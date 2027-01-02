@@ -91,12 +91,12 @@ public final class ScreecherSpawnPoint {
 	}
 
 	/**
-	 * The heights in this column at which there may be a floor. For a target underground that is any
-	 * in reach, from their own height outwards; for any other, only the top of the land.
+	 * The heights in this column at which there may be a floor. For a target underground, or in a dimension
+	 * with a roof, that is any in reach, from their own height outwards; for any other, only the top of the land.
 	 */
 	private static int[] floorsToTry(ServerPlayer target, BlockPos column, double farthest) {
 		ServerLevel level = target.level();
-		if (!NightTracker.isUnderground(target)) {
+		if (!NightTracker.isUnderground(target) && !level.dimensionType().hasCeiling()) {
 			return new int[] {level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ())};
 		}
 		int ownHeight = target.getBlockY();

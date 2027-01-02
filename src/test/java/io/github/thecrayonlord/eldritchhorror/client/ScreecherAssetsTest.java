@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.geckolib.loading.definition.animation.ActorAnimation;
 import com.geckolib.loading.definition.geometry.GeometryDefinition;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherColour;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -83,6 +84,13 @@ class ScreecherAssetsTest {
 	@Test
 	void everyFaceHasItsOwnPaintedPartOfTheTexture() throws IOException {
 		CreatureFiles.assertEveryFaceHasItsOwnPaintedPart(geometry, CreatureFiles.texture(SCREECHER));
+	}
+
+	@Test
+	void everyColourHasItsTexture() throws IOException {
+		for (ScreecherColour colour : ScreecherColour.values()) {
+			CreatureFiles.assertTextureIsOfTheStatedSize(geometry, CreatureFiles.texture(colour.textureName()));
+		}
 	}
 
 	/** The entry point only runs inside a whole client, so this reads its source. */

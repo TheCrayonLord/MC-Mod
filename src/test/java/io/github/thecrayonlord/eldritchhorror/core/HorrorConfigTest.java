@@ -29,6 +29,7 @@ class HorrorConfigTest {
 		assertEquals(0.25, c.nights().otherDimensionWeight());
 		assertEquals(128, c.nights().groupRadius());
 		assertEquals(32, c.nights().omenRadius());
+		assertEquals(0.25, c.nights().otherDimensionNightRate());
 		assertEquals(100, c.sanity().sanityMax());
 		assertEquals(70, c.sanity().tier1Below());
 		assertEquals(40, c.sanity().tier2Below());
@@ -70,7 +71,7 @@ class HorrorConfigTest {
 		assertEquals(64, c.screecher().sleepBlockRadius());
 		assertEquals(150, c.screecher().driveOffDamage());
 		assertEquals(0.5, c.screecher().adaptResist());
-		assertEquals(4, c.screecher().maxAdaptations());
+		assertEquals(5, c.screecher().maxAdaptations());
 		assertEquals(0.05, c.screecher().speedPerReturn());
 		assertEquals(0.3, c.screecher().maxSpeedBonus());
 		assertEquals(48, c.screecher().sightRange());
@@ -83,6 +84,7 @@ class HorrorConfigTest {
 		assertEquals(10, c.screecher().leaveSeconds());
 		assertEquals(1, c.screecher().sinewMin());
 		assertEquals(2, c.screecher().sinewMax());
+		assertEquals(0.25, c.screecher().fireFactor());
 		assertEquals(20, c.stranger().minMinutes());
 		assertEquals(45, c.stranger().maxMinutes());
 		assertEquals(30, c.stranger().retrySeconds());
@@ -255,6 +257,10 @@ class HorrorConfigTest {
 		assertEquals(1.0, sanitizedWith("{\"screecherAttackSeconds\": 0}").screecher().attackSeconds());
 		assertEquals(0.36, sanitizedWith("{\"screecherBaseSpeed\": 1e999}").screecher().baseSpeed());
 		assertEquals(10, sanitizedWith("{\"screecherLeaveSeconds\": 0}").screecher().leaveSeconds());
+		assertEquals(5, sanitizedWith("{\"screecherMaxAdaptations\": -1}").screecher().maxAdaptations());
+		assertEquals(5, sanitizedWith("{\"screecherMaxAdaptations\": 33}").screecher().maxAdaptations());
+		assertEquals(0, sanitizedWith("{\"screecherMaxAdaptations\": 0}").screecher().maxAdaptations());
+		assertEquals(32, sanitizedWith("{\"screecherMaxAdaptations\": 32}").screecher().maxAdaptations());
 	}
 
 	/** The smaller of each pair needs no limit of its own, as it may not be above the larger. */
@@ -320,6 +326,20 @@ class HorrorConfigTest {
 		assertEquals(8, c.screecher().minNights());
 		assertEquals(15, c.screecher().maxNights());
 		assertEquals(64, c.nights().groupRadius());
+	}
+
+	@Test
+	void sharesOfTheFireAndOfTheNightElsewhereAreFromZeroToOne() {
+		for (String bad : List.of("-0.1", "1.1", "1e999")) {
+			assertEquals(0.25, sanitizedWith("{\"screecherFireFactor\": " + bad + "}").screecher().fireFactor(), bad);
+			assertEquals(0.25, sanitizedWith("{\"otherDimensionNightRate\": " + bad + "}").nights()
+					.otherDimensionNightRate(), bad);
+		}
+		for (double good : List.of(0.0, 1.0)) {
+			assertEquals(good, sanitizedWith("{\"screecherFireFactor\": " + good + "}").screecher().fireFactor());
+			assertEquals(good, sanitizedWith("{\"otherDimensionNightRate\": " + good + "}").nights()
+					.otherDimensionNightRate());
+		}
 	}
 
 	@Test

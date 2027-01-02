@@ -32,7 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class SettingsFileTest {
 	private static final int SETTINGS_OF_STEP_3 = 183;
-	private static final int SETTINGS = 185;
+	private static final int SETTINGS = 187;
 	/** Java allows a constructor 255, and every later setting needs one or two. */
 	private static final int MAX_SLOTS = 200;
 	private static final Gson GSON = new Gson();
@@ -57,6 +57,13 @@ class SettingsFileTest {
 		return GSON.fromJson(text("settings-step-3.json"), JsonObject.class);
 	}
 
+	/** What the settings of step 3 are now by default. Only those named here have changed since. */
+	private static JsonObject defaultsOfOldSettings() throws IOException {
+		JsonObject defaults = stepThreeDefaults();
+		defaults.addProperty("screecherMaxAdaptations", 5);
+		return defaults;
+	}
+
 	private HorrorConfig load(String name) throws IOException {
 		Path file = dir.resolve(name);
 		Files.write(file, resource(name));
@@ -76,7 +83,7 @@ class SettingsFileTest {
 	@Test
 	void oldKeysKeepTheirOrderAndValues() throws IOException {
 		assertEquals(SETTINGS_OF_STEP_3, stepThreeDefaults().size());
-		assertEquals(text("settings-step-3.json"), oldSettings(HorrorConfig.defaults()));
+		assertEquals(PRETTY.toJson(defaultsOfOldSettings()), oldSettings(HorrorConfig.defaults()));
 	}
 
 	@Test
@@ -117,7 +124,7 @@ class SettingsFileTest {
 	/** Each setting alone, changed by a little or to the nearest that its neighbours allow. */
 	@TestFactory
 	Stream<DynamicTest> aFileFromStepThreeLoadsToTheSameValues() throws IOException {
-		JsonObject defaults = stepThreeDefaults();
+		JsonObject defaults = defaultsOfOldSettings();
 		return defaults.keySet().stream().map(key -> DynamicTest.dynamicTest(key, () -> {
 			JsonObject expected = defaults.deepCopy();
 			HorrorConfig config;

@@ -2,6 +2,7 @@ package io.github.thecrayonlord.eldritchhorror.gametest;
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherColour;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.net.PhantomPayload;
 import io.github.thecrayonlord.eldritchhorror.world.PlayerHorror;
@@ -10,7 +11,9 @@ import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector;
 import io.github.thecrayonlord.eldritchhorror.world.ScreecherDirector.Start;
 import io.github.thecrayonlord.eldritchhorror.world.WorldHorror;
 import io.netty.buffer.Unpooled;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.StreamSupport;
@@ -19,12 +22,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -40,6 +48,9 @@ public class PhantomGameTest {
 	/** Just above and below where the third tier begins. The first stays above it through a second of the night. */
 	private static final double TIER_TWO = 20.5;
 	private static final double TIER_THREE = 19;
+
+	private static final int ROOM_HEIGHT = 7;
+	private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE;
 
 	private record Scene(GameTestHelper helper, ServerLevel level, ServerPlayer player) {
 		/** Brings on every false thing that this player's sanity allows, and returns the phantoms among them. */
@@ -180,9 +191,6 @@ public class PhantomGameTest {
 			scene.player.setHealth(0);
 			helper.assertValueEqual(scene.force(TIER_THREE), List.of(), "phantoms for the dead");
 			scene.player.setHealth(20);
-
-			scene.player.teleportTo(scene.server().getLevel(Level.NETHER), 0.5, 64, 0.5, Set.of(), 0, 0, true);
-			helper.assertValueEqual(scene.force(TIER_THREE), List.of(), "phantoms in the Nether");
 		});
 	}
 
@@ -250,6 +258,97 @@ public class PhantomGameTest {
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void aHallucinationHasTheSameColour(GameTestHelper helper) {
+		withPlayer(helper, scene -> {
+			try (LandsGameTest.Land land = new LandsGameTest.Land(scene.level, scene.player.blockPosition(), 48)) {
+				land.set(Biomes.PLAINS);
+				helper.assertValueEqual(scene.force(TIER_THREE).getFirst().colour(), ScreecherColour.BONE_GREY,
+						"colour on the plains");
+				land.set(Biomes.DESERT);
+				helper.assertValueEqual(scene.force(TIER_THREE).getFirst().colour(), ScreecherColour.ASH_BLACK,
+						"colour in the desert");
+				land.set(Biomes.GROVE);
+				helper.assertValueEqual(scene.force(TIER_THREE).getFirst().colour(), ScreecherColour.GRAVE_PALE,
+						"colour in a grove");
+			}
+		});
+	}
+
+	/** On bare ground that is made for it, as most of the End is a void. */
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void hallucinationsComeInTheEnd(GameTestHelper helper) {
+		inARoom(helper, Level.END, false);
+	}
+
+	/** In a cavern, as all of the Nether lies under a roof. */
+	@GameTest(environment = NIGHT, maxTicks = 2000)
+	public void hallucinationsComeInTheNether(GameTestHelper helper) {
+		inARoom(helper, Level.NETHER, true);
+	}
+
+	/**
+	 * Takes a player to a floor in another dimension, with or without walls and a roof, and checks that phantoms come
+	 * there by night, at the slower rate, and only where there is room.
+	 */
+	private static void inARoom(GameTestHelper helper, ResourceKey<Level> dimension, boolean closed) {
+		HorrorConfig c = EldritchHorror.config();
+		ServerLevel level = helper.getLevel().getServer().getLevel(dimension);
+		BlockPos spot = new BlockPos(4008, 70, 4008);
+		ChunkPos center = ChunkPos.containing(spot);
+		List<ChunkPos> land = TestPlayers.loadLandAround(level, center);
+		ServerPlayer player = TestPlayers.joinOnSurface(helper);
+		TestPlayers.leaveBeforeTimeout(helper, player);
+		Map<BlockPos, BlockState> changed = new HashMap<>();
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertTrue(land.stream().allMatch(level::areEntitiesActuallyLoadedAndTicking),
+						"the land should load"))
+				.thenExecute(TestPlayers.step(() -> isolated(new Scene(helper, helper.getLevel(), player), scene -> {
+					player.teleportTo(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, Set.of(), 0, 0, true);
+					helper.assertTrue(player.level() == level, "they should be elsewhere");
+					try {
+						room(level, spot, 3, closed, changed);
+						helper.assertValueEqual(scene.force(TIER_THREE), List.of(), "phantoms where there is no room");
+						room(level, spot, c.falseSenses().phantomMaxDistance() + 1, closed, changed);
+						List<PhantomPayload> seen = scene.force(TIER_THREE);
+						helper.assertValueEqual(seen.size(), 1, "phantoms where there is room");
+						helper.assertValueEqual(seen.getFirst().pos().y, (double) spot.getY(), "the height of its feet");
+
+						helper.assertValueEqual(scene.pass(4 * c.falseSenses().phantomMinSeconds() - 1, TIER_THREE),
+								List.of(), "phantoms too early");
+						helper.assertFalse(scene.pass(4 * c.falseSenses().phantomMaxSeconds(), TIER_THREE).isEmpty(),
+								"one should come in the end");
+
+						helper.setTime(NOON);
+						helper.assertValueEqual(scene.force(TIER_THREE), List.of(), "phantoms by day");
+					} finally {
+						changed.forEach((pos, state) -> level.setBlock(pos, state, QUIETLY));
+						TestPlayers.leave(player);
+						TestPlayers.unloadLandAround(level, center);
+					}
+				}), player))
+				.thenSucceed();
+	}
+
+	/** Empties a room this far to each side, and clears away all else within a phantom's reach of it. */
+	private static void room(ServerLevel level, BlockPos spot, int reach, boolean closed,
+			Map<BlockPos, BlockState> changed) {
+		BlockState fill = (closed ? Blocks.BEDROCK : Blocks.AIR).defaultBlockState();
+		int most = EldritchHorror.config().falseSenses().phantomMaxDistance() + 2;
+		for (BlockPos pos : BlockPos.betweenClosed(spot.offset(-most, closed ? -most : -1, -most),
+				spot.offset(most, closed ? most : ROOM_HEIGHT, most))) {
+			boolean inside = Math.abs(pos.getX() - spot.getX()) <= reach && Math.abs(pos.getZ() - spot.getZ()) <= reach;
+			int up = pos.getY() - spot.getY();
+			BlockState state = inside && up >= 0 && up < ROOM_HEIGHT ? Blocks.AIR.defaultBlockState()
+					: inside && up == -1 ? Blocks.BEDROCK.defaultBlockState() : fill;
+			BlockState before = level.getBlockState(pos);
+			if (before != state) {
+				changed.putIfAbsent(pos.immutable(), before);
+				level.setBlock(pos, state, QUIETLY);
+			}
+		}
+	}
+
+	@GameTest(environment = NIGHT, maxTicks = 2000)
 	public void waitsAgainWhenThereIsNoRoom(GameTestHelper helper) {
 		withPlayer(helper, scene -> {
 			// In solid rock, in the lowest layer of the world.
@@ -267,7 +366,8 @@ public class PhantomGameTest {
 
 	@GameTest
 	public void phantomSurvivesTheConnection(GameTestHelper helper) {
-		PhantomPayload sent = new PhantomPayload(new Vec3(-1000.5, 64, 2000.5), -123.5F, 400, 6, 40);
+		PhantomPayload sent = new PhantomPayload(new Vec3(-1000.5, 64, 2000.5), -123.5F, 400, 6, 40,
+				ScreecherColour.ASH_BLACK);
 		RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
 		PhantomPayload.CODEC.encode(buffer, sent);
 		helper.assertValueEqual(PhantomPayload.CODEC.decode(buffer), sent, "what arrives");

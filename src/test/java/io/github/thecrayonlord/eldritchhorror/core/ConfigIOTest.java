@@ -134,6 +134,21 @@ class ConfigIOTest {
 		assertEquals(List.of(), warnings);
 	}
 
+	/** As step 3 wrote it, when the screecher never forgot and fire did nothing to it. */
+	@Test
+	void aSettingsFileWithFourKeepsFour() throws IOException {
+		JsonObject json = new Gson().toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
+		List.of("screecherFireFactor", "otherDimensionNightRate").forEach(json::remove);
+		json.addProperty("screecherMaxAdaptations", 4);
+		json.addProperty("screecherAdaptResist", 0.4);
+		HorrorConfig config = load(json.toString());
+		assertEquals(4, config.screecher().maxAdaptations());
+		assertEquals(0.4, config.screecher().adaptResist());
+		assertEquals(0.25, config.screecher().fireFactor());
+		assertEquals(0.25, config.nights().otherDimensionNightRate());
+		assertEquals(List.of(), warnings);
+	}
+
 	@Test
 	void loadWarnsOnceForEachCrossedStrangerPair() throws IOException {
 		for (String bad : List.of("{\"strangerMinMinutes\": 30, \"strangerMaxMinutes\": 25}",

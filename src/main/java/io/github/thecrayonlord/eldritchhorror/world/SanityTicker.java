@@ -38,8 +38,11 @@ public final class SanityTicker {
 	private static final AttachmentType<Countdowns> COUNTDOWNS = AttachmentRegistry.create(
 			EldritchHorror.id("false_sense_countdowns"), builder -> builder.copyOnDeath());
 
-	/** Seconds until each kind of false sound or sight. Each only runs down while that kind can come. */
-	private record Countdowns(int sound, int screech, int phantom) {
+	/**
+	 * Seconds until each kind of false sound or sight. Each only runs down while that kind can come, and those of the
+	 * night go no faster than the night is strong.
+	 */
+	private record Countdowns(int sound, double screech, double phantom) {
 	}
 
 	private SanityTicker() {
@@ -65,35 +68,45 @@ public final class SanityTicker {
 
 	/** Applies one second of the player's surroundings to them. Does nothing to the dead or to spectators. */
 	public static void tick(ServerPlayer p) {
+		tick(p, EldritchHorror.config());
+	}
+
+	/** As {@link #tick(ServerPlayer)}, by these settings. */
+	public static void tick(ServerPlayer p, HorrorConfig c) {
 		if (!p.isAlive() || p.isSpectator()) {
 			p.removeAttached(SEEING_HORROR);
 			return;
 		}
 		PlayerHorror state = PlayerHorror.get(p);
-		double sanity = SanityModel.step(state.sanity(), surroundings(p), MINUTES_PER_TICK, EldritchHorror.config());
+		double sanity = SanityModel.step(state.sanity(), surroundings(p), MINUTES_PER_TICK, c);
 		PlayerHorror.set(p, state.withSanity(sanity));
 		p.removeAttached(SEEING_HORROR);
-		tickEffects(p);
+		tickEffects(p, c);
 	}
 
 	/** Brings on at once every false sound and sight that the player's state and the time of day allow. */
 	public static void forceEffects(ServerPlayer p) {
-		p.setAttached(COUNTDOWNS, new Countdowns(1, 1, 1));
-		tickEffects(p);
+		p.setAttached(COUNTDOWNS, new Countdowns(0, 0, 0));
+		tickEffects(p, EldritchHorror.config());
 	}
 
 	private static SanityInputs surroundings(ServerPlayer p) {
 		ServerLevel level = p.level();
 		BlockPos eyes = BlockPos.containing(p.getEyePosition());
 		boolean night = NightTracker.isNight(level);
-		boolean outdoors = level.dimension() == Level.OVERWORLD && NightTracker.hasOpenSky(level, eyes);
+		boolean elsewhere = isElsewhere(p);
+		boolean outdoors = !elsewhere && NightTracker.hasOpenSky(level, eyes);
 		// By night only the light of fires and the like, so that the End's sky does not pass for one.
 		int light = night ? level.getBrightness(LightLayer.BLOCK, eyes) : level.getMaxLocalRawBrightness(eyes);
-		return new SanityInputs(night, outdoors, NightTracker.isUnderground(p), light, p.hasAttached(SEEING_HORROR));
+		return new SanityInputs(night, outdoors, NightTracker.isUnderground(p), light, p.hasAttached(SEEING_HORROR),
+				elsewhere);
 	}
 
-	private static void tickEffects(ServerPlayer p) {
-		HorrorConfig config = EldritchHorror.config();
+	private static boolean isElsewhere(ServerPlayer p) {
+		return p.level().dimension() != Level.OVERWORLD;
+	}
+
+	private static void tickEffects(ServerPlayer p, HorrorConfig config) {
 		int tier = SanityModel.tier(PlayerHorror.get(p).sanity(), config);
 		if (tier < 1) {
 			return;
@@ -109,17 +122,18 @@ public final class SanityTicker {
 					config.falseSenses().falseSoundDistance() * (0.5 + 0.5 * random.nextDouble()));
 			sound = untilNextSound(random, config);
 		}
-		int screech = left.screech();
-		if (tier >= 2 && NightTracker.isNight(p.level())) {
-			screech--;
+		double nightRate = SanityModel.nightRate(NightTracker.isNight(p.level()), isElsewhere(p), config);
+		double screech = left.screech();
+		if (tier >= 2 && nightRate > 0) {
+			screech -= nightRate;
 			if (screech <= 0) {
 				playFrom(p, ModSounds.SCREECH_FAR, SoundSource.HOSTILE, config.falseSenses().falseScreechDistance());
 				screech = untilNextScreech(random, config);
 			}
 		}
-		int phantom = left.phantom();
-		if (tier >= 3 && canSeePhantoms(p)) {
-			phantom--;
+		double phantom = left.phantom();
+		if (tier >= 3 && nightRate > 0 && canSeePhantoms(p)) {
+			phantom -= nightRate;
 			if (phantom <= 0) {
 				sendPhantom(p, config);
 				phantom = untilNextPhantom(random, config);
@@ -130,7 +144,7 @@ public final class SanityTicker {
 
 	/** A phantom beside the real screecher would give itself away, so there is none while that is about. */
 	private static boolean canSeePhantoms(ServerPlayer p) {
-		return NightTracker.isNight(p.level()) && ScreecherDirector.isGoodTarget(p) && !ScreecherDirector.isVisitNear(p);
+		return p.isAlive() && !p.isSpectator() && !ScreecherDirector.isVisitNear(p);
 	}
 
 	/** Has the player's own client show them a phantom that faces them, if there is a place for one. */
@@ -141,7 +155,8 @@ public final class SanityTicker {
 			float yaw = (float) Math.toDegrees(Math.atan2(-toPlayer.x, toPlayer.z));
 			ServerPlayNetworking.send(p, new PhantomPayload(pos, yaw, c.falseSenses().phantomLifetimeTicks(),
 					c.falseSenses().phantomVanishDistance(),
-					c.falseSenses().phantomStareSeconds() * TICKS_PER_SECOND));
+					c.falseSenses().phantomStareSeconds() * TICKS_PER_SECOND,
+					Lands.screecherColour(p.level(), BlockPos.containing(pos))));
 		});
 	}
 

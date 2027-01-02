@@ -8,8 +8,8 @@ public final class SanityModel {
 	/** Sanity after this many minutes in these surroundings. Everything that applies adds up. */
 	public static double step(double sanity, SanityInputs in, double minutes, HorrorConfig c) {
 		double perMinute = 0;
-		if (in.night() && in.outdoors()) {
-			perMinute -= c.sanity().drainNightOutdoors();
+		if (in.outdoors() || in.elsewhere()) {
+			perMinute -= c.sanity().drainNightOutdoors() * nightRate(in.night(), in.elsewhere(), c);
 		}
 		if (in.underground() && in.lightLevel() <= c.sanity().darkLightLevel()) {
 			perMinute -= c.sanity().drainDarkUnderground();
@@ -24,6 +24,14 @@ public final class SanityModel {
 			perMinute += c.sanity().restoreFirelight();
 		}
 		return Math.clamp(sanity + perMinute * minutes, 0, c.sanity().sanityMax());
+	}
+
+	/** How strong the effects of night are, from 0 by day to 1 by night in the Overworld. */
+	public static double nightRate(boolean night, boolean elsewhere, HorrorConfig c) {
+		if (!night) {
+			return 0;
+		}
+		return elsewhere ? c.nights().otherDimensionNightRate() : 1;
 	}
 
 	/** 0 for sound of mind, up to 3 for the worst. */

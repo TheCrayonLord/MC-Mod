@@ -77,6 +77,7 @@ public final class PhantomManager {
 			super(ModEntities.SCREECHER, level);
 			rules = new PhantomRules(payload.vanishDistance(), payload.stareTicks(), payload.lifetimeTicks());
 			setId(PHANTOM_ID);
+			setColour(payload.colour());
 			snapTo(payload.pos(), payload.yaw(), 0);
 			// The last of these are where it turned from, as it is drawn part of the way between the two.
 			yBodyRot = yHeadRot = payload.yaw();

@@ -17,7 +17,9 @@ public record NightSettings(
 		double otherDimensionWeight,
 		int groupRadius,
 		/* How far from the player, in blocks, an omen night reaches. */
-		int omenRadius) {
+		int omenRadius,
+		/* How strong the effects of night are in the Nether and the End, next to those in the Overworld. */
+		double otherDimensionNightRate) {
 
 	private static final int STAGE_THRESHOLD_COUNT = 6;
 	static final int MAX_STAGE = STAGE_THRESHOLD_COUNT + 1;
@@ -29,7 +31,7 @@ public record NightSettings(
 	}
 
 	public static NightSettings defaults() {
-		return new NightSettings(List.of(5, 10, 20, 35, 50, 75), 0.25, 0.25, 128, 32);
+		return new NightSettings(List.of(5, 10, 20, 35, 50, 75), 0.25, 0.25, 128, 32, 0.25);
 	}
 
 	/** These settings with every unusable value replaced by its default. */
@@ -41,7 +43,8 @@ public record NightSettings(
 				notNegative(undergroundWeight, d.undergroundWeight),
 				notNegative(otherDimensionWeight, d.otherDimensionWeight),
 				positive(groupRadius, MAX_RADIUS, d.groupRadius),
-				positive(omenRadius, MAX_RANGE, d.omenRadius));
+				positive(omenRadius, MAX_RANGE, d.omenRadius),
+				notNegative(otherDimensionNightRate, 1, d.otherDimensionNightRate));
 	}
 
 	private static boolean ascending(List<Integer> thresholds) {
