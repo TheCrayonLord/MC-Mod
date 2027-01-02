@@ -487,6 +487,10 @@ def sea(reach=150 * BLOCK):
     return box_faces((-reach, -0.02, -reach), (2 * reach, 0.02, 2 * reach), water())
 
 
+# How the game's renderer poses the body, in KrakenShadowRenderer.
+BODY_HEAD, MANTLE_SLOPES, UPPER_OPENS, LOWER_OPENS = 32, 12, 32, 36
+
+
 def kraken():
     out = ART / "kraken"
     model = Model.load(ASSETS / "geckolib/models/entity/kraken_tentacle.geo.json")
@@ -536,19 +540,46 @@ def kraken():
     sheet([("four round a boat, swaying", draw(ring("sway", 0.2) + sea(), 0, 24, **around)),
            ("gripping", draw(ring("grip", 0.2) + sea(), 0, 24, **around))], out / "ring.png")
 
-    swimming = pose_at(load_animations(ASSETS / "geckolib/animations/entity/kraken_shadow.animation.json")["swim"], 1)
-    shade = load_texture(ASSETS / "textures/entity/kraken_shadow.png")
+    poses = load_animations(ASSETS / "geckolib/animations/entity/kraken_shadow.animation.json")
     shape = Model.load(ASSETS / "geckolib/models/entity/kraken_shadow.geo.json")
-    body = Model.load(ASSETS / "geckolib/models/entity/kraken_shadow_body.geo.json")
-    # This renderer does not mix colors, so the shade is laid on a plain water here.
-    dark = shade[..., 3:] / 255
-    laid = np.concatenate([shade[..., :3] * dark + np.array(OPEN_SEA_BLUE) * (1 - dark), np.full_like(dark, 255)], axis=-1)
     plain = box_faces((-60 * BLOCK, -0.2, -60 * BLOCK), (120 * BLOCK, 0.1, 120 * BLOCK), np.array([[(*OPEN_SEA_BLUE, 255.0)]]))
-    above = plain + creature_faces(shape, laid, swimming) + boat_faces((0, 0, 0))
-    under = {**OPEN_SEA, "sky": ((6, 14, 26), (20, 46, 78)), "ground": (4, 8, 16)}
-    sheet([("as it is laid on the water, from above", draw(above, 90, 89, (1100, 900), (0, 0, 40), 390, scene=OPEN_SEA)),
-           ("its solid shape, for whoever is under water", draw(creature_faces(body, shade, swimming), 50, -22, (1100, 900),
-                                                                (0, 0, 56), 540, scene=under))], out / "shadow.png")
+
+    def laid(name, animation):
+        """Its shade from above. This renderer does not mix colors, so the shade is laid on a plain water here."""
+        shade = load_texture(ASSETS / f"textures/entity/{name}.png")
+        dark = shade[..., 3:] / 255
+        mixed = np.concatenate([shade[..., :3] * dark + np.array(OPEN_SEA_BLUE) * (1 - dark), np.full_like(dark, 255)], axis=-1)
+        faces = plain + creature_faces(shape, mixed, pose_at(poses[animation], 1)) + boat_faces((0, 0, 0))
+        return draw(faces, 90, 89, (1100, 900), (0, 0, -40), 390, scene=OPEN_SEA)
+
+    sheet([("while it swims", laid("kraken_shadow", "swim")),
+           ("once it has come for its prey", laid("kraken_shadow_reach", "reach"))], out / "shadow.png")
+
+    form = Model.load(ASSETS / "geckolib/models/entity/kraken_shadow_body.geo.json")
+    skin = load_texture(ASSETS / "textures/entity/kraken_shadow_body.png")
+
+    def body(turned, opened=0):
+        """As the game's renderer poses it: 0 is swimming, and 1 is with its crown up to its prey."""
+        pose = pose_at(poses["reach" if turned else "swim"], 1)
+        up = turned * math.pi / 2
+        pose["body"] = {"position": (0, BODY_HEAD * (1 - math.sin(up)), -BODY_HEAD * math.cos(up))}
+        pose["head"] = {"rotation": (90 * turned - 90, 0, 0)}
+        bend, aside, roll = pose["mantle_1"]["rotation"]
+        pose["mantle_1"] = {"rotation": (bend + MANTLE_SLOPES * turned, aside, roll)}
+        pose["beak_upper"] = {"rotation": (UPPER_OPENS * opened, 0, 0)}
+        pose["beak_lower"] = {"rotation": (-LOWER_OPENS * opened, 0, 0)}
+        return creature_faces(form, skin, pose)
+
+    under = {"sky": ((34, 62, 96), (70, 112, 150)), "ground": (26, 44, 66), "light": (1.25, 1.25, 1.25)}
+    whole = {"size": (1100, 800), "target": (0, -16, -60), "tall": 300, "scene": under}
+    swimmer = player_faces((0, 6, 0), PLAYER_SCALE)
+    sheet([("swimming, from the side", draw(body(0), 90, 4, **{**whole, "target": (0, 0, -20)})),
+           ("come for a swimmer, from the side", draw(body(1, 1) + swimmer, 90, 4, **whole)),
+           ("from above", draw(body(1, 1), 90, 80, **whole)),
+           ("from below", draw(body(1, 1), 60, -40, **whole))], out / "body.png")
+    near = {"size": (900, 900), "target": (0, 2, 0), "tall": 92, "scene": under}
+    sheet([("its beak, closed", draw(body(1), 125, 42, **near)), ("open", draw(body(1, 1), 125, 42, **near)),
+           ("open, from straight above", draw(body(1, 1), 125, 86, **near))], out / "beak.png")
 
 
 CREATURES = {"stranger": stranger, "night_gaunt": night_gaunt, "deep_one": deep_one, "kraken": kraken}

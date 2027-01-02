@@ -15,19 +15,22 @@ On 2027-01-01, and built:
 7. **The kraken must fade in and out**, and not pop up and disappear. Built, for the shadow, the body and the tentacles.
 8. **The kraken's sounds.** The made-up ones were bad. You picked four recordings, all CC0, and they are in the game now: the deep rumble (A) for its coming, the splash at 29 seconds of sampler A for the tentacles rising, the wet squish (A, "maybe") for hits, and the breaking crunch (B) for the boat. Nobody has heard them in the game yet.
 
-On 2027-01-02, and **not built yet**. These come next, before step 3 is finished. This build still does it the old way:
+On 2027-01-02, and built since:
 
-1. **The tentacles must come out of the kraken's arm end**, and not out of the side of its body as they do now under a boat. It also gets **a beak** in the right place.
-2. **A swimmer must break free before being eaten**, and is no longer simply let go. At the beak they are bitten again and again until the tentacle is cut or they die. In this build the kraken still lets a swimmer go after 15 seconds, or when their air runs out, and never hurts them.
-3. **Divers are fair game.** In this build whoever is deeper than 12 blocks is left alone.
-4. **The deeper a diver is, the less likely the kraken is to find them**, as it finds a swimmer by their shape against the sky. In this build depth changes nothing until 12 blocks, and below that it never comes.
-5. **An item that wards off krakens**, for a small distance around the boat.
-6. **The kraken can be killed, but is tough.** This turns round your design, which said that it cannot be killed. In this build only its tentacles can be cut.
+1. **The tentacles come out of the kraken's arm end.** It lies with its crown of arms right below the boat or the swimmer and its body trailing away to one side, and the tentacles grow up from the middle of that. It has **a beak** there.
+2. **A swimmer must break free before being eaten.** At the beak they are bitten again and again until the tentacle is cut or they die. It never lets go by itself. You agreed to repeated bites.
+3. **Divers are fair game**, down to the sea bed.
+4. **The deeper a diver is, the less likely the kraken is to find them**, as it finds a swimmer by their shape against the sky. The time until it comes runs at full speed at the surface, ever slower on the way down, and at a tenth from 24 blocks down. That is why diving is safer, but not safe. Once it has found somebody, depth changes nothing.
+
+On 2027-01-02, and **not built yet**. These come next:
+
+1. **An item that wards off krakens**, for a small distance around the boat.
+2. **The kraken can be killed, but is tough.** This turns round your design, which said that it cannot be killed. In this build only its tentacles can be cut.
 
 ## Waiting for your answer
 
-1. **The kraken's look.** You were shown the body under water. It looked like a fish from the side, and has been drawn again with fourteen arms. It changes once more with the beak, so judge the body after that. Are the tentacles and the shadow right? Pictures of this build: `docs/art/kraken/` (start with `in-game-risen.png`, `in-game-stirring-above.png`, `in-game-under-water.png` and `in-game-swimmer-view.png`).
-2. **Should the tentacle that holds a swimmer be tougher?** It has the same health as the others (16), and nothing slows blows under water. So bare hands cut it in about 8 of the 15 seconds, and an iron sword in about a second and a half. The suggestion is a health of its own, about 32: then bare hands just fail, and a sword needs about 3 seconds. You have not answered this one. The work on the beak is planned with 32, so say so if you want it otherwise.
+1. **The kraken's look.** All of it is a proposal. The body was made anew: a squid's body, a crown of eight arms with suckers, a fleshy mouth with a dark beak of two hooked halves, and small eyes without lids far apart on its head. You did not ask for the eyes. Is the beak right, and is anything still like a fish? Pictures of this build: `docs/art/kraken/` (start with `in-game-body-side.png`, `in-game-beak.png`, `in-game-swimmer-dragged.png` and `in-game-risen.png`).
+2. **Is it right how hard it is to break free?** You have not answered what the tentacle should bear. It has 28 health, where those round a boat have 16. An iron sword needs five full blows, or 2.7 seconds, and the way down takes 2.2. So whoever strikes at once is not bitten, whoever waits until the beak has half their health left, and bare hands never do it. A bite takes three hearts, once a second. The plan was 32 health, but then even the quickest sword was too late for the first bite.
 3. **The wet squish for hits** was a "maybe". Is it right once you hear it in the game?
 4. **The Deep One's voice.** You said to keep the croak for now and look for a sound of a sea creature. Five candidates were sent to you, all CC0. Which one, if any? Nothing is changed yet.
 5. **The four lines on the sea idols.** You were shown them and have not commented. They are drafts. Keep, change or replace any of them:
@@ -122,16 +125,24 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 
 ### The kraken and swimmers
 
-- **Whoever is already deeper than 12 blocks is left alone.** You have since decided otherwise: divers are fair game. Not built yet. It takes what swims at the top, not divers who look about on the sea bed. Before this, a tentacle could stand in rock far down, where nobody could cut it. Cost if wrong: one rule. Diving is a way to be safe from it.
-- **It lets go when your air runs out.** It was there to keep you from swimming across, and not to kill you. You have since decided otherwise: swimmers are eaten unless they break free. Not built yet. Cost if wrong: one rule.
-- **You can always aim at the tentacle that holds you, and so can a friend at the surface.** It does not rise where that could not be so. Cost if wrong: there are spots, such as narrow shafts of water, where it never comes.
-- **Whoever jumps out of a boat that is held is taken at once**, by the nearest tentacle. That one still counts towards crushing the boat, or jumping would save it. Nobody is taken twice in one encounter. Cost if wrong: one rule.
+- **The tentacle has a health of its own, 28.** See your questions above. Cost if wrong: one setting.
+- **A bite takes 6 damage, once a second**, a second after they come within reach of the beak. Armour and the difficulty count as with any monster's blow. A shield does nothing against it, and bites never fail to count because another blow came just before. Cost if wrong: two settings, and a few lines in the data files.
+- **It never lets go by itself**, and no longer when the air runs out. Who runs out of air at the beak drowns as anywhere else. Cost if wrong: one rule.
+- **You can always aim at the tentacle that holds you.** It does not come where rock or kelp would be in between. Then it gives up, and the time until it comes starts again. Cost if wrong: there are spots, such as narrow shafts of water, where it never takes anybody.
+- **A friend in a boat can reach the tentacle only for the first one or two seconds.** Then it is too deep, and they must dive to help. Before, they could always reach it from above. Cost if wrong: a longer area to hit.
+- **Whoever jumps out of a boat that is held is taken at once**, by the nearest tentacle, and dragged to the same beak. That one still counts towards crushing the boat, or jumping would save it. It keeps the wounds it has. Nobody is taken twice in one encounter. Cost if wrong: one rule.
+- **Whoever is put in the water as their boat breaks is not taken.** The time of peace starts, as before. Cost if wrong: one rule.
+- **Whoever is eaten gets no time of peace.** It can come again once they swim there again. Cost if wrong: one rule.
+- **Diving during the warning changes nothing.** Cost if wrong: one rule.
+- **For a diver who is deeper than its beak it hangs above them** with its arms down, and drags them up. Cost if wrong: another place for its body has to be found in deep water.
 - **An ender pearl, chorus fruit or teleport sets a swimmer free.** Cost if wrong: one rule.
-- **Diving during the warning should only pause it.** For now it ends the encounter and gives you 15 minutes of peace, which is far too much for a dive of one second. This is decided but **not built yet**: it was left for the last round of fixes. Since you made divers fair game, the plan is that diving neither ends nor pauses the warning. Cost if wrong: one rule.
+- **`/tick freeze` sets a swimmer free.** The game goes on taking a player's air while it is frozen, so they would drown. The waits and the time of peace stand still. Cost if wrong: one rule.
 
 ### The kraken's look
 
 - **Its shadow is drawn on the surface of the water.** A body at its true depth could hardly be seen from a boat, even at noon. Cost if wrong: the setting for its depth now matters only to those who look from under water.
+- **It comes back to its prey mantle last.** It passes under them, turns, and lies with its body the way that it came from, or where there is the most room if that is in rock. In shallower water its beak is less deep. Cost if wrong: one rule.
+- **The eyes** were added without being asked for. Cost if wrong: four boxes of the model.
 - **The fading must not change any rule.** At first it made a tentacle that had let go come up again half a second later than before. Cost if wrong: none.
 
 ## Known small things, not fixed
@@ -152,32 +163,20 @@ These were put off while building. The last round of fixes may take some of them
 - Nobody has listened to its two sounds.
 
 **The kraken**
-- With `krakenRingRadius` set above 4, tentacles round a boat can be out of your reach. Near 8, so can the one that holds you as a swimmer. The limit is to be tied to what can be reached.
+- With `krakenRingRadius` set above 4, tentacles round a boat can be out of your reach. The limit is to be tied to what can be reached.
 - A swimmer who goes down very fast as it takes them (with a riptide trident, a dolphin's grace, or a connection that is more than a second late) can be lifted back up to where it holds them.
-- The water is checked for rock only once, as it takes you. If you then swim on down for about 3 blocks, the foot of the tentacle can stand in rock.
-- Kelp counts as clear water, but it stops your aim.
-- The time until it comes and the time of peace run on under `/tick freeze`.
+- Whoever strikes at a tentacle from within about half a block of it can hit the swimmer behind it. The game aims like that at anything so near.
 - A portal that leads to a place in the same dimension pulls the boat back. That cannot happen in ordinary play.
 - A rider who leaves the game, dies or is carried off during the warning gets the 15 minutes of peace even if it goes on for others in the boat.
 - There is no stage for it: it comes from the first day, for boats and swimmers. That is how your design has it.
-- If the warning is set to much less than 5 seconds, the body is not back under its prey when the tentacles rise.
 - With the "improved transparency" video setting, the surface of the water is not drawn behind the body while it fades.
-- A tentacle that takes somebody who jumped out of a boat ends in a flat stump in open water beside them, as the body stays below the boat.
-- When a tentacle lets go of the boat and goes for that swimmer, its end swings round sideways.
-- A tentacle that is stretched far down has a visible kink in its trunk.
-- The skin where the tentacles grow out of the body may pop in where the body does not cover it.
-- From below, with the tentacles risen, the body can still look like a fish, because it narrows before the arms.
-- One picture's caption speaks of a swimmer held below the body, and no body is in the picture.
-- Under a boat, the tentacles come out of the side of the body. See your answers above.
 
 **In the code and the tests**
 - Three tests have each failed once for reasons nobody has found yet: the stranger at a window behind a broken pane (one full run), a night-gaunt hunting beside the world's border (one in about ten), and a Deep One swimming faster than it walks (one in ten). They are to be looked into in the last round of fixes. What happened in this task's runs is in [the playtest notes](playtest-step-3.md#automated-checks).
-- The settings take up 209 of the 255 places that Java allows in one list. Step 4 must begin by splitting them into groups, with the same settings file.
+- The settings take up 219 of the 255 places that Java allows in one list. Step 4 must begin by splitting them into groups, with the same settings file.
 - While it looks at the water, the kraken's code once kept the land around it loaded. That is fixed there. Other code that reads land in the same way has not been looked at.
 - The test that Deep Ones do not fight back at dawn would also pass without the rule for dawn.
-- The server looks for the kraken's body near each tentacle on every tick, only for the drawing. That is wasted work.
-- Some tests of the kraken's drawing were never seen to fail: the crushing, the change from boat to swimmer, the roots of the tentacles, and how they bend to what they hold.
-- That diving during the warning ends it, and gives peace, is not tested. It is to change anyway.
+- In water where the beak is only some 4 blocks deep, which takes other settings than the defaults, a tentacle is drawn out to one and a half times its length for a moment as it rises.
 - The test of old settings files looks at only two of the new settings of the Deep Ones.
 - For many parts the tests were written after the code, or together with it. For some of those the code was then broken on purpose, to show that the tests notice.
 
@@ -189,6 +188,10 @@ These were put off while building. The last round of fixes may take some of them
 - The kraken's shadow popped in and out under water, ended about 40 degrees askew, and its body looked like a fish. All three were done again.
 - The dark squares on the water in the pictures are the game's own. They are there without the kraken too.
 - The pictures' notes and a test now state the 2.8 blocks that cannot be hit.
+- The tentacles came out of the side of the body, ended in a flat stump in open water, had a kink when stretched, and swung round sideways when one went from a boat to a swimmer. They are drawn in another way now.
+- Diving during the warning ended it, and gave 15 minutes of peace.
+- The server looked for the body near each tentacle on every tick, only for the drawing.
+- The waits ran on under `/tick freeze`.
 - Two swimmers side by side could be mixed up in the drawing.
 - A boat with nobody at the oars could drift too far while it was slowed, and out of reach of the tentacles.
 - `/eldritch status` showed only the time until the kraken comes for a boat. It now shows the one for swimming too.

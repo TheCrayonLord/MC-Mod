@@ -9,8 +9,8 @@ waiting for you, are in [the step 3 decisions](step-3-decisions.md).
 - **Deep Ones.** Fish-people who come out of the water in groups at night, from stage 2. Each blow drags you towards
   their water and takes some of your air. They can be killed, but the sea remembers who did it.
 - **The kraken.** On deep ocean, by day and by night and from the first day, it comes for your boat: the boat slows,
-  something huge passes underneath, and four tentacles rise and crush it unless you cut them. It comes for swimmers
-  too, and pulls them down.
+  something huge passes underneath, and four tentacles rise and crush it unless you cut them. **It comes for swimmers
+  and divers too, drags them to its beak and eats them** unless they cut themselves free.
 - **Deep scales**, **kraken tendons** and, rarely, a **sea idol** with a line of writing. They have no use yet.
 - New `/eldritch deepone` and `/eldritch kraken` commands, and two new lines in `/eldritch status`.
 - **The kraken sounds that you picked**, in place of the made-up ones. Nobody has heard them in the game yet: this
@@ -20,10 +20,10 @@ waiting for you, are in [the step 3 decisions](step-3-decisions.md).
 The journal, a use for the idol, the Long Dark, Dagon and the rest that you approved on 2027-01-01 are not in yet. Nor
 are the changes to the screecher, and the new colours of the night-gaunt.
 
-**What you asked for on 2027-01-02 is not in this build either:** tentacles that come out of the kraken's arm end, its
-beak, swimmers who are eaten unless they break free, divers as fair game but harder to find the deeper they are, an
-item that wards off krakens, and a kraken that can be killed. That work comes next. So steps 7 and 12 below show how
-it was before, and will change.
+**Of what you asked for on 2027-01-02, this is in:** the tentacles come up out of the kraken's crown of arms, right
+below its prey. It has a beak. Swimmers are bitten until they break free or die, divers are fair game, and the deeper
+one is the longer it takes to find them. **Not in yet:** the item that wards off krakens, and a kraken that can be
+killed.
 
 ## What you need
 
@@ -42,6 +42,8 @@ If you keep yours, look for these two lines and change them by hand:
 
 - `"gauntGraceSeconds": 60` should now be 30.
 - `"krakenCrushSeconds"`, if it is there at all, should be 14.
+
+`krakenPullDepth` and `krakenHoldSeconds` are no longer used. If they are in your file, they do nothing.
 
 A setting that is not in your file uses the default below. A value outside its allowed range is ignored and the
 default is used, with one warning in the log.
@@ -107,19 +109,24 @@ its old length, and only the next one is short. Take the lines out again before 
 | `krakenSeparation` | 64 | 16 to 256 | It does not come twice at once within this many blocks |
 | `krakenStirSeconds` | 8 | 1 to 60 | How long the warning lasts |
 | `krakenSlowFactor` | 0.4 | 0.05 to 1 | The share of its speed that a boat keeps during the warning |
-| `krakenShadowDepth` | 8 | 3 to 32 | How deep its body passes. It looks the same from above whatever this is |
+| `krakenShadowDepth` | 8 | 3 to 32 | How far below its prey its body passes. It looks the same from above whatever this is |
 | `krakenTentacles` | 4 | 1 to 8 | How many tentacles rise round a boat |
-| `krakenRingRadius` | 4 | 2 to 8 | How far from the boat, or the swimmer, they rise. **Farther than 4 may put them out of your reach** |
+| `krakenRingRadius` | 4 | 2 to 8 | How far from the boat they rise. **Farther than 4 may put them out of your reach** |
 | `krakenReach` | 6 | 2 to 16 | How far one can take hold of a boat |
 | `krakenRiseSeconds` | 2 | 1 to 20 | How long they take to rise |
 | `krakenGripSeconds` | 3 | 1 to 30 | How long a risen one takes to grip the boat |
 | `krakenCrushSeconds` | 14 | 1 to 120 | How much gripping the boat can bear. Each gripping tentacle counts by itself |
-| `krakenTentacleHealth` | 16 | 1 to 1024 | Health of one tentacle |
+| `krakenTentacleHealth` | 16 | 1 to 1024 | Health of one tentacle round a boat |
 | `krakenEscapeDistance` | 24 | 4 to 96 | A boat this far from where they rose, and held by none, has got away |
 | `krakenLoseSeconds` | 10 | 1 to 120 | So has one that none could hold for this long |
-| `krakenPullSpeed` | 0.25 | 0.05 to 1 | How fast a swimmer is pulled down, in blocks per tick (0.25 is 5 a second) |
-| `krakenPullDepth` | 12 | 2 to 48 | How far down. Whoever is deeper than this already is left alone |
-| `krakenHoldSeconds` | 15 | 1 to 120 | How long it holds a swimmer, counted from when it begins to pull |
+| `krakenPullSpeed` | 0.25 | 0.05 to 1 | How fast a swimmer is dragged to the beak, in blocks per tick (0.25 is 5 a second) |
+| `krakenBeakDepth` | 14 | 4 to 48 | How far under the surface its beak waits. It is less deep where its body would be in the sea bed |
+| `krakenBiteReach` | 1.5 | 0.5 to 4 | How near to the beak a swimmer is bitten, in blocks |
+| `krakenBiteSeconds` | 1 | 0.25 to 10 | Time from one bite to the next |
+| `krakenBiteDamage` | 6 | 1 to 40 | Damage of a bite on Normal, where 2 is one heart. Armour lessens it, and a shield does not |
+| `krakenSwimTentacleHealth` | 28 | 1 to 200 | Health of the tentacle that holds a swimmer |
+| `krakenSilhouetteDepth` | 24 | 2 to 128 | From this far under the surface on, a diver is as hard to find as can be |
+| `krakenDeepSwimRate` | 0.1 | 0 to 1 | How fast the time until it comes runs there, compared with the surface. 0 means that it never finds you there |
 | `krakenTendonMin`, `krakenTendonMax` | 0, 1 | 0 to 4 | How many tendons a cut tentacle drops |
 | `krakenHorrorDistance` | 24 | 0 to 64 | How near a tentacle must be, in view, to wear on your mind |
 
@@ -138,7 +145,7 @@ If one of a group no longer fits the others, **the whole group goes back to its 
 
 | When | What happens |
 | --- | --- |
-| From the first day | The kraken, after 4 to 15 minutes in a boat on deep ocean, or after 20 to 60 seconds of swimming there |
+| From the first day | The kraken, after 4 to 15 minutes in a boat on deep ocean, or after 20 to 60 seconds of swimming there. Diving makes that longer, up to ten times |
 | Stage 2 (about night 7) | Deep Ones, 3 or 4 at a time, after every 5 to 15 minutes of night that you spend near water |
 | Stage 4 (about night 22) | Deep Ones, 6 to 8 at a time |
 
@@ -169,13 +176,37 @@ you start that late after they rise:
 | --- | --- | --- | --- | --- | --- |
 | Left when the last is cut | 9.6 s | 7.3 s | 4.3 s | 0.9 s | The boat is crushed |
 
-With bare hands it cannot be done. **You are never hurt by the kraken**, only put in the water. The boat is lost, what
+With bare hands it cannot be done. **In a boat you are never hurt by the kraken**, only put in the water. The boat is lost, what
 was in it floats, and animals in it swim free. Afterwards it leaves you alone for 15 minutes.
 
-**As a swimmer** you get the same 8 seconds of warning. Then one tentacle takes hold of you, pulls you down 12 blocks,
-and keeps you there until you or a friend cut it, for 15 seconds, or until your air runs out. It does you no harm
-itself, but after the full time you have almost no air left for the way up, which can cost a few hearts. Whoever jumps
-out of a boat that is held is taken at once, without a warning.
+**As a swimmer** you get the same 8 seconds of warning. Then one tentacle takes hold of you and drags you to the beak.
+There you are bitten once a second, for three hearts without armour, **until the tentacle is cut or you are dead**. It
+never lets go by itself. Your things are left in the water where you died.
+
+| Seconds since the first rumble | As a swimmer at the surface |
+| --- | --- |
+| 0 | The shadow passes below you. Reach shallow water or get into a boat now |
+| 8 | One tentacle comes up, and from here on you cannot swim away |
+| 10 | It drags you down |
+| 12 | You are at the beak |
+| 13 | The first bite, and then one every second |
+| 16 | Without armour, and without fighting back, you die of the fourth |
+
+What is left of your 20 health, measured in tests on Normal with full blows that never miss:
+
+| You strike with | From when it grips you | Only once you are at the beak | In iron armour, only at the beak |
+| --- | --- | --- | --- |
+| An iron sword (5 blows, 2.7 s) | 20, never bitten | 10 | 15.8 |
+| A stone sword (6 blows, 3.3 s) | 14 | 4.3 | 13 |
+| Bare hands | Dead after four bites | Dead after four bites | Dead after eight bites |
+
+**Diving is safer, not safe.** The kraken finds a swimmer by their shape against the sky. With your eyes within a block
+of the surface the 20 to 60 seconds run at full speed. They run slower the deeper you are, and from 24 blocks down at a
+tenth, so that it takes 3 to 10 minutes there. Once it has found you, diving changes nothing: you get the same warning,
+and it takes you from the sea bed as well. It hangs above you then, with its arms down.
+
+Whoever jumps into the water from a boat that is held is taken at once, without a warning. Whoever is only put in the
+water as the boat breaks is left alone for the 15 minutes.
 
 ## Try it step by step
 
@@ -319,7 +350,8 @@ Reply: `The kraken rises under ...`. If it is `... is not on deep water`, row fa
 else. You should see and hear, in this order:
 
 - **A deep rumble**, and the boat becoming heavy. Row: it goes at less than half its speed.
-- **A shadow on the water**, about 27 blocks long, that fades in, passes under you and comes back.
+- **A shadow on the water**, a squid about 22 blocks long, that fades in, passes under you and comes back with its arms
+  spread.
 - After 8 seconds, **water breaking** and four tentacles rising round you. The boat stands still, whatever you do.
 - They lie down on the boat. Three and a half seconds later **it breaks**, with the sound of wood, and you are in the
   water, unhurt.
@@ -379,22 +411,24 @@ It cannot hold a player in creative, so you need survival here. With night visio
 /eldritch kraken rise @s
 ```
 
-- During the 8 seconds of warning, put your head under and **look down**: a dark body with a cluster of arms. It was
-  drawn again after you were shown it, because it looked like a fish. It will change once more, with the beak.
-- One tentacle comes down beside you and pulls you under. Swimming and jumping should do nothing, and the view should
-  not shake.
-- **Do nothing** the first time. You should be let go after about 15 seconds, with hardly any air left. Swim up at
-  once.
-- The second time, turn to the tentacle beside you and hit it three times with the iron sword. You should be free at
-  once.
-- The third time, use your **bare hands**. It takes about 8 seconds, so that works too. Is that too easy? It is one of
-  the questions for you.
+- During the 8 seconds of warning, put your head under and **look down**: the body swims past below you, turns, and
+  opens its arms. Does it still look like a fish?
+- One tentacle comes up out of the middle of its arms, winds round you and drags you down. Swimming and jumping should
+  do nothing, and the view should not shake.
+- **The first time, hit the tentacle beside you** with the iron sword, five full blows. You should be free at once. Swim
+  up: it leaves you alone now.
+- The second time, wait until you are at the beak. **Look down into it**: it opens as you come near and snaps at every
+  bite. Then cut yourself free. You should have about half your health left.
+- The third time **do nothing**, or use your bare hands. You should be dead after about 16 seconds, with the message
+  `... was eaten by the kraken`, and your things should float near the beak.
 
-Then jump out of a boat (sneak) after the tentacles have risen. One of them should come over and take you at once. The
-boat is still crushed.
+Is that hard enough, or too hard? The numbers to judge are `krakenSwimTentacleHealth`, `krakenBiteDamage` and
+`krakenBiteSeconds`.
 
-Last, dive deeper than 12 blocks and call it. The reply should be `The kraken cannot rise for ... now`, and nothing
-should come.
+Then jump out of a boat (sneak, and walk off it) after the tentacles have risen. One of them should come over and take
+you at once. The boat is still crushed.
+
+Last, dive to the sea bed and call it. It should come over you, reach down and take you from there.
 
 **13. Both by themselves**
 
@@ -410,7 +444,7 @@ near the shore.
 - **Two boats side by side.** Only one of them should be attacked. Calling it for the other answers
   `The kraken cannot rise for ... now`.
 - **Save a swimmer.** One of you swims, the other sits in a boat beside them. Call the kraken for the swimmer. The one
-  in the boat should be able to cut the tentacle from above, by hitting where it stands in the water.
+  in the boat can reach the tentacle only for the first second or two, and must dive after you from then on.
 
 ### All the new commands
 
@@ -423,14 +457,14 @@ near the shore.
 
 `No Deep Ones can come` means that it is day or Peaceful, that you are in creative, a spectator, dead or outside the
 Overworld, or that there are 12 of them near you already. `The kraken cannot rise` means Peaceful, another encounter
-within 64 blocks, a swimmer in creative, or a diver who is too deep. The commands ignore your stage, the waits and the
+within 64 blocks, or a swimmer in creative. The commands ignore your stage, the waits and the
 15 minutes of peace.
 
 ## What is a proposal
 
-- **The kraken's look**, with the body drawn again. The beak and the place where the tentacles grow are still to come.
-  Pictures: `docs/art/kraken/`. Start with `in-game-risen.png`, `in-game-stirring-above.png` and
-  `in-game-under-water.png`.
+- **The kraken's look**, with the new body, its eight arms, its crown and its beak. The small eyes are an idea of
+  this build, and so are all its colours. Pictures: `docs/art/kraken/`. Start with `in-game-body-side.png`,
+  `in-game-beak.png`, `in-game-swimmer-dragged.png` and `in-game-risen.png`.
 - **The four lines on the sea idols.** To read one: `/give @s eldritchhorror:sea_idol[eldritchhorror:idol_number=1]`,
   and 2, 3 and 4. Hover over it.
 
@@ -456,28 +490,24 @@ script.
 
 **The kraken**
 - The part of a tentacle that lies on the boat cannot be hit, only the part that stands in the water.
-- A swimmer who **dives below 12 blocks during the warning** ends it, and is then left alone for 15 minutes. That is
-  too cheap a way out, and is to be changed.
-- Under a boat, the tentacles come out of the side of the body. That is to be changed.
-- The tentacle that takes someone who jumped out of a boat swings its end round sideways, and ends below in a flat
-  stump.
-- A tentacle that is stretched far down has a kink in it. From below, the body can still look a little like a fish.
+- A friend who is right up against the tentacle that holds you, within about half a block, can hit you in place of it.
 - Going down very fast as it takes you (with a riptide trident, or beside a dolphin) may jerk you back up a little.
-- If you go on sinking for a moment after it takes you, the foot of the tentacle can end up in rock.
 - Kelp between you and a tentacle stops your blows.
 - With `krakenRingRadius` above 4, tentacles can be out of your reach.
-- With `krakenStirSeconds` well below 5, the body is not back under you when the tentacles rise.
+- With `krakenStirSeconds` well below 5, the body turns and comes back in a great hurry.
 - With the "improved transparency" video setting, plain blue shows through the body while it fades, in place of the
   surface of the water.
 - While you are held under water, others see you standing upright.
 - The squares of darker water near the horizon are the game's own, and are there without the kraken too.
-- `/tick freeze` stops an encounter with a boat and frees a swimmer, but the waits run on.
+- `/tick freeze` stops an encounter with a boat and the waits, but frees a swimmer, because their air would run out.
+- The coil of the tentacle round you hides part of the beak from your own eyes.
 
 ## Not verified
 
 **Seen working in a real game** (a development copy, drawn in software, without sound): a raid of three coming ashore
-and attacking at night; the kraken from warning to crushing, by day and by night; cutting free; a swimmer pulled down,
-let go and cut free; a jump out of a held boat; everything fading in and out.
+and attacking at night; the kraken from warning to crushing, by day and by night; cutting free; a swimmer dragged
+to the beak and eaten, with the message and the things left behind; one cut free with an iron sword; a diver taken from
+the sea bed; a jump out of a held boat; everything fading in and out.
 
 **Not verified:**
 - **Any sound.** Nobody has listened to any of them in the game. You heard the kraken's as samples, but not as cut,
@@ -491,7 +521,7 @@ let go and cut free; a jump out of a held boat; everything fading in and out.
   steep coast is not known.
 - How all the times feel over a real evening: raids, the grudge, and the kraken's 4 to 15 minutes. Nobody has played
   through several nights.
-- How hard the kraken feels. The times above are from a test player who never misses.
+- How hard the kraken feels, in a boat and at the beak. The numbers above are from a test player who never misses.
 - A real server that stops and starts again during an encounter. Leaving, dying, changing dimension and unloading land
   are tested.
 - A slow connection, other than with pretended delays of up to a quarter of a second each way.
@@ -504,10 +534,12 @@ let go and cut free; a jump out of a held boat; everything fading in and out.
 
 These all passed for this build:
 
-- **546 unit tests** of the rules, the settings and the files of models, pictures and sounds.
-- **404 game tests**, which run in a real server world without a screen. They were run 20 times in a row after the
-  last change to the code, and all passed each time.
+- **573 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
+  sounds.
+- **410 game tests**, which run in a real server world without a screen. They were run 10 times in
+  a row after the last change, and all passed each time. Before that, one of them failed in 2 of 10 runs, as its pretended
+  friend stood too close to the tentacle. That is mended.
 
 While step 3 was built, three of the game tests each failed once for a reason nobody has found yet: the stranger at a
 window behind a broken pane, a night-gaunt hunting beside the world's border, and a Deep One swimming faster than it
-walks. None of them failed in these 20 runs. That does not mean they are mended.
+walks. None of them failed in these runs. That does not mean they are mended.

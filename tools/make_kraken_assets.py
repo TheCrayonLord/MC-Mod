@@ -453,10 +453,9 @@ DEEP_BLACK = (2, 4, 8)
 def in_body(x, z):
     """Whether its head or its mantle is at a spot, in blocks."""
     along = -z - 2
-    fins = np.interp(along, (7.2, 8.6, 10.4, 11.6), (0, 2.1, 1.7, 0))
     half = np.where((along > -2.2) & (along < 12), np.vectorize(mantle_half)(np.maximum(along, 0)), 0)
     head = x ** 2 + along ** 2 < 2.2 ** 2
-    return (np.abs(x) < np.where(along < 0, 0, half + fins)) | head
+    return (np.abs(x) < np.where(along < 0, 0, half)) | head
 
 
 def in_swimming_arms(x, z):

@@ -345,7 +345,7 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 
 ## Settings
 
-- `HorrorConfig` has 166 settings, and its constructor takes 209 of the 255 slots that Java allows (a double takes two). **Split it into nested records, with the same settings file, before adding many more.**
+- `HorrorConfig` has 171 settings, and its constructor takes 219 of the 255 slots that Java allows (a double takes two). **Split it into nested records, with the same settings file, before adding many more.**
 - Do not trust a settings file in `build/run` to have the new defaults: `runGameTest` deletes the one of the game tests, and nothing deletes that of the client.
 
 ## Deep Ones
@@ -359,6 +359,10 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 
 - `KrakenDirector.visits(level)` are all encounters, and `attacks(level)` only those for boats. `rise`, `end`, `ticksUntilNext`, `ticksUntilTaken`, `graceLeft`.
 - `KrakenEncounter` and `KrakenGrab` are the rules for a boat and for a swimmer. `KrakenAttack` and `SwimmerAttack` carry them out, `BoatTether` and `SwimmerTether` are what the server does about clients that do not do as told.
+- **The body:** `KrakenShadowEntity` stands where its beak is, and its yaw is the way its mantle points. `KrakenShade` moves it, and `KrakenBody` has the room that it takes. `shade.beak()` is the place for anything at the beak.
+- `KrakenTentacleEntity` is as tall as what can be struck. `TentaclePlace` says where one that holds a swimmer stands, for the server and for the drawing.
+- `TentacleShape` in the client is the whole line of a tentacle from the crown to its tip, for a boat, for a swimmer and in between. The renderer only lays the bones along it.
+- `SwimmerAttack.BEAK` is the damage of a bite. `KrakenRules` has the rate at which a diver is found.
 - `TentacleReach` in the client and `reach` in `tools/make_kraken_assets.py` must stay the same sum. So must `BOAT_SIDE` and `BOAT_RIM`.
 - In tests: `KrakenScene` is a pool of ocean within one tick. Its `Rower` and `Swimmer` play clients with a delay, obedient or not. `aimAndStrike` aims as a client does.
 
@@ -367,6 +371,9 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 - **Summoned with a command:** `/summon` always loads the entity from a tag, and calls `finalizeSpawn` after that only if no extra data was given.
 - **A tall entity** is found only if its feet are within 4 blocks below the searched box, as the game looks entities up by 16-block sections. `ProjectileUtilMixin` adds the kraken's.
 - **Height that clients know of:** a synced value, `getDefaultDimensions(Pose)`, and `refreshDimensions()` in `onSyncedDataUpdated`.
+- **Aiming at an entity:** if the eye is inside its box grown by its pick radius, something behind it can be picked in its place. So the pick radius of a tentacle that holds a swimmer is small.
+- **Why somebody died:** the combat tracker is cleared at death. In a test read `ClientboundPlayerCombatKillPacket`.
+- **Frozen game:** players are never frozen by `/tick freeze`, and go on losing air.
 - **Velocity to a player:** set `entity.syncVelocity = true`. `needsSync` reaches only those who track them.
 - **Air:** `getAirSupply` and `setAirSupply`. At -20 the game deals drowning damage and sets it to 0. Respiration is `Attributes.OXYGEN_BONUS`. Nothing slows blows under water.
 - **Amphibious:** `AmphibiousPathNavigation` with a `MoveControl` of one's own for the water. Swimmers find a path only onto a bank that is level with the surface block.

@@ -20,7 +20,7 @@
 - The common source set references no client-only class. The mod must start on a dedicated server.
 - No creature added here breaks, places or changes a block, opens a door, or picks up items. A boat is an entity, not a block: the kraken may destroy the boat it has gripped, and whatever the boat carried (a chest boat's contents, leashed or riding animals) is released unharmed, never deleted.
 - A world query never loads or generates land; unloaded land counts as unsuitable.
-- The kraken's body cannot be hurt, targeted or killed, and the kraken never damages a player directly. It goes for the boat, or pulls a swimmer down.
+- The kraken's body cannot be hurt, targeted or killed, and in a boat the kraken never damages a player directly. It goes for the boat. Swimmers it drags to its beak and bites (changed by Levi on 2027-01-02, as is that it cannot be killed, which Task 10 takes up).
 - Deep Ones follow the lowest stage among players close together (`GroupStage.effectiveStage`). The kraken is not gated by stage.
 - On Peaceful, Deep Ones do not exist and the kraken does not come.
 - Dying only loses items. Night count, sanity and grudge survive death.
@@ -51,7 +51,8 @@ Each is a call made on Levi's behalf and goes into `docs/step-3-decisions.md` in
 - **The kraken needs deep, open water**: an ocean biome and at least a set depth under the boat. Rivers, lakes and the shallows are safe.
 - **The slowing is a warning that can be heeded.** Reaching shallow water before the tentacles rise ends the encounter.
 - **Cutting tentacles or losing the boat ends it.** If every tentacle is cut, or the boat gets a set distance away with none gripping, the kraken withdraws. If the boat is crushed, the riders are left swimming and unharmed; the boat is gone (no boat item), and its cargo floats.
-- **Swimmers are taken** (Levi's decision; at first they were to be safe). On the same waters as for boats, after 20 to 60 seconds of swimming and the same warning, one tentacle pulls the swimmer down 12 blocks and holds them for 15 seconds, until it is cut, or until their air runs out. It does no damage itself. Whoever is already deeper than it pulls is left alone. Whoever jumps out of a held boat is taken at once. A boat is the safe way across.
+- **Swimmers are eaten** (Levi's decisions; at first they were to be safe). On the same waters as for boats, after 20 to 60 seconds of swimming and the same warning, one tentacle drags the swimmer to the beak, 14 blocks down, where they are bitten every second until it is cut or they are dead. It never lets go by itself. Divers are fair game, but found the more slowly the deeper they are, down to a tenth of the speed from 24 blocks down, as the kraken sees a swimmer against the sky. Whoever jumps out of a held boat is taken at once. A boat is the safer way across.
+- **The tentacles grow out of the crown of arms** (Levi's decision), which lies right below the prey with the beak in its middle.
 - **Seeing either creature wears on the mind**: both count as seeing a horror for sanity, as the screecher does.
 - **Drops:** Deep Ones drop `deep_scale`; a cut tentacle drops `kraken_tendon`. Both are strange materials for the weapon in step 5. Deep Ones rarely drop a `sea_idol`, a small carving with one line of lore (draft lines for Levi's review). No new tool is made from them in this step.
 - **Sounds:** Deep Ones croak; the kraken has a low rumble when it passes and a rush of water when the tentacles rise. All placeholders.
@@ -213,7 +214,7 @@ docs/
   - `krakenTendonMin` 0 (0..4), `krakenTendonMax` 1 (min..4)
   - `krakenHorrorDistance` 24 (0..64)
   - `krakenSwimMinSeconds` 20 (5..600), `krakenSwimMaxSeconds` 60 (min..600): time swimming on deep ocean before it comes for the swimmer
-  - `krakenPullSpeed` 0.25 (0.05..1.0) blocks a tick, `krakenPullDepth` 12 (2..48), `krakenHoldSeconds` 15 (1..120)
+  - `krakenPullSpeed` 0.25 (0.05..1.0) blocks a tick, (Task 9 replaced `krakenPullDepth` and `krakenHoldSeconds`) `krakenBeakDepth` 14 (4..48), `krakenBiteReach` 1.5 (0.5..4), `krakenBiteSeconds` 1 (0.25..10), `krakenBiteDamage` 6 (1..40), `krakenSwimTentacleHealth` 28 (1..200), `krakenDeepSwimRate` 0.1 (0..1), `krakenSilhouetteDepth` 24 (2..128)
 - `static boolean KrakenRules.mayCome(boolean inBoat, boolean overworld, boolean oceanBiome, int depthBelow, boolean inGrace, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful, HorrorConfig c)`
 - `enum KrakenEncounter.Phase { STIRRING, RISING, GRIPPING, ENDED }`, `enum KrakenEncounter.End { NONE, SHALLOWS, ALL_CUT, ESCAPED, CRUSHED, BOAT_GONE }`
 - `record KrakenEncounter.State(Phase phase, int ticksInPhase, double crush, End end)` and `static State KrakenEncounter.next(State s, boolean boatExists, boolean hasRider, int depthBelow, int tentaclesAlive, int tentaclesGripping, double distanceFromCentre, HorrorConfig c)`:

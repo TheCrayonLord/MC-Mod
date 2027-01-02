@@ -1,18 +1,28 @@
 # The kraken's look
 
-**A proposal, waiting for Levi's approval.** Levi was shown its body while that still looked like a fish, and it has been drawn again since. On 2027-01-02 Levi asked for two more changes: the tentacles must come out of its arm end and not its side, and it gets a beak. **Neither is built yet**, so these pictures will be made again. Only its arms are ever seen, and below them a shadow.
+**A proposal, waiting for Levi's approval.** On 2027-01-02 Levi asked for two changes: the tentacles must come out of
+its arm end and not its side, and it gets a beak. Both are in these pictures, and the whole body was made again for
+them. Nobody has approved it yet.
 
 Each tentacle is a thick, tapering arm that stands 4 to 5 blocks out of the water. Its back is dark red, ridged and
 wet, with barnacles near the waterline. Its underside is pale, with two rows of suckers, and its tip is curled. When
-it grips, it arches over and lays its end on the near side of the boat.
+it grips, it arches over and lays its end on the near side of the boat. Under water it goes on, without a gap, down to
+the crown of the body.
 
-The shadow is a dark shape about 27 blocks long and 9 wide, blunt in front, with arms trailing behind. It has no face.
-Whoever is under water sees the solid body, with fourteen arms that spread to all sides. The tentacles come out of it: it
-passes under its prey first, and is back below it by the time they rise. If the warning, 8 seconds by
-default, is set to much less than 5, it comes back too late for that.
+The body is a dark squid, about 14 blocks from its beak to the end of its mantle. Its eight arms have pale suckers on
+the side of the mouth. In the middle of them is a fleshy ring with **a dark beak of two hooked halves**, which opens as
+a swimmer is dragged near and snaps at every bite. Two small eyes without lids sit far apart on its head. They were not
+asked for, and are easily left out.
+
+It swims past below its prey, mantle first and arms trailing. Then it turns and comes back, and lies with its crown right
+below them, its arms spread and its mantle hanging away to one side. Only then do the tentacles rise, up out of the middle
+of the crown. For a diver who is deeper than that it lies above them, with its crown down.
+
+From above the water it is a shadow: a blunt, dark shape about 22 blocks long, with its arms behind it while it swims and
+spread out once it has come. The beak cannot be seen from there.
 
 Nothing of it pops up or vanishes. The shadow and the body fade in over a second and a half, and fade out as long. The
-tentacles fade in and out in about a third of a second, and go under the surface before they are seen to fade.
+tentacles grow out of the crown and go back into it, and fade in and out in about a third of a second.
 
 To change it, edit `tools/make_kraken_assets.py` and run it, then `python3 tools/render_creature.py kraken`. The first
 script writes the files that the game loads, and the second draws the pictures below. The written files are ordinary
@@ -25,14 +35,12 @@ hand.
 stands in the water. Its hitbox is 1.8 blocks wide and 4 high, and can be struck from up to 1 block outside that.
 The end of the tentacle lies about 2.8 blocks outside the hitbox, nearer to the player than the part that counts.
 
-**With a swimmer** the tentacle goes down beside them, and is drawn out the longer. It only comes where the water is
-clear down to there, and never stands in rock. Its trunk runs up to the surface, it bends over there, and its end comes
-down to the swimmer. The trunk can be hit from beside their feet up to the surface, so someone in a boat can strike it.
-Three parts cannot be hit: what runs on below the swimmer's feet to the body, the bend, which stands a block or two out
-of the water, and what comes down from there to the swimmer.
-
-One that takes somebody who jumped out of a boat can go down past the body, which stays below the boat. Then there is
-nothing below for it to come from, and it ends beside the swimmer's feet.
+**With a swimmer** the tentacle comes up from the crown beside them, bends over at the height of their waist, and winds
+once round them. It gets shorter as they are dragged in. All of it from the crown up to where it bends over can be hit,
+from any side. The coil round the swimmer cannot. The hitbox is 1.8 blocks wide and goes from the beak to the swimmer's
+waist, and never less than 3 blocks. It can be struck from up to half a block outside that, and no more, so that a friend
+who aims past the swimmer hits the tentacle and one who aims at the swimmer does not. `TentacleShapeTest` checks that
+whatever is drawn farther than 0.8 blocks from the swimmer lies within that, while it sways.
 
 `KrakenAssetsTest` checks how far what is above the water stands out from its hitbox, in blocks at most:
 
@@ -55,7 +63,7 @@ no light gets that deep, so the water there is as dark as the body. What could b
 
 So for anyone above the water, the shadow is laid on the surface right above the kraken, at its full size. It is cut
 out where boats are, or it would lie over their floors. The setting for its depth does not change how it looks from
-above. Anyone under water sees a solid black shape at its true depth instead.
+above. Anyone under water sees the body itself, at its true depth.
 
 The darker squares on the water near the horizon are not the kraken's. They are there before it comes as well, at the
 same places (`in-game-no-kraken.png`), and elsewhere each time the game is started. So the game's own drawing of the sea
@@ -84,7 +92,9 @@ that as much of it shows as of someone seated.
 | `pose-cut.png` | Thrashing and going down once it is cut |
 | `pose-sink.png` | Letting go and sinking when the encounter ends |
 | `ring.png` | Four of them round a boat |
-| `shadow.png` | The shadow as it is laid on the water, and the solid shape that is seen under water |
+| `body.png` | The body swimming, and come for a swimmer: from the side, from above and from below |
+| `beak.png` | The beak in the middle of its crown, closed and open. The tentacles are left out |
+| `shadow.png` | The shadow as it is laid on the water, while it swims and once it has come |
 
 ## Taken in the game
 
@@ -101,28 +111,37 @@ day is noon and the night is midnight, at the default brightness.
 | `in-game-risen-rider.png` | The same, as the rider sees it |
 | `in-game-gripped.png`, `in-game-gripped-night.png` | Gripping the boat |
 | `in-game-cut.png` | One of them cut and thrashing while the others hold on |
-| `in-game-under-water.png`, `in-game-under-water-below.png` | The body seen under water, from the side and from below, with night vision |
-| `in-game-under-water-risen.png`, `in-game-under-water-risen-below.png` | The same once the tentacles are up |
-| `in-game-crush.png` | The boat is crushed and the tentacles let go, over about three quarters of a second |
+| `in-game-crush.png` | The boat is crushed and the tentacles let go and go back down |
+| `in-game-body-swimming.png` | The body passing under the boat, seen under water |
+| `in-game-rising.png` | The tentacles growing out of the crown, under the boat |
+| `in-game-body-side.png`, `in-game-body-below.png`, `in-game-body-above.png` | The body below the boat with the tentacles up, from the side, from below, and from just under the surface |
+| `in-game-crown.png`, `in-game-under-water-gripped.png` | Where the four join the crown, and on their way up to the boat that they grip |
+| `in-game-swimmer-dragged.png` | A swimmer as the tentacle rises, takes hold and drags them to the crown |
+| `in-game-beak.png` | The same swimmer at the open beak, from four sides |
+| `in-game-swimmer-view.png` | What the swimmer sees: looking down during the warning, twice; the beak on the way down; and three looks at the beak |
+| `in-game-swimmer-free.png` | Cutting the tentacle at the beak, free, and swimming up as the body sinks away |
+| `in-game-eaten.png` | Eaten, with the game's message |
+| `in-game-diver.png` | A diver taken from the sea bed, and dragged up to the beak |
+| `in-game-swimmer-jumped.png` | One who jumped out of a gripped boat, dragged down between the other tentacles |
 | `in-game-fading.png` | Fading in and out: two rows from above the water, and two from under it |
-| `in-game-swimmer-warned.png` | The shadow under a swimmer, with night vision |
-| `in-game-swimmer-held.png` | A swimmer held 12 blocks down |
-| `in-game-swimmer-jumped.png` | One who jumped out of a boat, held below the body |
-| `in-game-swimmer-view.png` | As the swimmer sees it: pulled down, held, looking down, cutting it, and free as it goes |
-| `in-game-no-kraken.png` | Two views with no kraken, and the same with its shadow: the dark squares are in both |
+| `in-game-no-kraken.png` | Two views with no kraken, and the same with its shadow of an earlier build: the dark squares are in both |
 
-In this client the boat went 4.5 blocks a second before the kraken came, 1.8 while it stirred and 0 once the tentacles
-were up. After all of them were cut it went 4.5 again. The client did not crash.
+The pictures from under water are with night vision, and most of those of swimmers were taken with much more health than
+a player has, so that there was time to look.
 
-A swimmer was pulled down by exactly the same 0.25 blocks every tick, and then kept still. Holding the jump key or
-swimming aside did not move the view at all. Three blows with an iron sword from where they were held freed them, and
-they swam up at once. One who did nothing was let go after 15 seconds with 6 of 300 ticks of air left, 12 blocks down.
-So they begin to drown on the way up.
-Whoever runs out of air sooner is let go at once. That is tested, but was not watched in this client.
+What was seen in this client:
 
-The fading was seen from under water with the "improved transparency" video setting on as well, which draws water in
-another way. There, the water surface is not drawn behind a body that is half faded, so plain blue shows through it. With
-the setting off, the surface shows through it as it should.
+- **The boat**, from the first rumble until it broke, and its rider put in the water with full health.
+- **A swimmer who did nothing** was dragged from the surface to the beak and bitten every second. With 20 health they
+  died, the message was `... was eaten by the kraken`, and the five diamonds and the sword that they carried floated
+  above the place.
+- **A swimmer with an iron sword** cut the tentacle with five blows that landed, and was bitten twice in that time. They
+  had 10 health left. A sixth blow, the first, had missed, as the view was still being turned.
+- **A diver on the sea bed**, 24 blocks down, was taken from there and dragged up to the beak.
+- **One who jumped** out of a gripped boat was taken at once and dragged to the beak. One who only got up and stood on the
+  boat was not taken, as they were not in the water, and fell in when it broke.
 
-Not verified: how smoothly it all looks at full speed, as the pictures are stills; a second player who watches or who
+The client did not crash.
+
+Not verified: how smoothly it all looks at full speed, as the pictures are stills; a real player who fights for their life with it; a second player who watches or who
 strikes from a boat, in a real client; its sounds, which this client could not play; and any real graphics card.
