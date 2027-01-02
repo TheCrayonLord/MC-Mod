@@ -365,6 +365,7 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 - `SwimmerAttack.BEAK` is the damage of a bite. `KrakenRules` has the rate at which a diver is found.
 - `TentacleReach` in the client and `reach` in `tools/make_kraken_assets.py` must stay the same sum. So must `BOAT_SIDE` and `BOAT_RIM`.
 - **Its life:** `KrakenLife` belongs to the `KrakenShade`, and so to one encounter. `KrakenShadowEntity` only says where it can be struck (`isStrikable`) and passes each blow on (`whenStruck`). `KrakenDirector.tickAttacks` hands a visit whose kraken is dead to `KrakenDeath`. `KrakenExposed` is a visit too, for no player. So `visits(level)` is not empty while one lies exposed.
+- **A plain `Entity` has no pause between blows**, as only a `LivingEntity` has `invulnerableTime`. A blow that is not charged still does a fifth of its damage, so fast clicking adds up. `KrakenKill.Blow` is that pause, for each player by themselves.
 - `KrakenDirector.health(player)`, `quietLeft`, `setQuiet`. The quiet is a game time, and not a countdown.
 - **Aiming at two things in one place:** `KrakenShadowEntity.aimedAt` leaves out either the beak or the tentacles, as the game's pick radius makes a tentacle be hit from beside it wherever one looks.
 - `WardingFloats` keeps what is left of a float as an attachment of the boat, and syncs only how brightly it shines. `isGuarded(player, c)` is the question to ask before sending anything from the deep. `WardingFloatRenderer` is a `GeoObjectRenderer` that is drawn from a mixin in `AbstractBoatRenderer`.

@@ -24,7 +24,7 @@ spread out once it has come. The beak cannot be seen from there.
 Nothing of it pops up or vanishes. The shadow and the body fade in over a second and a half, and fade out as long. The
 tentacles grow out of the crown and go back into it, and fade in and out in about a third of a second.
 
-**Once all its tentacles are cut** it lies there for 15 seconds with its arms fallen apart and its beak wide open. That is
+**Once all its tentacles are cut** it lies there for 20 seconds with its arms fallen apart and its beak wide open. That is
 the time to strike it. At each blow the two halves of the beak jerk back and nearly shut, for a third of a second.
 **When it dies** it starts up, draws its arms together, rolls over and goes down with its arms trailing, and fades. That
 takes four and a half seconds. Its beak, ink and tendons float up at the surface above it.
@@ -177,7 +177,11 @@ What was seen in this client:
   and the status said that no kraken comes for 5 more days. Its beak, 3 ink and 5 tendons floated at the surface, and the
   player picked up such things in the run before. To take the pictures the boat was removed, as some of them come to lie
   in it otherwise.
-- In both of these fights the four tentacles were cut by a command, and not by hand.
+- In both of these fights the four tentacles were cut by a command, and not by hand. The kraken had 350 health then and lay
+  exposed for 15 seconds. It has 430 now, and 20 seconds.
+- **With those new numbers, and a Sharpness 255 sword from a command,** all four tentacles were cut by hand from the boat, with
+  one blow each. The boat had to be turned for those behind. The dive to the beak took 5 seconds, and four blows killed it.
+- **Clicking as fast as it goes** with a Sharpness V sword took only 69 of its 430 health in all the time it lay there.
 
 The client did not crash.
 

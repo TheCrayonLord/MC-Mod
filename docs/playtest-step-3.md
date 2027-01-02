@@ -132,9 +132,9 @@ its old length, and only the next one is short. Take the lines out again before 
 | `krakenTendonMin`, `krakenTendonMax` | 0, 1 | 0 to 4 | How many tendons a cut tentacle drops |
 | `wardingFloatRadius` | 6 | 1 to 32 | How near to a boat with a warding float one is guarded, in blocks |
 | `wardingFloatMinutes` | 20 | 1 to 600 | How long a float lasts. Only the time in which it guards somebody on deep ocean counts |
-| `krakenHealth` | 350 | 20 to 5000 | The kraken's health. It has all of it each time it comes |
-| `krakenGuardedFactor` | 0.25 | 0 to 1 | The share of a blow on its beak that counts while it has a tentacle left. 0 means none |
-| `krakenExposedSeconds` | 15 | 0 to 120 | How long it lies defenceless once all its tentacles are cut. 0 means not at all |
+| `krakenHealth` | 430 | 20 to 5000 | The kraken's health. It has all of it each time it comes |
+| `krakenGuardedFactor` | 0.15 | 0 to 1 | The share of a blow on its beak that counts while it has a tentacle left. 0 means none |
+| `krakenExposedSeconds` | 20 | 0 to 120 | How long it lies defenceless once all its tentacles are cut. 0 means not at all |
 | `krakenInkMin`, `krakenInkMax` | 2, 4 | 0 to 64 | How much ink a dead one leaves |
 | `krakenKillTendonMin`, `krakenKillTendonMax` | 4, 8 | 0 to 64 | How many tendons a dead one leaves |
 | `krakenKillExperience` | 100 | 0 to 10000 | How much experience it gives |
@@ -471,18 +471,26 @@ Take a friend, or the best there is, and something to breathe under water:
 /eldritch kraken rise @s
 ```
 
-Cut every tentacle. The arms should go slack and the beak stay open. **Dive at once** and strike the beak: you have 15
-seconds. It should flinch at each blow and not bite. Ask for its health at any time:
+Cut every tentacle. For one behind you, turn the boat with the left or right key, as you cannot look over your shoulder
+in a boat. The arms should go slack and the beak stay open. **Dive at once** and strike the beak: you have 20
+seconds. It should flinch at each blow and not bite. Wait for the sword to be ready each time: clicking faster does not
+hurt it more. Ask for its health at any time:
 
 ```
 /eldritch kraken health @s
 ```
 
-Then it sinks away, and the next one is as healthy as ever. To see it die alone, set `krakenHealth` to 100 or use
-`sharpness:20`. It should roll over, sink and fade, and a beak, ink and tendons should float up above it. The status
+Then it sinks away, and the next one is as healthy as ever. To see it die alone, use this sword, which
+needs one blow for each tentacle and four for the beak. That was tried in a real game, from the boat on:
+
+```
+/give @s netherite_sword[enchantments={sharpness:255}]
+```
+
+It should roll over, sink and fade, and a beak, ink and tendons should float up above it. The status
 should then say `no kraken for 5 more days after a kill`.
 
-While it has tentacles you can strike the beak too, but a blow counts for a quarter, and it bites you once a second.
+While it has tentacles you can strike the beak too, but a blow counts for about a seventh, and it bites you once a second.
 
 Is it too tough, or not tough enough? The numbers to judge are `krakenHealth`, `krakenGuardedFactor` and
 `krakenExposedSeconds`. [How long each weapon takes](step-3-decisions.md#killing-the-kraken) was measured.
@@ -511,7 +519,7 @@ near the shore.
 | `/eldritch deepone grudge <player> <0 to 4>` | `Set the grudge of the Deep Ones against ... to ...` | |
 | `/eldritch kraken rise <player>` | `The kraken rises under ...` | `... is not on deep water`, `A warding float keeps the kraken from ...`, or `The kraken cannot rise for ... now` |
 | `/eldritch kraken end <player>` | `The kraken sinks away`, and leaves nothing | `There is no kraken near ...` |
-| `/eldritch kraken health <player>` | `The kraken near ... has 240 of 350 health` | `There is no kraken near ...` |
+| `/eldritch kraken health <player>` | `The kraken near ... has 240 of 430 health` | `There is no kraken near ...` |
 
 `No Deep Ones can come` means that it is day or Peaceful, that you are in creative, a spectator, dead or outside the
 Overworld, or that there are 12 of them near you already. `The kraken cannot rise` means Peaceful, another encounter
@@ -562,7 +570,7 @@ script.
 - While you are held under water, others see you standing upright.
 - The squares of darker water near the horizon are the game's own, and are there without the kraken too.
 - `/tick freeze` stops an encounter with a boat and the waits, but frees a swimmer, because their air would run out.
-- From a boat, the way down to the beak takes about 4 of the 15 seconds in which it lies exposed.
+- From a boat, the way down to the beak takes 4 to 5 of the 20 seconds in which it lies exposed.
 - While it flinches, its beak is up to a quarter of a block from where it can be hit.
 - The coil of the tentacle round you hides part of the beak from your own eyes.
 
@@ -587,8 +595,7 @@ a command can make.
   steep coast is not known.
 - How all the times feel over a real evening: raids, the grudge, and the kraken's 4 to 15 minutes. Nobody has played
   through several nights.
-- **A kraken killed with what players can have**, in a real game. Only tests did that. In the real game its tentacles were cut
-  by a command.
+- **A kraken killed with what players can have**, in a real game. Only tests did that.
 - How hard the kraken feels, in a boat and at the beak, and how tough it is. The numbers above are from a test player who never misses.
 - A real server that stops and starts again during an encounter. Leaving, dying, changing dimension and unloading land
   are tested.
@@ -600,11 +607,10 @@ a command can make.
 
 ## Automated checks
 
-- **606 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
+- **607 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
   sounds. All passed.
-- **448 game tests**, which run in a real server world without a screen. After the last change they were run 10 times in
-  a row, and all passed every time. In the ten runs before that change the stranger at a window behind a broken pane
-  failed twice.
+- **452 game tests**, which run in a real server world without a screen. After the last change they were run 10 times in
+  a row, and all passed every time. In ten earlier runs the stranger at a window behind a broken pane failed twice.
 
 While step 3 was built, two more game tests failed now and then for a reason nobody has found yet: a night-gaunt hunting
 beside the world's border, and a Deep One swimming faster than it walks. Neither failed in these runs. That does not mean

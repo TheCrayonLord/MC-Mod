@@ -39,7 +39,7 @@ On 2027-01-02, and built since:
 6. **How close the fight for the boat feels.** The numbers come from a test player who never misses. Please judge it by hand.
 7. **How the slowing and the pull feel**, and whether everything moves smoothly. Here it was only seen in still pictures and measured.
 8. **Rafts.** Nobody has tried one in a real game. Does anything look or feel wrong with one?
-9. **Is the kraken tough in the right way?** One player with an iron sword cannot kill it without healing in between, one with the best sword and the best armour can just do it, and two can do it well. The numbers are [below](#killing-the-kraken).
+9. **Is the kraken tough in the right way?** One player with an iron sword cannot kill it without healing in between, one with the best sword and the best armour can just do it by bearing many bites, and two with the best swords who dive from their boat do it with a quarter of the time to spare. The numbers are [below](#killing-the-kraken).
 10. **The warding float's look, and the kraken's death.** Both are proposals. Pictures: `docs/art/kraken/in-game-float.jpg`, `in-game-exposed.jpg` and `in-game-throe.jpg`.
 11. **Which sound should the kraken make as it dies?** For now it is its own rumble and the splash, played much lower. Nobody has heard that.
 12. **What should the kraken's beak and ink be for?** They have no use yet.
@@ -118,7 +118,7 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **The rise is the grab.** The boat is held from the moment the tentacles rise. As planned, a boat that simply kept rowing always got away, and nothing was ever cut. Cost if wrong: once the warning is over, the only ways out are cutting free or being out of reach of every tentacle.
 - **A boat that no tentacle can hold for 10 seconds has got away.** Otherwise an encounter could go on for ever. Cost if wrong: one setting.
 - **How much the boat can bear went from 12 to 6, to 9 and then to 14.** At first the numbers were to stay as they were, as the warning is the way out for those without a weapon, and the question was left for you. Your answer was then misread, and for a while the fight was made harsher (6) and not easier. 9 still did not give the time you asked for. At 14, with an iron sword and no time lost to aiming, you have 9.6, 7.3, 4.3 or 0.9 seconds left if you start 1, 2, 3 or 4 seconds after the tentacles rise, and after 5 seconds the boat is lost. If you do nothing, it breaks 8.5 seconds after they rise. Bare hands cannot save it. Cost if wrong: one setting, `krakenCrushSeconds`.
-- **Every tentacle can be reached from every seat.** The back seat was up to 0.1 blocks short of one in about a quarter of all encounters. So the area that can be hit around a tentacle was made larger, from 0.6 to 1 block. Cost if wrong: one number.
+- **Every tentacle can be reached from every seat**, though you have to turn the boat for one behind you, as the game lets nobody in a boat look over their shoulder. A boat that is held still turns. The back seat was up to 0.1 blocks short of one in about a quarter of all encounters. So the area that can be hit around a tentacle was made larger, from 0.6 to 1 block. Cost if wrong: one number.
 - **The end of a tentacle that lies on the boat cannot be hit.** It is about 2.8 blocks from the part that can, which stands in the water. Cost if wrong: a second area to hit has to be built.
 - **The 15 minutes of peace go to those who were in the boat when the tentacles rose or when it ended.** In the build they also go to whoever was lost to the boat on the way: who left the game, died, was carried off or was teleported. Who steps out during the warning gets none. Cost if wrong: one rule.
 - **A boat that jumps is put back, however far it jumped**, also in the world of the one who hosts. Otherwise a changed client gets out of every encounter. A teleport by an operator ends the encounter. Cost if wrong: one rule.
@@ -160,20 +160,26 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 ### Killing the kraken
 
 - **Only its beak can be hurt**, from the moment the tentacles begin to rise. During the warning nothing can touch it. The area that can be hit is 2.6 blocks wide and 2.4 high round the beak, as it is drawn. Cost if wrong: three numbers.
-- **It has 350 health, and begins each time with all of it.** It is not saved between encounters. Cost if wrong: one setting.
-- **While it has a tentacle left, blows count for a quarter**, and the beak bites whoever is near it or strikes it by hand, once a second. Cost if wrong: two settings.
-- **Once all tentacles are cut it lies there for 15 seconds** with its arms slack and its beak open. It bites nobody, and blows count in full. Then it sinks away, and the next one has its full health. Cost if wrong: one setting.
-- **How long it takes**, measured with a test player who never misses. In seconds, to take all 350:
+- **It has 430 health, and begins each time with all of it.** It is not saved between encounters. Cost if wrong: one setting.
+- **While it has a tentacle left, blows count for about a seventh** (0.15), and the beak bites whoever is near it or strikes it by hand, once a second. Cost if wrong: two settings.
+- **Once all tentacles are cut it lies there for 20 seconds** with its arms slack and its beak open. It bites nobody, and blows count in full. Then it sinks away, and the next one has its full health. Cost if wrong: one setting.
+- **How long it takes**, measured with a test player who never misses and strikes at the first moment at which the game gives a blow its full damage. In seconds, to take all 430:
 
   | Weapon | While it lies exposed | While it has tentacles |
   | --- | --- | --- |
-  | Iron sword | 38 | 152 |
-  | Diamond sword | 32 | 129 |
-  | Netherite sword, Sharpness V | 20 | 83 |
-  | Trident, Impaling V, in the hand | 15.3 | 62 |
+  | Iron sword | 43 | 286 |
+  | Diamond sword | 37 | 245 |
+  | Netherite sword, Sharpness V | 23.5 | 156 |
+  | Trident, Impaling V, in the hand | 17.2 | 120 |
 
-  So nobody can do it alone in the 15 seconds only, and with the best trident one falls just short. Alone with the best sword, in netherite armour with Protection IV, one has to strike the beak first and bear its bites: 46 seconds in all, with under 4 hearts left. In plain netherite armour, or with an iron sword in any armour, one falls short by a good part. Two with the best swords who are already at the beak need 12 seconds. Two with iron swords need the best armour. **Golden apples and potions were not counted**, and with enough of them one can strike for as long as one likes. Cost if wrong: three settings.
-- **350 health and 15 seconds, where 300 and 12 were planned.** In a real game it took 4 seconds to get out of the boat and dive the 13 blocks to the beak. With the planned numbers, two with the best swords who came from their boat could not do it. Now they need 10.5 of the 11 seconds that are left to them. Cost if wrong: two settings.
+  - **Alone with a sword**, nobody can do it in the 20 seconds only. With Sharpness V on netherite, and Protection IV on netherite armour, one can just do it if they strike the beak first and bear its bites down to 4 hearts: 52 seconds in all. In plain netherite armour they fall 36 short. With an iron sword it has 186 or more left, in any armour.
+  - **Alone with the best trident** one can do it in the 20 seconds, but only from right at the beak, as a swimmer who was cut free there. From a boat there are 16 seconds left, and that is too little.
+  - **Two with the best swords** who dive from their boat need 11.5 of those 16 seconds, so more than a quarter of their time is left.
+  - **Two with iron swords** need the best armour. In iron armour they fall 14 short.
+  - **Golden apples and potions were not counted**, and with enough of them one can strike for as long as one likes. Cost if wrong: three settings.
+- **Clicking fast is no use.** Of one player's blows within half a second only the greatest counts, as with any animal or monster. Before, a fast clicker could have killed it alone. Two players do not get in each other's way. What one shoots or throws counts by the same rule. Cost if wrong: one rule.
+- **430 health, 20 seconds and a share of 0.15, where 300, 12 and 0.25 were planned.** In a real game it takes 4 to 5 seconds to get out of the boat and dive the 13 blocks to the beak, so the time had to be longer for two to do it with some to spare. The health and the share then had to keep it out of reach for one. Cost if wrong: three settings.
+- **Whoever sits in a boat is bitten only once they have struck the beak** in this encounter, by hand or from afar, and only near it. In shallow water it can lie right under a boat, and would bite riders who do nothing. Cost if wrong: one rule.
 - **Only players hurt it**, and with anything: blades, tridents, arrows and bolts. Impaling counts. Cost if wrong: one rule.
 - **It leaves its beak, 2 to 4 ink and 4 to 8 tendons** at the surface, and 100 experience. Cost if wrong: five settings.
 - **Nobody who was within 64 blocks is visited again for 5 days**, counted in the world's time, also while they are away. Others are. Cost if wrong: two settings.
