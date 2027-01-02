@@ -1243,6 +1243,29 @@ public class KrakenSwimGameTest {
 		});
 	}
 
+	/** The game moves whoever gets off, in the same way as chorus fruit does. That is no way out. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void gettingOffAnAnimalInTheWarningDoesNotEndIt(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			Nautilus nautilus = EntityTypes.NAUTILUS.create(sea.level, EntitySpawnReason.EVENT);
+			nautilus.setNoAi(true);
+			nautilus.snapTo(sea.scene.start.add(0, -1.2, 0));
+			sea.level.addFreshEntity(nautilus);
+			sea.swim(sea.player, 0, 0);
+			helper.assertTrue(sea.player.startRiding(nautilus, true, true), "they should get onto it");
+			SwimmerAttack grab = sea.riseForSwimmer(C);
+			sea.pass(40);
+			sea.player.stopRiding();
+			helper.assertFalse(sea.player.isPassenger(), "they should get off it");
+			sea.swimBy(sea.player, Vec3.ZERO, true, 0);
+			sea.pass(1);
+			helper.assertValueEqual(grab.state().phase(), Phase.STIRRING, "what it does once they are off it");
+			helper.assertTrue(sea.passUntil(C.kraken().stirSeconds(), () -> grab.state().phase() == Phase.RISING),
+					"it should come for them all the same, but " + grab.state());
+			helper.assertValueEqual(KrakenDirector.graceLeft(sea.player), 0, "grace");
+		});
+	}
+
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void comesForNobodyWhoRidesAboveTheWater(GameTestHelper helper) {
 		KrakenScene.run(helper, DEEP, sea -> {

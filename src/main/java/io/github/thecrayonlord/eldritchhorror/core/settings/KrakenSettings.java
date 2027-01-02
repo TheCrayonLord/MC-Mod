@@ -58,7 +58,7 @@ public record KrakenSettings(
 		int silhouetteDepth,
 		/* In how many days of the game it would heal from no health at all. With 0 it comes back whole every time. */
 		double woundHealDays,
-		/* The share of the harm done to it that an encounter leaves for the next one with the same player. */
+		/* The share of the harm that a player does to it in an encounter that is still there for them at its end. */
 		double woundKeepShare) {
 
 	private static final int MAX_KRAKEN_SECONDS = 2 * 60 * 60;

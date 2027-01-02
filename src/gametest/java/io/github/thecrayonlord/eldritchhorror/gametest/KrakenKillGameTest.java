@@ -571,7 +571,7 @@ public class KrakenKillGameTest {
 	}
 
 	record Kit(String name, ItemStack weapon, List<ItemStack> armour) {
-		private void give(ServerPlayer p) {
+		void give(ServerPlayer p) {
 			p.setItemInHand(InteractionHand.MAIN_HAND, weapon.copy());
 			List<EquipmentSlot> slots = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
 			for (int i = 0; i < armour.size(); i++) {

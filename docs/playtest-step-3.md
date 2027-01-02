@@ -129,7 +129,7 @@ its old length, and only the next one is short. Take the lines out again before 
 | `krakenSwimTentacleHealth` | 28 | 1 to 200 | Health of the tentacle that holds a swimmer |
 | `krakenSilhouetteDepth` | 24 | 2 to 128 | From this far under the surface on, a diver is as hard to find as can be |
 | `krakenWoundHealDays` | 3.0 | 0 to 100 | In how many days of the game it would heal from no health at all. With 0 it has all its health each time |
-| `krakenWoundKeepShare` | 0.5 | 0 to 1 | How much of its wounds is still there for your next encounter, before it heals further |
+| `krakenWoundKeepShare` | 0.5 | 0 to 1 | How much of the harm that you do to it in an encounter is still there at its end. It adds to what is left of earlier wounds |
 | `krakenDeepSwimRate` | 0.1 | 0 to 1 | How fast the time until it comes runs there, compared with the surface. 0 means that it never finds you there |
 | `krakenTendonMin`, `krakenTendonMax` | 0, 1 | 0 to 4 | How many tendons a cut tentacle drops |
 | `wardingFloatRadius` | 6 | 1 to 32 | How near to a boat with a warding float one is guarded, in blocks |
@@ -485,8 +485,10 @@ hurt it more. Ask for its health at any time:
 /eldritch kraken health @s
 ```
 
-Then it sinks away. Half of its wounds last, and heal over three days of the game: `/eldritch status @s` tells with how much
-health it next comes for you, and the next one should have that much. To see it die alone, use this sword, which
+Then it sinks away. Half of what you did to it is added to what is left of your earlier wounds, and it heals a third of its
+full health each day of the game. `/eldritch status @s` tells with how much health it next comes for you, and the next one
+should have that much. In the 15 minutes of peace it heals about 110, so alone with a plain sword this helps only a
+little: with a diamond sword and the best armour it took 6 encounters in tests, and in plain iron it never died. To see it die alone, use this sword, which
 needs one blow for each tentacle and four for the beak. That was tried in a real game, from the boat on:
 
 ```

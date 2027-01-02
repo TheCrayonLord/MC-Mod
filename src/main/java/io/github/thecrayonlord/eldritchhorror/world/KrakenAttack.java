@@ -199,7 +199,7 @@ public final class KrakenAttack implements KrakenVisit {
 		this.c = c;
 		this.tether = new BoatTether(boat);
 		this.jumpers = new KrakenJumpers(level);
-		this.shade = new KrakenShade(level, boat.getYRot(), boat.getPassengers(), c);
+		this.shade = new KrakenShade(level, boat.getYRot(), playersAboard(), c);
 		this.ringAt = boat.position();
 		this.waterline = boat.getY();
 		this.factor = KrakenEncounter.boatSpeedFactor(state.phase(), 0, c);
@@ -342,6 +342,8 @@ public final class KrakenAttack implements KrakenVisit {
 				return;
 			}
 			graced.addAll(riders);
+			// Someone may have got in since it set out.
+			shade.life().comeFor(playersAboard());
 		}
 		takeThoseWhoJumped();
 		factor = KrakenEncounter.boatSpeedFactor(state.phase(), holding(), c);
@@ -376,17 +378,18 @@ public final class KrakenAttack implements KrakenVisit {
 
 	/* Those in the boat */
 
+	private List<ServerPlayer> playersAboard() {
+		return boat.getPassengers().stream().filter(ServerPlayer.class::isInstance).map(ServerPlayer.class::cast)
+				.filter(ServerPlayer::isAlive).toList();
+	}
+
 	/**
 	 * Whether the last player in the boat is lost to it. One who only stepped out is not: the boat is still theirs.
 	 * For one who is lost, this ends here, even if it goes on for others.
 	 */
 	private boolean lookWhoIsAboard() {
 		Set<UUID> now = new HashSet<>();
-		for (var passenger : boat.getPassengers()) {
-			if (passenger instanceof ServerPlayer p && p.isAlive()) {
-				now.add(p.getUUID());
-			}
-		}
+		playersAboard().forEach(p -> now.add(p.getUUID()));
 		List<UUID> lost = riders.stream()
 				.filter(id -> !now.contains(id) && (boat.isRemoved() || isLost(id))).toList();
 		graced.addAll(lost);

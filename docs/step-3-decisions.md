@@ -150,7 +150,7 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **Getting into a boat during the warning ends the warning, but gives no time of peace.** From then on the kraken can come for the boat, by the boat's own waiting time. Cost if wrong: one rule.
 - **An ender pearl or chorus fruit ends the warning or the hold, but gives no time of peace**, to one who jumped out of a boat neither. A teleport by an operator still gives it. Cost if wrong: one rule.
 - **A night-gaunt can take a swimmer out of the tentacle's hold.** That is the one thing that carries them off. It gives no peace from the kraken. Cost if wrong: one rule.
-- **Riding an animal does not hide you.** Before, nobody on a tamed nautilus, or anything else that is not a boat, was ever found. Now whoever rides through the deep ocean in the water counts as a swimmer, with the same waiting time, depth and warning. The tentacle takes them off the animal, which it leaves alone. Who rides above the water is safe. Cost if wrong: one rule.
+- **Riding an animal does not hide you.** Before, nobody on a tamed nautilus, or anything else that is not a boat, was ever found. Now whoever rides through the deep ocean in the water counts as a swimmer, with the same waiting time, depth and warning. The tentacle takes them off the animal, which it leaves alone. Getting off it during the warning changes nothing. Who rides above the water is safe. Cost if wrong: one rule.
 - **Standing in a dry room under the sea ends the warning, as land does**, with the time of peace, also if you ride an animal there. A roof over your head with water round you still does not. Cost if wrong: one rule.
 - **A block that is put right where a held swimmer is does not help either.** They are taken back out of it, stay on this side, and are bitten there once their time is up. Cost if wrong: one rule.
 - **A tentacle that lets go of one who jumped keeps the time that it has held the boat.** It must come up again, and then grips at once. Otherwise jumping out and coming back would win the boat some seconds each time. Cost if wrong: one rule.
@@ -173,17 +173,18 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 
 - **Only its beak can be hurt**, from the moment the tentacles begin to rise. During the warning nothing can touch it. The area that can be hit is 2.6 blocks wide and 2.4 high round the beak, as it is drawn. Cost if wrong: three numbers.
 - **It has 430 health.** Cost if wrong: one setting.
-- **Its wounds last a little, and heal.** That was your answer. Half of all that it lacks at the end of an encounter is remembered for each player who struck it. It heals evenly, 430 health in three days of the game, so about 143 a day. The next kraken that comes for them lacks the rest. If several are in the boat, the one who hurt it most counts. A light blow never makes what is left of older wounds less, and a kill clears them. Cost if wrong: two settings, `krakenWoundHealDays` and `krakenWoundKeepShare`.
-- **With these numbers the wounds alone do not let one player with a plain sword kill it.** In the 15 minutes of peace it heals about 107, and as only half of its wounds last, they stop adding up. Measured with a test player who never misses, bears its bites as long as they can, and is whole again each time:
+- **Its wounds last a little, and heal.** That was your answer. Half of what your own blows do to it in an encounter is remembered for you, on top of what is left of earlier wounds, and never what others did. It heals evenly, a third of its full health each day of the game, so about 143 of 430. The next kraken that comes for you lacks the rest. If several are in the boat as its tentacles rise, the one for whom it has the most wounds counts, also if they got in during the warning. Who swims up later brings none. A kill clears the wounds of everyone who was there or had struck it, also of those who have left the game. Cost if wrong: two settings, `krakenWoundHealDays` and `krakenWoundKeepShare`.
+- **In the 15 minutes of peace it heals about 110, which is nearly as much as half of what one plain sword does to it.** So the wounds help a lone player only a little. Measured with a test player who never misses, bears its bites as long as they can, and is whole, fed and newly armed each time:
 
-  | One player with | Encounters, if it did not heal in between | With the time of peace in between |
+  | One player with | Encounters back to back | With the time of peace in between |
   | --- | --- | --- |
-  | Iron sword, iron armour | Never | Never |
-  | Iron sword, netherite armour with Protection IV | 4 | Never |
-  | Diamond sword, iron armour | 4 | Never |
-  | Diamond sword, netherite armour with Protection IV | 3 | Never |
+  | Iron sword, iron armour | 4 | Never |
+  | Iron sword, netherite armour with Protection IV | 3 | 17 |
+  | Diamond sword, iron armour | 3 | 20 |
+  | Diamond sword, netherite armour with Protection IV | 3 | 6 |
 
-  With `krakenWoundKeepShare` at 0.8 the last three took 5, 4 and 3 encounters with the time of peace in between, and the first was not done after 9.
+  Whoever survives by fighting has the time of peace. Whoever dies has none, and the wounds they gave stay, so dying and swimming out again is the one way to come close to back to back.
+
 - **While it has a tentacle left, blows count for about a seventh** (0.15), and the beak bites whoever is near it or strikes it by hand, once a second. Cost if wrong: two settings.
 - **Once all tentacles are cut it lies there for 20 seconds** with its arms slack and its beak open. It bites nobody, and blows count in full. Then it sinks away. Cost if wrong: one setting.
 - **How long it takes**, measured with a test player who never misses and strikes at the first moment at which the game gives a blow its full damage. In seconds, to take all 430:
@@ -234,7 +235,7 @@ These were put off while building. The last round of fixes has been, and left th
 - A swimmer who goes down very fast as it takes them (with a riptide trident, a dolphin's grace, or a connection that is more than a second late) can be lifted back up to where it holds them.
 - Whoever strikes at a tentacle from within about half a block of it can hit the swimmer behind it. The game aims like that at anything so near.
 - A portal that leads to a place in the same dimension pulls the boat back. That cannot happen in ordinary play.
-- A rider who leaves the game or dies during the warning gets the 15 minutes of peace even if it goes on for others in the boat.
+- A rider who leaves the game or dies during the warning gets the 15 minutes of peace even if it goes on for others in the boat. A swimmer who leaves the game then gets them too, but one who dies does not.
 - There is no stage for it: it comes from the first day, for boats and swimmers. That is how your design has it.
 - With the "improved transparency" video setting, the surface of the water is not drawn behind the body while it fades.
 - In a hole or a narrow channel of deep water, where its body has no room whichever way it lies, part of it is in the rock.

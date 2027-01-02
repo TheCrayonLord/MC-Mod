@@ -9,14 +9,18 @@ import io.github.thecrayonlord.eldritchhorror.core.KrakenWounds;
 import io.github.thecrayonlord.eldritchhorror.entity.NightGauntEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,6 +31,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Decides when the kraken comes for the boat that a player is in, or for a player who swims, and keeps the encounters
@@ -58,13 +63,20 @@ public final class KrakenDirector {
 	private static final AttachmentType<Long> QUIET_UNTIL = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_quiet_until"), builder -> builder.persistent(Codec.LONG).copyOnDeath());
 
-	/** What this player last did to one. Absent if nothing. */
+	/** What is left of what this player did to it. Absent if nothing. */
 	private static final AttachmentType<Wounds> WOUNDS = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_wounds"), builder -> builder.persistent(Wounds.CODEC).copyOnDeath());
+
+	/** Those who struck one that was killed after they had left. Kept with the overworld until they are back. */
+	private static final AttachmentType<Set<UUID>> KILLED_IN_ABSENCE = AttachmentRegistry.create(
+			EldritchHorror.id("kraken_killed_in_absence"), builder -> builder.persistent(UUIDUtil.CODEC_SET));
 
 	/** The encounters in a dimension. Kept with it, so they go when it does. */
 	private static final AttachmentType<List<KrakenVisit>> VISITS = AttachmentRegistry.create(
 			EldritchHorror.id("kraken_visits"));
+
+	/** Who is being put beside what they rode just now. Only the thread of the server has to do with it. */
+	private static @Nullable ServerPlayer gettingOff;
 
 	private KrakenDirector() {
 	}
@@ -73,6 +85,7 @@ public final class KrakenDirector {
 		ServerTickEvents.END_SERVER_TICK.register(KrakenDirector::tickAll);
 		// After the boats have moved, and before the game takes note of where each rider's vehicle is.
 		ServerTickEvents.END_LEVEL_TICK.register(KrakenDirector::tickLevel);
+		ServerPlayerEvents.JOIN.register(KrakenDirector::forgetHarmIfKilledInAbsence);
 		// Before they are saved. By the time the encounter is seen to have lost them, they have gone.
 		ServerPlayerEvents.LEAVE.register(p -> visits(p.level()).forEach(visit -> visit.onLeave(p)));
 	}
@@ -216,33 +229,46 @@ public final class KrakenDirector {
 		).apply(instance, Wounds::new));
 	}
 
-	/** How much of what this player did to it has not healed yet. */
-	static double harmOwed(ServerPlayer p, HorrorConfig c) {
+	/** How much of what this player did to it has not healed yet at this time of the game. */
+	static double harmOwed(ServerPlayer p, long now, HorrorConfig c) {
 		Wounds wounds = p.getAttached(WOUNDS);
-		return wounds == null ? 0 : KrakenWounds.left(wounds.harm(), p.level().getGameTime() - wounds.since(), c);
+		return wounds == null ? 0 : KrakenWounds.left(wounds.harm(), now - wounds.since(), c);
 	}
 
-	/**
-	 * To be called for everyone who struck it whenever it is hurt, as then it does not matter how the encounter ends.
-	 *
-	 * @param harm all that it lacks of its full health by now
-	 */
-	static void noteHarm(ServerPlayer p, double harm, HorrorConfig c) {
-		double kept = KrakenWounds.kept(harm, c);
-		// What is left of earlier wounds is not made less by a light blow.
-		if (kept > harmOwed(p, c)) {
-			p.setAttached(WOUNDS, new Wounds(kept, p.level().getGameTime()));
-		}
+	/** From now on it has this much harm from the player, and heals. */
+	static void setHarm(ServerPlayer p, double harm) {
+		p.setAttached(WOUNDS, harm > 0 ? new Wounds(harm, p.level().getGameTime()) : null);
 	}
 
 	static void forgetHarm(ServerPlayer p) {
 		p.removeAttached(WOUNDS);
 	}
 
+	/** The same for one who may have left. Then it is done once they are back, as until then what is saved of them stays. */
+	static void forgetHarm(MinecraftServer server, UUID id) {
+		ServerPlayer p = server.getPlayerList().getPlayer(id);
+		if (p != null) {
+			forgetHarm(p);
+			return;
+		}
+		Set<UUID> gone = new HashSet<>(server.overworld().getAttachedOrElse(KILLED_IN_ABSENCE, Set.of()));
+		gone.add(id);
+		server.overworld().setAttached(KILLED_IN_ABSENCE, Set.copyOf(gone));
+	}
+
+	private static void forgetHarmIfKilledInAbsence(ServerPlayer p) {
+		ServerLevel overworld = p.level().getServer().overworld();
+		Set<UUID> gone = new HashSet<>(overworld.getAttachedOrElse(KILLED_IN_ABSENCE, Set.of()));
+		if (gone.remove(p.getUUID())) {
+			forgetHarm(p);
+			overworld.setAttached(KILLED_IN_ABSENCE, gone.isEmpty() ? null : Set.copyOf(gone));
+		}
+	}
+
 	/** The health with which it would come for this player now. */
 	public static Health healthOfNext(ServerPlayer p) {
 		HorrorConfig c = EldritchHorror.config();
-		return new Health(Mth.ceil(KrakenWounds.healthWith(harmOwed(p, c), c)), c.krakenFight().health());
+		return new Health(Mth.ceil(KrakenWounds.healthWith(harmOwed(p, p.level().getGameTime(), c), c)), c.krakenFight().health());
 	}
 
 	/* Whom it comes for */
@@ -404,7 +430,19 @@ public final class KrakenDirector {
 
 	/** To be called as the server moves a player in any way, before it does. Such a swimmer is let go. */
 	public static void onMoved(ServerPlayer p) {
-		visits(p.level()).forEach(visit -> visit.onMoved(p));
+		if (p != gettingOff) {
+			visits(p.level()).forEach(visit -> visit.onMoved(p));
+		}
+	}
+
+	/** To be called with what puts them beside what they rode. It moves them as chorus fruit does, but by their own feet. */
+	public static void gettingOff(ServerPlayer p, Runnable putBeside) {
+		gettingOff = p;
+		try {
+			putBeside.run();
+		} finally {
+			gettingOff = null;
+		}
 	}
 
 	/** Those going on in this dimension. */

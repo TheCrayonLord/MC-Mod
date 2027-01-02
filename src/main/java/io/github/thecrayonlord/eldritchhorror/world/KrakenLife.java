@@ -8,7 +8,7 @@ import io.github.thecrayonlord.eldritchhorror.entity.KrakenShadowEntity;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.server.level.ServerLevel;
@@ -20,13 +20,15 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The life in the kraken of one encounter. Some of its wounds are remembered for those who struck it, and the next one
- * that comes for them has those left that have not healed. It loses it to what players do to its beak, and
+ * that comes for them has what is left of those. It loses it to what players do to its beak, and
  * less of it while it has tentacles to guard itself with. Until then the beak also bites whoever comes near, or strikes
  * it by hand.
  */
 final class KrakenLife {
 	private final ServerLevel level;
 	private final HorrorConfig c;
+	/** The time of the game at which the encounter began. */
+	private final long began;
 	private double health;
 	private boolean exposed;
 	/** Who struck the last blow. Null while it lives. */
@@ -35,14 +37,27 @@ final class KrakenLife {
 	private final Map<UUID, Integer> ticksInReach = new HashMap<>();
 	/** The last blow that counted of each player who struck it, by hand or with what they shot or threw. */
 	private final Map<UUID, KrakenKill.Blow> blows = new HashMap<>();
+	/** What the blows of each player who struck it did to it. */
+	private final Map<UUID, Double> dealt = new HashMap<>();
+	/** What was left of the earlier wounds from each of them as this began. */
+	private final Map<UUID, Double> owedBefore = new HashMap<>();
 	/** For how many more ticks it takes each of those who struck it by hand to be near enough. */
 	private final Map<UUID, Integer> strikers = new HashMap<>();
 
-	/** @param owed the harm that it still has from earlier encounters */
-	KrakenLife(ServerLevel level, double owed, HorrorConfig c) {
+	KrakenLife(ServerLevel level, HorrorConfig c) {
 		this.level = level;
 		this.c = c;
-		this.health = KrakenWounds.healthWith(owed, c);
+		this.began = level.getGameTime();
+		this.health = c.krakenFight().health();
+	}
+
+	/**
+	 * Gives it the wounds that it has for these, which are those of the one for whom it has the most. To be called as it
+	 * sets out, and again if others may have joined them, but not once it can be struck.
+	 */
+	void comeFor(List<ServerPlayer> prey) {
+		health = KrakenWounds.healthWith(prey.stream().mapToDouble(p -> KrakenDirector.harmOwed(p, began, c)).max()
+				.orElse(0), c);
 	}
 
 	KrakenDirector.Health health() {
@@ -84,18 +99,25 @@ final class KrakenLife {
 		if (counted <= 0) {
 			return false;
 		}
+		double before = health;
 		health = KrakenKill.healthAfter(health, counted, exposed, c);
 		if (health <= 0) {
 			killer = p;
 		} else {
-			whoStruck().forEach(one -> KrakenDirector.noteHarm(one, c.krakenFight().health() - health, c));
+			noteHarm(p, before - health);
 		}
 		return true;
 	}
 
-	/** Everyone who struck it, by hand or from afar, and is in the game. */
-	List<ServerPlayer> whoStruck() {
-		return blows.keySet().stream().map(level.getServer().getPlayerList()::getPlayer).filter(Objects::nonNull).toList();
+	/** At every blow, so that it does not matter how the encounter ends, and who has left by then. */
+	private void noteHarm(ServerPlayer p, double harm) {
+		double owed = owedBefore.computeIfAbsent(p.getUUID(), id -> KrakenDirector.harmOwed(p, began, c));
+		KrakenDirector.setHarm(p, KrakenWounds.owed(owed, dealt.merge(p.getUUID(), harm, Double::sum), c));
+	}
+
+	/** Everyone who struck it, by hand or from afar, also if they are no longer in the game. */
+	Set<UUID> whoStruck() {
+		return Set.copyOf(blows.keySet());
 	}
 
 	/**

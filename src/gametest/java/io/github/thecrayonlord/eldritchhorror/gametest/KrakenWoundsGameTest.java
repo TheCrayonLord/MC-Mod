@@ -8,10 +8,12 @@ import static io.github.thecrayonlord.eldritchhorror.gametest.KrakenKillGameTest
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
-import io.github.thecrayonlord.eldritchhorror.gametest.KrakenKillGameTest.Hunt;
+import io.github.thecrayonlord.eldritchhorror.core.KrakenEncounter;
 import io.github.thecrayonlord.eldritchhorror.gametest.KrakenKillGameTest.Kit;
+import io.github.thecrayonlord.eldritchhorror.world.KrakenAttack;
 import io.github.thecrayonlord.eldritchhorror.world.KrakenDirector;
 import java.util.List;
+import java.util.OptionalInt;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -83,17 +85,17 @@ public class KrakenWoundsGameTest {
 			sea.pass(40);
 			assertNext(sea, sea.player, FULL - 100, "after one in which it was not struck");
 			encounter(sea, DEFAULTS, 10, sea.player);
-			assertNext(sea, sea.player, FULL - 100, "after one light blow, which should not heal it");
+			assertNext(sea, sea.player, FULL - 105, "after one light blow");
 			encounter(sea, DEFAULTS, 200, sea.player);
-			assertNext(sea, sea.player, FULL - 150, "after another that hurt it");
+			assertNext(sea, sea.player, FULL - 205, "after another that hurt it");
 
 			sea.player.stopRiding();
 			sea.riseForSwimmer(DEFAULTS);
-			helper.assertValueEqual(health(sea), FULL - 150, "health with which it comes for a swimmer");
+			helper.assertValueEqual(health(sea), FULL - 205, "health with which it comes for a swimmer");
 		});
 	}
 
-	/** It comes with the worst wounds that any of them gave it, and each who strikes it is remembered for all its wounds. */
+	/** It comes with the worst wounds that any of them gave it, and each is remembered for their own blows only. */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void theLargestHarmOfThoseInTheBoatCounts(GameTestHelper helper) {
 		KrakenScene.run(helper, DEEP, sea -> {
@@ -101,27 +103,47 @@ public class KrakenWoundsGameTest {
 			ServerPlayer helpful = sea.scene.join(sea.scene.start.add(0, 0, 12), 1);
 			ServerPlayer idle = sea.scene.join(sea.scene.start.add(0, 0, 13), 1);
 			encounter(sea, DEFAULTS, 100, sea.player, helpful);
-			assertNext(sea, sea.player, FULL - 100, "for the first who struck it");
-			assertNext(sea, helpful, FULL - 100, "for the other");
+			assertNext(sea, sea.player, FULL - 50, "for the first who struck it");
+			assertNext(sea, helpful, FULL - 50, "for the other");
 			assertNext(sea, idle, FULL, "for one who only looked on");
 			encounter(sea, DEFAULTS, 100, sea.player);
 			assertNext(sea, sea.player, FULL - 100, "once more");
-			encounter(sea, DEFAULTS, 200, sea.player);
-			assertNext(sea, sea.player, FULL - 150, "for the one who went on");
-			assertNext(sea, helpful, FULL - 100, "for the one who did not");
+			assertNext(sea, helpful, FULL - 50, "for the one who was not there");
+			sea.riseToTheSurface(DEFAULTS);
+			cutAll(sea);
+			strike(sea, idle, 2);
+			KrakenDirector.end(sea.player);
+			sea.pass(40);
+			assertNext(sea, idle, FULL - 1, "for one who only tapped it, wounded as it was");
 
 			sea.player.stopRiding();
 			sea.board(helpful, boat);
 			sea.board(sea.player, boat);
 			sea.rise(DEFAULTS);
-			helper.assertValueEqual(health(sea), FULL - 150, "health with which it comes for both");
+			helper.assertValueEqual(health(sea), FULL - 100, "health with which it comes for both");
 			KrakenDirector.end(sea.player);
 			sea.pass(40);
 			sea.player.stopRiding();
 			helpful.stopRiding();
 			sea.board(idle, boat);
 			helper.assertTrue(KrakenDirector.rise(idle), "it should come for the third");
-			helper.assertValueEqual(KrakenDirector.health(idle).orElseThrow().left(), FULL, "health for the third alone");
+			helper.assertValueEqual(KrakenDirector.health(idle).orElseThrow().left(), FULL - 1, "health for the third alone");
+		});
+	}
+
+	/** It is there for those who are in the boat as its tentacles rise. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void oneWhoBoardsInTheWarningBringsTheirWounds(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			AbstractBoat boat = sea.boatWithPlayer();
+			ServerPlayer late = sea.scene.join(sea.scene.start.add(0, 0, 12), 1);
+			encounter(sea, DEFAULTS, 200, late);
+			KrakenAttack attack = sea.rise(DEFAULTS);
+			sea.pass(20);
+			helper.assertValueEqual(health(sea), FULL, "health in the warning");
+			sea.board(late, boat);
+			helper.assertTrue(sea.passUntil(10, () -> attack.state().phase() == KrakenEncounter.Phase.RISING), "it should rise");
+			helper.assertValueEqual(health(sea), FULL - 100, "health as it rises");
 		});
 	}
 
@@ -167,6 +189,40 @@ public class KrakenWoundsGameTest {
 			sea.pass(200);
 			sea.rise(DEFAULTS);
 			helper.assertValueEqual(health(sea), FULL, "health of another");
+		});
+	}
+
+	/** One who left before it died, whose wounds are with what was saved of them. */
+	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
+	public void aKillClearsItForOneWhoHasLeft(GameTestHelper helper) {
+		KrakenScene.run(helper, DEEP, sea -> {
+			sea.boatWithPlayer();
+			ServerPlayer gone = sea.scene.join(sea.scene.start.add(0, 0, 12), 1);
+			ServerPlayer other = sea.scene.join(sea.scene.start.add(0, 0, 13), 1);
+			encounter(sea, DEFAULTS, 100, other);
+			TestPlayers.leave(other);
+			sea.riseToTheSurface(DEFAULTS);
+			cutAll(sea);
+			strike(sea, gone, 200);
+			TestPlayers.leave(gone);
+			strike(sea, sea.player, FULL);
+			sea.tick();
+			helper.assertTrue(KrakenDirector.quietLeft(sea.player) > 0, "it should be dead");
+			sea.pass(200);
+			ServerPlayer back = TestPlayers.join(helper, gone.getGameProfile());
+			ServerPlayer otherBack = TestPlayers.join(helper, other.getGameProfile());
+			try {
+				assertNext(sea, back, FULL, "for one who struck it and left");
+				assertNext(sea, otherBack, FULL - 50, "for one who had no part in it");
+				KrakenDirector.setQuiet(sea.player, 0);
+				encounter(sea, DEFAULTS, 100, back);
+				TestPlayers.leave(back);
+				back = TestPlayers.join(helper, gone.getGameProfile());
+				assertNext(sea, back, FULL - 50, "for the same one, after another encounter");
+			} finally {
+				TestPlayers.leave(back);
+				TestPlayers.leave(otherBack);
+			}
 		});
 	}
 
@@ -220,48 +276,72 @@ public class KrakenWoundsGameTest {
 	/* How many encounters it takes */
 
 	/**
-	 * Half of all its wounds last, so one after the other they come to no more than twice what one encounter does. In plain
-	 * iron that is not enough, and with the time of peace in between, in which it heals, with no plain sword.
-	 * Each bears its bites for as long as they can, then cuts the tentacle and strikes on, and is whole again for the next.
+	 * Each bears its bites for as long as they can, then cuts the tentacle and strikes on, and is whole, fed and newly armed
+	 * again for the next. Half of what each encounter does lasts, so back to back a few are enough for anyone. In the time
+	 * of peace it heals about as much as that half: in plain iron nobody gets ahead of that, and only with both a better
+	 * sword and the best armour does it take less than ten.
 	 */
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void aLoneSwordNeedsSeveralEncounters(GameTestHelper helper) {
 		KrakenScene.run(helper, DEEP, sea -> {
-			for (Kit kit : List.of(new Kit("iron sword, in iron", new ItemStack(Items.IRON_SWORD), KrakenKillGameTest.iron()),
-					new Kit("iron sword, in netherite with Protection IV", new ItemStack(Items.IRON_SWORD),
-							KrakenKillGameTest.netherite(sea, 4)),
-					new Kit("diamond sword, in iron", new ItemStack(Items.DIAMOND_SWORD), KrakenKillGameTest.iron()),
-					new Kit("diamond sword, in netherite with Protection IV", new ItemStack(Items.DIAMOND_SWORD),
-							KrakenKillGameTest.netherite(sea, 4)))) {
-				int inARow = encountersToKill(sea, kit, 0);
-				helper.assertTrue(inARow > 1, "one encounter should not be enough with " + kit.name());
-				helper.assertTrue(inARow <= 6 || kit.name().equals("iron sword, in iron"), "a few should be with " + kit.name());
-				// As the game has it: after the time of peace, and as soon as it then can come for a swimmer.
-				int wait = DEFAULTS.kraken().graceSeconds() + DEFAULTS.kraken().swimMinSeconds();
-				LOGGER.info("Kraken killed by one with {} in {} encounters in a row, or {} with {} s in between ({}: never)",
-						kit.name(), inARow, encountersToKill(sea, kit, wait), wait, MOST + 1);
-			}
+			ItemStack iron = new ItemStack(Items.IRON_SWORD);
+			ItemStack diamond = new ItemStack(Items.DIAMOND_SWORD);
+			List<ItemStack> best = KrakenKillGameTest.netherite(sea, 4);
+			assertNeverInPlay(sea, new Kit("iron sword, in iron", iron, KrakenKillGameTest.iron()));
+			assertNeeded(sea, new Kit("iron sword, in netherite with Protection IV", iron, best), 10, 25);
+			assertNeeded(sea, new Kit("diamond sword, in iron", diamond, KrakenKillGameTest.iron()), 10, 30);
+			assertNeeded(sea, new Kit("diamond sword, in netherite with Protection IV", diamond, best), 4, 9);
 		});
 	}
 
-	private static final int MOST = 9;
+	private static void assertNeverInPlay(KrakenScene sea, Kit kit) {
+		OptionalInt inPlay = encountersInPlay(sea, kit);
+		sea.helper.assertTrue(inPlay.isEmpty(), "it should heal faster than it is hurt by " + kit.name() + ", not " + inPlay);
+	}
 
-	/** One more than the most that are tried if those are not enough. */
-	private static int encountersToKill(KrakenScene sea, Kit kit, int secondsBetween) {
+	private static void assertNeeded(KrakenScene sea, Kit kit, int least, int most) {
+		OptionalInt inPlay = encountersInPlay(sea, kit);
+		sea.helper.assertTrue(inPlay.isPresent() && inPlay.getAsInt() >= least && inPlay.getAsInt() <= most,
+				"with the time of peace in between it should take " + least + " to " + most + " with " + kit.name() + ", not "
+						+ inPlay);
+	}
+
+	/**
+	 * How many it takes as the game has it: after the time of peace, and as soon as it then can come for a swimmer. Without
+	 * any time in between it takes few, whatever they have.
+	 */
+	private static OptionalInt encountersInPlay(KrakenScene sea, Kit kit) {
+		OptionalInt inARow = encountersToKill(sea, kit, 0);
+		sea.helper.assertTrue(inARow.isPresent() && inARow.getAsInt() >= 2 && inARow.getAsInt() <= 5,
+				"one after the other it should take a few with " + kit.name() + ", not " + inARow);
+		OptionalInt inPlay = encountersToKill(sea, kit, DEFAULTS.kraken().graceSeconds() + DEFAULTS.kraken().swimMinSeconds());
+		LOGGER.info("Kraken killed by one with {}: encounters in a row {}, with the time of peace in between {}", kit.name(),
+				inARow, inPlay);
+		return inPlay;
+	}
+
+	/** Empty if it comes no weaker than the last time, and so never would be killed. */
+	private static OptionalInt encountersToKill(KrakenScene sea, Kit kit, int secondsBetween) {
 		ServerPlayer hunter = KrakenKillGameTest.armed(sea, kit, 12);
 		ServerLevelData data = (ServerLevelData) sea.level.getLevelData();
 		long now = data.getGameTime();
-		int encounters = 0;
 		try {
-			for (Hunt hunt = null; (hunt == null || hunt.left() > 0) && encounters <= MOST; encounters++) {
+			int comesWith = Integer.MAX_VALUE;
+			for (int encounters = 1; KrakenDirector.healthOfNext(hunter).left() < comesWith; encounters++) {
+				comesWith = KrakenDirector.healthOfNext(hunter).left();
 				hunter.setHealth(hunter.getMaxHealth());
-				hunt = KrakenKillGameTest.hunt(sea, kit, List.of(hunter), 8, 120);
+				hunter.getFoodData().setFoodLevel(20);
+				hunter.getFoodData().setSaturation(5);
+				kit.give(hunter);
+				if (KrakenKillGameTest.hunt(sea, kit, List.of(hunter), 8, 120).left() == 0) {
+					return OptionalInt.of(encounters);
+				}
 				data.setGameTime(data.getGameTime() + (long) secondsBetween * TICKS_PER_SECOND);
 			}
+			return OptionalInt.empty();
 		} finally {
 			data.setGameTime(now);
 			TestPlayers.leave(hunter);
 		}
-		return encounters;
 	}
 }
