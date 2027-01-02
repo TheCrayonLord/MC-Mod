@@ -1,5 +1,6 @@
 package io.github.thecrayonlord.eldritchhorror.client;
 
+import com.geckolib.animation.AnimationProcessor;
 import com.geckolib.animation.state.AnimationPoint;
 import com.geckolib.animation.state.BoneSnapshot;
 import com.geckolib.animation.state.ControllerState;
@@ -12,8 +13,11 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherBody;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherGait;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
+import io.github.thecrayonlord.eldritchhorror.entity.ScreecherMotion;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.phys.AABB;
@@ -25,8 +29,12 @@ import org.jspecify.annotations.Nullable;
 public class ScreecherRenderer extends GeoEntityRenderer<ScreecherEntity, LivingEntityRenderState> {
 	/** How far its arms and jaws can be from its hitbox, in blocks. */
 	private static final double REACH_OUTSIDE_HITBOX = 4;
-	private static final DataTicket<Look> LOOK = DataTickets.create("eldritchhorror_screecher_look", Look.class);
+	/** How the one that is drawn moves and where it looks. */
+	private static final DataTicket<ScreecherMotion> MOTION = DataTickets.create("eldritchhorror_screecher_motion",
+			ScreecherMotion.class);
 	private static final ControllerState[] NONE = {};
+	private static final Set<String> GAITS = Arrays.stream(ScreecherGait.values()).map(ScreecherGait::animation)
+			.collect(Collectors.toUnmodifiableSet());
 
 	private static final String SCREECH = "screech";
 	/** How long its head takes to go from looking at someone to screeching, and back, in seconds. */
@@ -40,9 +48,28 @@ public class ScreecherRenderer extends GeoEntityRenderer<ScreecherEntity, Living
 	private static final Set<String> ACTING_ON_A_WALL = Set.of("jaw_l", "jaw_r", "arm_r_upper", "arm_r_lower", "hand_r",
 			"fingers_r");
 
-	/** How it moves and where it looks: to the right of its body, and down, in degrees. */
-	private record Look(ScreecherGait gait, float yaw, float pitch) {
-		private static final Look AHEAD = new Look(ScreecherGait.IDLE, 0, 0);
+	/* Used again for each that is drawn and each frame. */
+	private final HeadTurn headTurn = new HeadTurn();
+	private final Quaternionf body = new Quaternionf();
+	private final Quaternionf rotation = new Quaternionf();
+	private final Vector3f turn = new Vector3f();
+	private final OnlySome onlySome = new OnlySome();
+
+	/** Hides all bones but some from an animation. */
+	private static final class OnlySome implements BoneSnapshots {
+		private BoneSnapshots all;
+		private Set<String> shown;
+
+		private BoneSnapshots of(BoneSnapshots all, Set<String> shown) {
+			this.all = all;
+			this.shown = shown;
+			return this;
+		}
+
+		@Override
+		public Optional<BoneSnapshot> get(String name) {
+			return shown.contains(name) ? all.get(name) : Optional.empty();
+		}
 	}
 
 	public ScreecherRenderer(EntityRendererProvider.Context context) {
@@ -59,14 +86,13 @@ public class ScreecherRenderer extends GeoEntityRenderer<ScreecherEntity, Living
 	@Override
 	public void addRenderData(ScreecherEntity screecher, @Nullable Void relatedObject, LivingEntityRenderState state,
 			float partialTick) {
-		state.addGeckolibData(LOOK, new Look(screecher.motion().gait(), screecher.motion().headYaw(partialTick),
-				screecher.motion().headPitch(partialTick)));
+		state.addGeckolibData(MOTION, screecher.motion());
 	}
 
 	@Override
 	public void applyAnimationControllers(RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots bones) {
-		ScreecherGait gait = look(pass).gait();
-		Set<String> acting = switch (gait) {
+		ScreecherMotion motion = pass.getOrDefaultGeckolibData(MOTION, null);
+		Set<String> acting = motion == null ? null : switch (motion.gait()) {
 			case STOOP, CRAWL -> ACTING_BENT_LOW;
 			case CLIMB -> ACTING_ON_A_WALL;
 			default -> null;
@@ -75,31 +101,28 @@ public class ScreecherRenderer extends GeoEntityRenderer<ScreecherEntity, Living
 			super.applyAnimationControllers(pass, bones);
 			return;
 		}
-		ControllerState[] states = states(pass);
-		for (ControllerState state : states) {
-			pass.renderState().addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, new ControllerState[] {state});
-			super.applyAnimationControllers(pass, isAction(state)
-					? name -> acting.contains(name) ? bones.get(name) : Optional.empty() : bones);
+		for (ControllerState state : states(pass)) {
+			AnimationProcessor.createBoneSnapshots(state, isAction(state) ? onlySome.of(bones, acting) : bones);
 		}
-		pass.renderState().addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, states);
 	}
 
 	@Override
 	public void adjustModelBonesForRender(RenderPassInfo<LivingEntityRenderState> pass, BoneSnapshots bones) {
-		Look look = look(pass);
+		ScreecherMotion motion = pass.getOrDefaultGeckolibData(MOTION, null);
 		double share = 1 - screeching(pass);
 		BoneSnapshot neck = bones.get("neck").orElse(null);
-		if (neck == null || share <= 0) {
+		if (motion == null || neck == null || share <= 0) {
 			return;
 		}
-		HeadTurn turn = new HeadTurn(turnInModel(neck.getBone().parent(), bones), look.yaw() * share, look.pitch() * share);
-		bend(turn, neck, ScreecherBody.NECK_SHARE, NECK_PITCH_SHARE);
-		bones.ifPresent("neck_upper", bone -> bend(turn, bone, ScreecherBody.NECK_UPPER_SHARE, NECK_PITCH_SHARE));
-		bones.ifPresent("head", bone -> bend(turn, bone, ScreecherBody.HEAD_SHARE, HEAD_PITCH_SHARE));
-	}
-
-	private static Look look(RenderPassInfo<LivingEntityRenderState> pass) {
-		return pass.getOrDefaultGeckolibData(LOOK, Look.AHEAD);
+		float partialTick = pass.renderState().getPartialTick();
+		body.identity();
+		for (GeoBone bone = neck.getBone().parent(); bone != null; bone = bone.parent()) {
+			body.premul(HeadTurn.rotation(turnOf(bones.get(bone)), rotation));
+		}
+		headTurn.start(body, motion.headYaw(partialTick) * share, motion.headPitch(partialTick) * share);
+		bend(neck, ScreecherBody.NECK_SHARE, NECK_PITCH_SHARE);
+		bend(bones.get("neck_upper").orElse(null), ScreecherBody.NECK_UPPER_SHARE, NECK_PITCH_SHARE);
+		bend(bones.get("head").orElse(null), ScreecherBody.HEAD_SHARE, HEAD_PITCH_SHARE);
 	}
 
 	private static ControllerState[] states(RenderPassInfo<LivingEntityRenderState> pass) {
@@ -107,13 +130,7 @@ public class ScreecherRenderer extends GeoEntityRenderer<ScreecherEntity, Living
 	}
 
 	private static boolean isAction(ControllerState state) {
-		String name = state.animationPoint().animation().name();
-		for (ScreecherGait gait : ScreecherGait.values()) {
-			if (gait.animation().equals(name)) {
-				return false;
-			}
-		}
-		return true;
+		return !GAITS.contains(state.animationPoint().animation().name());
 	}
 
 	/** How far its head is taken up with screeching, from 0 to 1. */
@@ -128,21 +145,17 @@ public class ScreecherRenderer extends GeoEntityRenderer<ScreecherEntity, Living
 		return 0;
 	}
 
-	private static Quaternionf turnInModel(@Nullable GeoBone bone, BoneSnapshots bones) {
-		return bone == null ? new Quaternionf()
-				: turnInModel(bone.parent(), bones).mul(HeadTurn.rotation(turnOf(bones.get(bone))));
-	}
-
 	/** Around X, Y and Z, in radians, with how the bone rests. */
-	private static Vector3f turnOf(BoneSnapshot bone) {
+	private Vector3f turnOf(BoneSnapshot bone) {
 		GeoBone rest = bone.getBone();
-		return new Vector3f(rest.baseRotX() + bone.getRotX(), rest.baseRotY() + bone.getRotY(),
-				rest.baseRotZ() + bone.getRotZ());
+		return turn.set(rest.baseRotX() + bone.getRotX(), rest.baseRotY() + bone.getRotY(), rest.baseRotZ() + bone.getRotZ());
 	}
 
-	private static void bend(HeadTurn turn, BoneSnapshot bone, double yawShare, double pitchShare) {
-		Vector3f bent = turn.bend(turnOf(bone), yawShare, pitchShare);
-		GeoBone rest = bone.getBone();
-		bone.setRotation(bent.x - rest.baseRotX(), bent.y - rest.baseRotY(), bent.z - rest.baseRotZ());
+	private void bend(@Nullable BoneSnapshot bone, double yawShare, double pitchShare) {
+		if (bone != null) {
+			headTurn.bend(turnOf(bone), yawShare, pitchShare);
+			GeoBone rest = bone.getBone();
+			bone.setRotation(turn.x - rest.baseRotX(), turn.y - rest.baseRotY(), turn.z - rest.baseRotZ());
+		}
 	}
 }

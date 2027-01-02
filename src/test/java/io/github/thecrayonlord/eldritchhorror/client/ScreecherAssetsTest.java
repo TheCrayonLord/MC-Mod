@@ -31,8 +31,10 @@ class ScreecherAssetsTest {
 	private static final String SCREECHER = "screecher";
 	private static final double UNITS_PER_BLOCK = 16;
 	private static final double TICKS_PER_SECOND = 20;
-	/** How near to the ground a foot is that stands on it, in model units. */
-	private static final double TOUCHING = 0.2;
+	/** How near to the ground a foot is that stands on it, in model units. One that is set down or lifted is soon farther off. */
+	private static final double TOUCHING = 0.05;
+	/** How much of its way a foot on the ground may slide along, at the most. */
+	private static final double SLIDE = 0.25;
 	/** How far ahead of its middle the wall is that it climbs, in model units: half its width, and a little. */
 	private static final double WALL = 10.4;
 
@@ -123,7 +125,8 @@ class ScreecherAssetsTest {
 			touching++;
 			double back = (mean(before, ahead) - mean(after, ahead)) / UNITS_PER_BLOCK;
 			double slid = Math.abs(speed / TICKS_PER_SECOND - back);
-			assertTrue(slid <= 0.1, gait + " at " + speed + ": " + foot + " slides " + slid + " at " + time);
+			assertTrue(slid <= SLIDE * speed / TICKS_PER_SECOND,
+					gait + " at " + speed + ": " + foot + " slides " + slid + " at " + time);
 		}
 		assertTrue(touching > 10, gait + ": " + foot + " should touch the ground");
 	}

@@ -13,11 +13,16 @@ import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ScreecherPart;
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.protocol.game.ServerboundAttackPacket;
@@ -25,6 +30,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -35,9 +41,15 @@ import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -101,15 +113,21 @@ public class ScreecherPartGameTest {
 
 	/** An arrow from a little to the side, right at the middle of this, which takes it past the body. */
 	private static void shoot(ServerPlayer player, Entity target) {
-		Vec3 middle = target.getBoundingBox().getCenter();
-		Arrow arrow = new Arrow(target.level(), middle.x + 2, middle.y, middle.z, new ItemStack(Items.ARROW), null);
+		shoot(player, target, new Vec3(1, 0, 0), new ItemStack(Items.ARROW), null);
+	}
+
+	/** Such an arrow, burning, from two blocks off on this side. It comes back as it is after one tick of flight. */
+	private static Arrow shoot(ServerPlayer player, Entity target, Vec3 side, ItemStack ammunition, ItemStack weapon) {
+		Vec3 from = target.getBoundingBox().getCenter().add(side.scale(2));
+		Arrow arrow = new Arrow(target.level(), from.x, from.y, from.z, ammunition, weapon);
 		arrow.setOwner(player);
 		arrow.setNoGravity(true);
 		arrow.igniteForSeconds(100);
-		arrow.setDeltaMovement(-3, 0, 0);
+		arrow.setDeltaMovement(side.scale(-3));
 		target.level().addFreshEntity(arrow);
 		arrow.tick();
 		arrow.discard();
+		return arrow;
 	}
 
 	@GameTest(environment = NIGHT, structure = WIDE)
@@ -138,27 +156,224 @@ public class ScreecherPartGameTest {
 		}).thenSucceed();
 	}
 
-	/** A spear goes through whatever is in line with it, without asking for a target first. */
-	@GameTest(environment = NIGHT, structure = WIDE)
-	public void aThrustAtTheHeadCountsAsOneAtTheBody(GameTestHelper helper) {
+	/** From here they look straight through its head into its body, and its claws are out of the way. */
+	private static void lineUp(ScreecherScene scene) {
+		ServerPlayer player = scene.player();
+		TestPlayers.moveTo(player, part(scene.screecher(), ScreecherBody.HEAD).getBoundingBox().getCenter()
+				.add(0, -player.getEyeHeight(), 2.8));
+		player.setYRot(180);
+		player.setYHeadRot(180);
+		player.setXRot(0);
+	}
+
+	/** Uses a spear on a line through its head and body, and then once more without its parts there. Both must do the same. */
+	private static void assertSpearHitsOnce(GameTestHelper helper, Consumer<ServerPlayer> use) {
 		ScreecherScene scene = new ScreecherScene(helper, FAR);
 		still(helper, scene).thenExecute(() -> {
 			ScreecherEntity screecher = scene.screecher();
 			ServerPlayer player = scene.player();
-			ItemStack spear = new ItemStack(Items.IRON_SPEAR);
-			player.setItemInHand(InteractionHand.MAIN_HAND, spear);
-			restArm(player);
-			Map<DamageKind, Double> body = harmOf(screecher,
-					() -> player.stabAttack(EquipmentSlot.MAINHAND, screecher, 5, true, false, false));
-			int wear = spear.getDamageValue();
-			restArm(player);
-			Map<DamageKind, Double> head = harmOf(screecher, () -> player.stabAttack(EquipmentSlot.MAINHAND,
-					part(screecher, ScreecherBody.HEAD), 5, true, false, false));
-			helper.assertTrue(body.size() == 1, "a thrust at the body: " + body);
-			helper.assertValueEqual(head, body, "a thrust at the head");
-			helper.assertValueEqual(spear.getDamageValue(), 2 * wear, "wear");
+			lineUp(scene);
+			List<Map<DamageKind, Double>> harm = new ArrayList<>();
+			List<Integer> wear = new ArrayList<>();
+			List<Vec3> push = new ArrayList<>();
+			List<Vec3> recoil = new ArrayList<>();
+			for (int run = 0; run < 2; run++) {
+				ItemStack spear = new ItemStack(Items.IRON_SPEAR);
+				player.setItemInHand(InteractionHand.MAIN_HAND, spear);
+				restArm(player);
+				screecher.setDeltaMovement(Vec3.ZERO);
+				player.setDeltaMovement(0, 0, -1);
+				player.setKnownMovement(new Vec3(0, 0, -1));
+				harm.add(harmOf(screecher, () -> use.accept(player)));
+				wear.add(spear.getDamageValue());
+				push.add(screecher.getDeltaMovement());
+				recoil.add(player.getDeltaMovement());
+				parts(screecher).forEach(Entity::discard);
+			}
+			helper.assertTrue(harm.getLast().size() == 1 && harm.getLast().get(DamageKind.MELEE) > 0, "at the body: " + harm);
+			helper.assertValueEqual(harm.getFirst(), harm.getLast(), "harm");
+			helper.assertValueEqual(wear, List.of(1, 1), "wear through the head and at the body alone");
+			helper.assertValueEqual(push.getFirst(), push.getLast(), "how it is pushed");
+			helper.assertValueEqual(recoil.getFirst(), recoil.getLast(), "how the player is slowed");
 			scene.finish();
 		}).thenSucceed();
+	}
+
+	private static void thrust(ServerPlayer player) {
+		player.getMainHandItem().get(DataComponents.PIERCING_WEAPON).attack(player, EquipmentSlot.MAINHAND);
+	}
+
+	/** A spear goes through whatever is in line with it. */
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void aThrustThroughHeadAndBodyCountsOnce(GameTestHelper helper) {
+		assertSpearHitsOnce(helper, ScreecherPartGameTest::thrust);
+	}
+
+	/** It remembers for a moment whom it has hit, and so must not take a part for someone else. */
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void aChargeThroughHeadAndBodyCountsOnce(GameTestHelper helper) {
+		assertSpearHitsOnce(helper, player -> {
+			ItemStack spear = player.getMainHandItem();
+			player.stopUsingItem();
+			player.startUsingItem(InteractionHand.MAIN_HAND);
+			for (int ticks = 20; ticks < 23; ticks++) {
+				spear.get(DataComponents.KINETIC_WEAPON).damageEntities(spear, spear.getUseDuration(player) - ticks, player,
+						EquipmentSlot.MAINHAND);
+			}
+			player.stopUsingItem();
+		});
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void aPiercingArrowThroughHeadAndBodyCountsOnce(GameTestHelper helper) {
+		ScreecherScene scene = new ScreecherScene(helper, FAR);
+		still(helper, scene).thenExecute(() -> {
+			ScreecherEntity screecher = scene.screecher();
+			ItemStack crossbow = new ItemStack(Items.CROSSBOW);
+			crossbow.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+					.getOrThrow(Enchantments.PIERCING), 3);
+			ScreecherPart head = part(screecher, ScreecherBody.HEAD);
+			Consumer<Arrow> assertGoesOn = arrow ->
+					helper.assertTrue(arrow.getDeltaMovement().z < -2, "it should go on: " + arrow.getDeltaMovement());
+			assertPartsAddNothing(helper, scene, DamageKind.PROJECTILE, () -> assertGoesOn.accept(
+					shoot(scene.player(), head, new Vec3(0, 0, 1), new ItemStack(Items.ARROW), crossbow)));
+			screecher.clearFire();
+			scene.finish();
+		}).thenSucceed();
+	}
+
+	/** What an arrow brings with it works as it does at the body. */
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void aTippedArrowWorksAtTheHead(GameTestHelper helper) {
+		ScreecherScene scene = new ScreecherScene(helper, FAR);
+		still(helper, scene).thenExecute(() -> {
+			ScreecherEntity screecher = scene.screecher();
+			ScreecherPart head = part(screecher, ScreecherBody.HEAD);
+			Vec3 side = new Vec3(1, 0, 0);
+			ItemStack slowing = PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.SLOWNESS);
+			harmOf(screecher, () -> shoot(scene.player(), head, side, slowing, null));
+			helper.assertTrue(screecher.hasEffect(MobEffects.SLOWNESS), "it should be slowed");
+			ItemStack harming = PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.STRONG_HARMING);
+			Map<DamageKind, Double> body = harmOf(screecher, () -> shoot(scene.player(), screecher, side, harming, null));
+			helper.assertValueEqual(harmOf(screecher, () -> shoot(scene.player(), head, side, harming, null)), body, "harm");
+			screecher.clearFire();
+			scene.finish();
+		}).thenSucceed();
+	}
+
+	/** Right after another hit the game refuses the harm of this one. */
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void anArrowThatDoesNoHarmDoesNotBurn(GameTestHelper helper) {
+		ScreecherScene scene = new ScreecherScene(helper, FAR);
+		still(helper, scene).thenExecute(() -> {
+			ScreecherEntity screecher = scene.screecher();
+			ScreecherPart head = part(screecher, ScreecherBody.HEAD);
+			shoot(scene.player(), head);
+			helper.assertTrue(screecher.isOnFire(), "the first should set it alight");
+			screecher.clearFire();
+			Map<DamageKind, Double> before = screecher.damageThisVisit();
+			shoot(scene.player(), head);
+			helper.assertValueEqual(screecher.damageThisVisit(), before, "harm after the second");
+			helper.assertFalse(screecher.isOnFire(), "the second should not set it alight");
+			scene.finish();
+		}).thenSucceed();
+	}
+
+	private static void assertPartsAreHit(GameTestHelper helper, Consumer<ScreecherEntity> hold) {
+		ScreecherScene scene = new ScreecherScene(helper, FAR);
+		still(helper, scene).thenExecute(() -> hold.accept(scene.screecher())).thenIdle(3).thenExecute(() -> {
+			ScreecherEntity screecher = scene.screecher();
+			ServerPlayer player = scene.player();
+			Map<DamageKind, Double> blow = harmOf(screecher, () -> strike(player, screecher));
+			Map<DamageKind, Double> shot = harmOf(screecher, () -> shoot(player, screecher));
+			helper.assertTrue(blow.size() == 1 && shot.size() == 1, "at the body: " + blow + " and " + shot);
+			for (ScreecherPart part : parts(screecher)) {
+				helper.assertValueEqual(harmOf(screecher, () -> strike(player, part)), blow, "a blow at part " + part.index());
+				helper.assertValueEqual(harmOf(screecher, () -> shoot(player, part)), shot, "an arrow at part " + part.index());
+			}
+			screecher.clearFire();
+			scene.finish();
+		}).thenSucceed();
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void isHitAtItsPartsWhenStooped(GameTestHelper helper) {
+		assertPartsAreHit(helper, screecher -> screecher.setPosture(ScreecherPosture.STOOPED));
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void isHitAtItsPartsWhenCrawling(GameTestHelper helper) {
+		assertPartsAreHit(helper, screecher -> screecher.setPosture(ScreecherPosture.CRAWLING));
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void isHitAtItsPartsWhenClimbing(GameTestHelper helper) {
+		assertPartsAreHit(helper, screecher -> screecher.setClimbing(true));
+	}
+
+	/**
+	 * It stands stooped in a passage two blocks high, right before what closes it. Its head is beyond that, where the player
+	 * is. They strike at it, thrust a spear and shoot a burning arrow.
+	 */
+	private static void assertHeadBeyond(GameTestHelper helper, Consumer<ScreecherScene> end, boolean hit) {
+		ScreecherScene scene = new ScreecherScene(helper, FAR);
+		scene.fill(0, FEET, 8, SIZE - 1, FEET + 5, MIDDLE + 1, Blocks.STONE);
+		scene.fill(MIDDLE, FEET, 8, MIDDLE, FEET + 1, MIDDLE, Blocks.AIR);
+		end.accept(scene);
+		scene.hunt(MIDDLE + 0.5, MIDDLE + 0.5);
+		ScreecherEntity screecher = scene.screecher();
+		screecher.setNoAi(true);
+		screecher.setPosture(ScreecherPosture.STOOPED);
+		helper.startSequence()
+				.thenWaitUntil(() -> helper.assertValueEqual(parts(screecher).size(), ScreecherBody.PARTS, "parts"))
+				.thenIdle(2)
+				.thenExecute(() -> {
+					ServerPlayer player = scene.player();
+					ScreecherPart head = part(screecher, ScreecherBody.HEAD);
+					helper.assertTrue(helper.relativeVec(head.getBoundingBox().getMaxPosition()).z > MIDDLE + 2.1,
+							"its head should be beyond it");
+					ItemStack sword = new ItemStack(Items.IRON_SWORD);
+					player.setItemInHand(InteractionHand.MAIN_HAND, sword);
+					Map<DamageKind, Double> blow = harmOf(screecher, () -> strike(player, head));
+					ItemStack spear = new ItemStack(Items.IRON_SPEAR);
+					player.setItemInHand(InteractionHand.MAIN_HAND, spear);
+					lineUp(scene);
+					restArm(player);
+					Map<DamageKind, Double> thrust = harmOf(screecher, () -> thrust(player));
+					Map<DamageKind, Double> shot = harmOf(screecher,
+							() -> shoot(player, head, new Vec3(0, 0, 1), new ItemStack(Items.ARROW), null));
+					helper.assertValueEqual(blow.containsKey(DamageKind.MELEE), hit, "whether a blow counts");
+					helper.assertValueEqual(thrust.containsKey(DamageKind.MELEE), hit, "whether a thrust counts");
+					helper.assertValueEqual(shot.containsKey(DamageKind.PROJECTILE), hit, "whether an arrow counts");
+					helper.assertValueEqual(sword.getDamageValue(), hit ? 1 : 0, "wear of the sword");
+					helper.assertValueEqual(spear.getDamageValue(), hit ? 1 : 0, "wear of the spear");
+					helper.assertValueEqual(screecher.isOnFire(), hit, "whether it burns");
+					screecher.clearFire();
+					scene.finish();
+				})
+				.thenSucceed();
+	}
+
+	private static void door(ScreecherScene scene, boolean open) {
+		BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH)
+				.setValue(DoorBlock.OPEN, open);
+		scene.set(MIDDLE, FEET, MIDDLE + 1, door.setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+		scene.set(MIDDLE, FEET + 1, MIDDLE + 1, door.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void isNotHitThroughAClosedDoor(GameTestHelper helper) {
+		assertHeadBeyond(helper, scene -> door(scene, false), false);
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void isHitThroughAnOpenDoor(GameTestHelper helper) {
+		assertHeadBeyond(helper, scene -> door(scene, true), true);
+	}
+
+	@GameTest(environment = NIGHT, structure = WIDE)
+	public void isNotHitThroughAWall(GameTestHelper helper) {
+		assertHeadBeyond(helper, scene -> { }, false);
 	}
 
 	/** Does the same with and without them there, and compares the harm. */

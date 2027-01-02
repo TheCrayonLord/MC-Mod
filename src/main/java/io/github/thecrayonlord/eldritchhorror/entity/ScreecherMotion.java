@@ -62,6 +62,12 @@ public final class ScreecherMotion {
 		return Mth.lerp(partialTick, oldPitch, pitch);
 	}
 
+	/** Gives the box of this part as it is now. Unlike {@link #parts} it makes nothing, as it is asked for every tick. */
+	void place(int part, ScreecherBody.Target target) {
+		ScreecherBody.place(gait, part, screecher.getX(), screecher.getY(), screecher.getZ(), screecher.yBodyRot,
+				screecher.yBodyRot + yaw, target);
+	}
+
 	/** Where its head and claws are now, in the order that {@link ScreecherBody} gives them. */
 	public List<ScreecherBody.Box> parts() {
 		return ScreecherBody.parts(gait, screecher.getX(), screecher.getY(), screecher.getZ(), screecher.yBodyRot,

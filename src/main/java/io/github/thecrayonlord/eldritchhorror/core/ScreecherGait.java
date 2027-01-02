@@ -23,6 +23,7 @@ public enum ScreecherGait {
 	/** Beyond this its limbs would only blur, as when it is moved all at once. */
 	private static final double HIGHEST_RATE = 6;
 
+	private final String animation = name().toLowerCase(Locale.ROOT);
 	private final double speed;
 	private final double maxYaw;
 	private final double maxUp;
@@ -54,7 +55,7 @@ public enum ScreecherGait {
 
 	/** The name of its animation, which loops. */
 	public String animation() {
-		return name().toLowerCase(Locale.ROOT);
+		return animation;
 	}
 
 	/** The speed that its animation is made for, in blocks a second. */

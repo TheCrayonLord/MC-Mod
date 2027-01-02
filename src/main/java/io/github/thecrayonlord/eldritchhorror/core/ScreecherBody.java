@@ -1,6 +1,9 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Where the screecher's head and claws are beyond the box that it moves with, so that they can be hit where they are seen.
@@ -36,28 +39,42 @@ public final class ScreecherBody {
 		}
 	}
 
+	/** Takes the box of a part: the middle of its underside, and its size. */
+	@FunctionalInterface
+	public interface Target {
+		void box(double x, double y, double z, double width, double height);
+	}
+
 	/** A claw, in blocks: how far out to its side, up and ahead its middle is, and how large it is. */
 	private record Claw(double out, double up, double ahead, double width, double height) {
-		private Box at(double x, double y, double z, double yaw, int side) {
-			return box(x, y + up, z, yaw, out * side, ahead, width, height);
+		private void place(double x, double y, double z, double yaw, int side, Target target) {
+			box(x, y + up, z, yaw, out * side, ahead, width, height, target);
 		}
 	}
 
 	/** The head, in blocks: how far ahead the three joints that turn it are, and its middle, and how high that is. */
 	private record Head(double neck, double neckUpper, double head, double middle, double up) {
-		private Box at(double x, double y, double z, double bodyYaw, double turn) {
+		private void place(double x, double y, double z, double bodyYaw, double turn, Target target) {
 			double first = turn * NECK_SHARE;
 			double second = first + turn * NECK_UPPER_SHARE;
 			double right = sin(first) * (neckUpper - neck) + sin(second) * (head - neckUpper) + sin(turn) * (middle - head);
 			double ahead = neck + cos(first) * (neckUpper - neck) + cos(second) * (head - neckUpper)
 					+ cos(turn) * (middle - head);
-			return box(x, y + up, z, bodyYaw, right, ahead, HEAD_WIDTH, HEAD_HEIGHT);
+			box(x, y + up, z, bodyYaw, right, ahead, HEAD_WIDTH, HEAD_HEIGHT, target);
 		}
 	}
 
 	private record Layout(Head head, Claw left, Claw right) {
 		private Layout(Head head, Claw both) {
 			this(head, both, both);
+		}
+	}
+
+	private static final Map<ScreecherGait, Layout> LAYOUTS = new EnumMap<>(ScreecherGait.class);
+
+	static {
+		for (ScreecherGait gait : ScreecherGait.values()) {
+			LAYOUTS.put(gait, layout(gait));
 		}
 	}
 
@@ -83,16 +100,30 @@ public final class ScreecherBody {
 
 	/** The boxes of its head, its left claw and its right claw, in this order, while it moves like this. */
 	public static List<Box> parts(ScreecherGait gait, double x, double y, double z, double bodyYaw, double headYaw) {
-		Layout layout = layout(gait);
-		double turn = gait.yaw(Math.IEEEremainder(headYaw - bodyYaw, 360));
-		return List.of(layout.head.at(x, y, z, bodyYaw, turn), layout.left.at(x, y, z, bodyYaw, -1),
-				layout.right.at(x, y, z, bodyYaw, 1));
+		List<Box> boxes = new ArrayList<>(PARTS);
+		for (int part = 0; part < PARTS; part++) {
+			place(gait, part, x, y, z, bodyYaw, headYaw, (px, py, pz, width, height) ->
+					boxes.add(new Box(px, py, pz, width, height)));
+		}
+		return List.copyOf(boxes);
+	}
+
+	/** Gives the target the box of one part, by its place in that order. */
+	public static void place(ScreecherGait gait, int part, double x, double y, double z, double bodyYaw, double headYaw,
+			Target target) {
+		Layout layout = LAYOUTS.get(gait);
+		switch (part) {
+			case HEAD -> layout.head.place(x, y, z, bodyYaw, gait.yaw(Math.IEEEremainder(headYaw - bodyYaw, 360)), target);
+			case LEFT_CLAW -> layout.left.place(x, y, z, bodyYaw, -1, target);
+			case RIGHT_CLAW -> layout.right.place(x, y, z, bodyYaw, 1, target);
+			default -> throw new IllegalArgumentException("no part " + part);
+		}
 	}
 
 	/** One with its middle this far to the right of and ahead of a place, as seen by who faces this way there. */
-	private static Box box(double x, double middle, double z, double yaw, double right, double ahead, double width,
-			double height) {
-		return new Box(x - sin(yaw) * ahead - cos(yaw) * right, middle - height / 2,
+	private static void box(double x, double middle, double z, double yaw, double right, double ahead, double width,
+			double height, Target target) {
+		target.box(x - sin(yaw) * ahead - cos(yaw) * right, middle - height / 2,
 				z + cos(yaw) * ahead - sin(yaw) * right, width, height);
 	}
 
