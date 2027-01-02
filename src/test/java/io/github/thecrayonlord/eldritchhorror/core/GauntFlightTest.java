@@ -94,7 +94,7 @@ class GauntFlightTest {
 	/** The game takes one point of health for each block fallen beyond the third. */
 	@Test
 	void theFallFromTheDefaultDropHeightCanBeSurvived() {
-		int damage = C.gauntDropHeight() - 3;
+		int damage = C.gaunt().dropHeight() - 3;
 		assertEquals(6, damage);
 		assertTrue(damage < 20);
 	}

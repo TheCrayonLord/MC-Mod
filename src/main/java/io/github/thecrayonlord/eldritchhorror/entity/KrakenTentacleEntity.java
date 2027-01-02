@@ -156,22 +156,22 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 
 	public static AttributeSupplier.Builder createAttributes(HorrorConfig c) {
 		return createLivingAttributes()
-				.add(Attributes.MAX_HEALTH, c.krakenTentacleHealth())
+				.add(Attributes.MAX_HEALTH, c.kraken().tentacleHealth())
 				.add(Attributes.KNOCKBACK_RESISTANCE, 1);
 	}
 
 	/** To be called before it is added to the world, whose settings these need not be. */
 	public void prepare(HorrorConfig c) {
-		getAttribute(Attributes.MAX_HEALTH).setBaseValue(c.krakenTentacleHealth());
+		getAttribute(Attributes.MAX_HEALTH).setBaseValue(c.kraken().tentacleHealth());
 		setHealth(getMaxHealth());
-		tendonMin = c.krakenTendonMin();
-		tendonMax = c.krakenTendonMax();
+		tendonMin = c.kraken().tendonMin();
+		tendonMax = c.kraken().tendonMax();
 	}
 
 	/** Gives it the health of one that holds a swimmer. One that was hurt before is as badly hurt as it was. */
 	public void prepareForSwimmer(HorrorConfig c) {
 		float share = getHealth() / getMaxHealth();
-		getAttribute(Attributes.MAX_HEALTH).setBaseValue(c.krakenSwimTentacleHealth());
+		getAttribute(Attributes.MAX_HEALTH).setBaseValue(c.kraken().swimTentacleHealth());
 		setHealth(share * getMaxHealth());
 	}
 

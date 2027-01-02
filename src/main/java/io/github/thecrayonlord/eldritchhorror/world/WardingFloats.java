@@ -123,7 +123,7 @@ public final class WardingFloats {
 		if (!(p.getVehicle() instanceof AbstractBoat) && !KrakenDirector.isInWater(p)) {
 			return List.of();
 		}
-		double radius = c.wardingFloatRadius();
+		double radius = c.wardingFloat().radius();
 		return p.level().getEntitiesOfClass(AbstractBoat.class, AABB.ofSize(p.position(), 2 * radius + 4, 2 * radius + 4,
 				2 * radius + 4), boat -> boat.isAlive() && hasOne(boat)
 						&& (p.getVehicle() == boat || boat.position().closerThan(p.position(), radius)));

@@ -9,9 +9,9 @@ import org.junit.jupiter.api.Test;
 
 class StrangerSightingTest {
 	private final HorrorConfig config = HorrorConfig.defaults();
-	private final double far = config.strangerSlipDistance() + 1;
-	private final int lifetime = config.strangerLifetimeSeconds() * 20;
-	private final int windowLifetime = config.strangerWindowLifetimeSeconds() * 20;
+	private final double far = config.stranger().slipDistance() + 1;
+	private final int lifetime = config.stranger().lifetimeSeconds() * 20;
+	private final int windowLifetime = config.stranger().windowLifetimeSeconds() * 20;
 
 	/** A sighting behind cover with nothing wrong with it. */
 	private StrangerSighting.Phase next(StrangerSighting.Phase now, int ticksInPhase, double distance) {
@@ -48,8 +48,8 @@ class StrangerSightingTest {
 
 	@Test
 	void slipsWhenThePlayerComesNear() {
-		assertEquals(SLIPPING, next(PEEKING, 0, config.strangerSlipDistance()));
-		assertEquals(SLIPPING, next(PEEKING, 0, config.strangerVanishDistance() + 0.1));
+		assertEquals(SLIPPING, next(PEEKING, 0, config.stranger().slipDistance()));
+		assertEquals(SLIPPING, next(PEEKING, 0, config.stranger().vanishDistance() + 0.1));
 	}
 
 	@Test
@@ -62,15 +62,15 @@ class StrangerSightingTest {
 	@Test
 	void goesAtOnceWhenThePlayerIsBesideIt() {
 		for (StrangerSighting.Phase phase : StrangerSighting.Phase.values()) {
-			assertEquals(GONE, next(phase, 0, config.strangerVanishDistance()), phase.name());
+			assertEquals(GONE, next(phase, 0, config.stranger().vanishDistance()), phase.name());
 			assertEquals(GONE, next(phase, 0, 0), phase.name());
 		}
 	}
 
 	@Test
 	void slippingEndsAfterTheSlipTime() {
-		assertEquals(SLIPPING, next(SLIPPING, config.strangerSlipTicks() - 1, far));
-		assertEquals(GONE, next(SLIPPING, config.strangerSlipTicks(), far));
+		assertEquals(SLIPPING, next(SLIPPING, config.stranger().slipTicks() - 1, far));
+		assertEquals(GONE, next(SLIPPING, config.stranger().slipTicks(), far));
 	}
 
 	@Test
@@ -87,7 +87,7 @@ class StrangerSightingTest {
 			phase = next(phase, ++ticks, 10);
 		}
 		assertEquals(GONE, phase);
-		assertEquals(config.strangerSlipTicks(), ticks);
+		assertEquals(config.stranger().slipTicks(), ticks);
 	}
 
 	@Test
@@ -102,7 +102,7 @@ class StrangerSightingTest {
 
 	@Test
 	void staysAtTheWindowUntilSeen() {
-		double near = config.strangerWindowVanishDistance() + 0.1;
+		double near = config.stranger().windowVanishDistance() + 0.1;
 		assertEquals(PEEKING, atWindow(0, near, false, false));
 		assertEquals(PEEKING, atWindow(0, near, true, false));
 		assertEquals(PEEKING, atWindow(0, near, true, true));
@@ -120,7 +120,7 @@ class StrangerSightingTest {
 
 	@Test
 	void leavesTheWindowWhenThePlayerComesNear() {
-		assertEquals(GONE, atWindow(0, config.strangerWindowVanishDistance(), true, true));
+		assertEquals(GONE, atWindow(0, config.stranger().windowVanishDistance(), true, true));
 	}
 
 	@Test

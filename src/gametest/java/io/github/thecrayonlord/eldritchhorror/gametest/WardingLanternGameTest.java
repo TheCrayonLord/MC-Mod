@@ -51,7 +51,7 @@ public class WardingLanternGameTest {
 				Vec3 before = gaunt.position().subtract(scene.start);
 				scene.tick();
 				helper.assertFalse(GauntDirector.isCarried(scene.player), "the lantern should keep it off");
-				if (!gaunt.isLeaving() && before.horizontalDistance() < EldritchHorror.config().gauntCircleRadius() + 4) {
+				if (!gaunt.isLeaving() && before.horizontalDistance() < EldritchHorror.config().gaunt().circleRadius() + 4) {
 					Vec3 after = gaunt.position().subtract(scene.start);
 					angle += Math.abs(Math.atan2(before.x * after.z - before.z * after.x, before.x * after.x + before.z * after.z));
 				}
@@ -65,7 +65,7 @@ public class WardingLanternGameTest {
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void onlyWithinItsRadius(GameTestHelper helper) {
 		GauntScene.run(helper, scene -> {
-			placeEastOf(scene, EldritchHorror.config().gauntLanternRadius() + 4);
+			placeEastOf(scene, EldritchHorror.config().gaunt().lanternRadius() + 4);
 			scene.summonAndBeCarried(EldritchHorror.config());
 		});
 	}

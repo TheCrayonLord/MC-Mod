@@ -1,5 +1,7 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
+import io.github.thecrayonlord.eldritchhorror.core.settings.KrakenSettings;
+
 /**
  * How much room the kraken's body takes, in blocks from the middle of its crown of arms, where its beak is. The model
  * that {@code tools/make_kraken_assets.py} writes keeps within this.
@@ -34,12 +36,12 @@ public final class KrakenBody {
 	 * @param bed how high the sea bed is, where it is the highest under any part of it
 	 */
 	public static double beakHeight(double surface, double bed, HorrorConfig c) {
-		return Math.min(surface - SHALLOWEST, Math.max(surface - c.krakenBeakDepth(), lowestOver(bed, BELOW)));
+		return Math.min(surface - SHALLOWEST, Math.max(surface - c.kraken().beakDepth(), lowestOver(bed, BELOW)));
 	}
 
 	/** How high its beak is while it passes, this far below its prey where there is the room. */
 	public static double passingHeight(double prey, double surface, double bed, HorrorConfig c) {
-		return Math.min(surface - SHALLOWEST, Math.max(prey - c.krakenShadowDepth(), lowestOver(bed, BELOW_SWIMMING)));
+		return Math.min(surface - SHALLOWEST, Math.max(prey - c.kraken().shadowDepth(), lowestOver(bed, BELOW_SWIMMING)));
 	}
 
 	/** Whether all of it can pass over such a bed without its beak coming nearer to the surface than it may. */
@@ -49,6 +51,6 @@ public final class KrakenBody {
 
 	/** Whether all of it has room over such a bed without its beak coming nearer to the surface than that may be set. */
 	public static boolean hasRoom(double surface, double bed) {
-		return surface - lowestOver(bed, BELOW) >= HorrorConfig.MIN_KRAKEN_BEAK_DEPTH;
+		return surface - lowestOver(bed, BELOW) >= KrakenSettings.MIN_KRAKEN_BEAK_DEPTH;
 	}
 }

@@ -59,7 +59,7 @@ public final class Shoreline {
 	/** Whether this is surface water at least two blocks deep that is part of a coast or riverbank. */
 	public static boolean isShoreWater(ServerLevel level, BlockPos surfaceWater, HorrorConfig c) {
 		return isSurfaceWater(level, surfaceWater) && isDeep(level, surfaceWater)
-				&& new Bodies(level, c.deepOneMinWaterSize()).isLarge(surfaceWater);
+				&& new Bodies(level, c.deepOne().minWaterSize()).isLarge(surfaceWater);
 	}
 
 	/** Whether there is shore water within the distance at which a player can be raided. */
@@ -69,11 +69,11 @@ public final class Shoreline {
 
 	/** The nearest shore water within the distance at which a player can be raided. */
 	public static Optional<BlockPos> findNearest(ServerLevel level, Vec3 pos, HorrorConfig c) {
-		Bodies bodies = new Bodies(level, c.deepOneMinWaterSize());
+		Bodies bodies = new Bodies(level, c.deepOne().minWaterSize());
 		BlockPos center = BlockPos.containing(pos);
 		BlockPos nearest = null;
-		double reach = c.deepOneShoreDistance();
-		for (BlockPos column : BlockPos.spiralAround(center, c.deepOneShoreDistance(), Direction.EAST, Direction.SOUTH)) {
+		double reach = c.deepOne().shoreDistance();
+		for (BlockPos column : BlockPos.spiralAround(center, c.deepOne().shoreDistance(), Direction.EAST, Direction.SOUTH)) {
 			int ring = Math.max(Math.abs(column.getX() - center.getX()), Math.abs(column.getZ() - center.getZ()));
 			if (ring - 1 > reach) {
 				break;
@@ -107,9 +107,9 @@ public final class Shoreline {
 	 * no way out that comes to some 10 milliseconds with the default settings.
 	 */
 	public static Optional<BlockPos> findEntry(ServerLevel level, Vec3 near, HorrorConfig c, RandomSource random) {
-		Bodies bodies = new Bodies(level, c.deepOneMinWaterSize());
+		Bodies bodies = new Bodies(level, c.deepOne().minWaterSize());
 		BlockPos center = BlockPos.containing(near);
-		int reach = c.deepOneSpawnMaxDistance();
+		int reach = c.deepOne().spawnMaxDistance();
 		List<BlockPos> columns = Util.toShuffledList(
 				BlockPos.betweenClosedStream(center.offset(-reach, 0, -reach), center.offset(reach, 0, reach))
 						.map(BlockPos::immutable), random);
@@ -117,15 +117,15 @@ public final class Shoreline {
 				.flatMap(column -> surfaceWaterAt(level, column).stream())
 				.filter(surface -> isBetween(Vec3.atCenterOf(surface).distanceTo(near), c))
 				.filter(surface -> isDeep(level, surface) && level.getWorldBorder().isWithinBounds(surface))
-				.filter(surface -> isInWideWater(level, surface, c.deepOneMinWaterWidth()))
+				.filter(surface -> isInWideWater(level, surface, c.deepOne().minWaterWidth()))
 				.limit(MOST_PLACES)
-				.filter(surface -> hasWayOut(level, surface, near, SWIM + c.deepOneMinWaterWidth() / 2))
+				.filter(surface -> hasWayOut(level, surface, near, SWIM + c.deepOne().minWaterWidth() / 2))
 				.filter(bodies::isLarge)
 				.findFirst();
 	}
 
 	private static boolean isBetween(double distance, HorrorConfig c) {
-		return distance >= c.deepOneSpawnMinDistance() && distance <= c.deepOneSpawnMaxDistance();
+		return distance >= c.deepOne().spawnMinDistance() && distance <= c.deepOne().spawnMaxDistance();
 	}
 
 	/* Water */

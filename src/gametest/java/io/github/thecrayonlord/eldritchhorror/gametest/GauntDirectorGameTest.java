@@ -28,14 +28,15 @@ public class GauntDirectorGameTest {
 	private static void assertDrawn(GameTestHelper helper, ServerPlayer player) {
 		HorrorConfig c = EldritchHorror.config();
 		int ticks = GauntDirector.ticksUntilNext(player);
-		helper.assertTrue(ticks >= c.gauntMinSeconds() * TICKS_PER_SECOND && ticks <= c.gauntMaxSeconds() * TICKS_PER_SECOND,
+		helper.assertTrue(ticks >= c.gaunt().minSeconds() * TICKS_PER_SECOND
+				&& ticks <= c.gaunt().maxSeconds() * TICKS_PER_SECOND,
 				"ticks until the next: " + ticks);
 	}
 
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void oneComesWhenItIsDue(GameTestHelper helper) {
 		GauntScene.run(helper, scene -> {
-			GauntScene.setStage(scene.player, EldritchHorror.config().gauntFromStage());
+			GauntScene.setStage(scene.player, EldritchHorror.config().gaunt().fromStage());
 			GauntDirector.setTicksUntilNext(scene.player, 3);
 			GauntDirector.tick(scene.player);
 			GauntDirector.tick(scene.player);
@@ -60,9 +61,9 @@ public class GauntDirectorGameTest {
 			player.setGameMode(GameType.SPECTATOR);
 			assertRuns(scene, false, "as a spectator");
 			player.setGameMode(GameType.SURVIVAL);
-			GauntScene.setStage(player, EldritchHorror.config().gauntFromStage() - 1);
+			GauntScene.setStage(player, EldritchHorror.config().gaunt().fromStage() - 1);
 			assertRuns(scene, false, "at too low a stage");
-			GauntScene.setStage(player, EldritchHorror.config().gauntFromStage());
+			GauntScene.setStage(player, EldritchHorror.config().gaunt().fromStage());
 			assertRuns(scene, true, "at the first stage at which they come");
 			player.startFallFlying();
 			assertRuns(scene, false, "while gliding");
@@ -97,7 +98,7 @@ public class GauntDirectorGameTest {
 			helper.assertFalse(GauntDirector.isCarried(scene.player) || GauntDirector.isCarried(newcomer),
 					"it should take neither of them");
 
-			TestPlayers.moveTo(newcomer, scene.start.add(EldritchHorror.config().groupRadius() + 20, 0, 0));
+			TestPlayers.moveTo(newcomer, scene.start.add(EldritchHorror.config().nights().groupRadius() + 20, 0, 0));
 			helper.assertTrue(scene.passUntil(30, () -> GauntDirector.isCarried(scene.player)),
 					"alone, the veteran should be taken");
 		});
@@ -119,7 +120,7 @@ public class GauntDirectorGameTest {
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void neverMoreThanTheCap(GameTestHelper helper) {
 		GauntScene.run(helper, scene -> {
-			int most = EldritchHorror.config().gauntMaxNearPlayer();
+			int most = EldritchHorror.config().gaunt().maxNearPlayer();
 			scene.summon();
 			for (int i = 0; i < 4; i++) {
 				fallDue(scene.player);

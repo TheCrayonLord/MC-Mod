@@ -107,7 +107,7 @@ public final class GauntDirector {
 		int left = ticksUntilNext(p) - 1;
 		if (left <= 0) {
 			int coming = Math.min(GauntRules.howMany(GroupStage.effectiveStage(p.level(), p.position(), c), c),
-					c.gauntMaxNearPlayer() - countNear(p, c));
+					c.gaunt().maxNearPlayer() - countNear(p, c));
 			for (int i = 0; i < coming; i++) {
 				summon(p, c);
 			}
@@ -126,14 +126,14 @@ public final class GauntDirector {
 	}
 
 	private static int untilNext(RandomSource random, HorrorConfig c) {
-		return random.nextIntBetweenInclusive(c.gauntMinSeconds() * TICKS_PER_SECOND,
-				c.gauntMaxSeconds() * TICKS_PER_SECOND);
+		return random.nextIntBetweenInclusive(c.gaunt().minSeconds() * TICKS_PER_SECOND,
+				c.gaunt().maxSeconds() * TICKS_PER_SECOND);
 	}
 
 	/** Those near the player over the land, however high up. */
 	private static int countNear(ServerPlayer p, HorrorConfig c) {
 		return p.level().getEntities(ModEntities.NIGHT_GAUNT, gaunt -> gaunt.isAlive()
-				&& gaunt.position().subtract(p.position()).horizontalDistance() < c.gauntCapRadius()).size();
+				&& gaunt.position().subtract(p.position()).horizontalDistance() < c.gaunt().capRadius()).size();
 	}
 
 	/* Whom they take */
@@ -145,7 +145,7 @@ public final class GauntDirector {
 		// lanterns last.
 		return p.isAlive() && !p.isRemoved() && mayTake(p, true, false, false, c)
 				&& NightTracker.hasOpenSky(level, BlockPos.containing(p.getEyePosition()))
-				&& mayTake(p, true, WardingLanterns.isNear(level, p.blockPosition(), c.gauntLanternRadius()),
+				&& mayTake(p, true, WardingLanterns.isNear(level, p.blockPosition(), c.gaunt().lanternRadius()),
 						ScreecherDirector.isVisitNear(p), c);
 	}
 
@@ -202,7 +202,7 @@ public final class GauntDirector {
 	private static boolean moveToSky(NightGauntEntity gaunt, ServerPlayer target, HorrorConfig c) {
 		double turn = target.getRandom().nextDouble() * 2 * Math.PI;
 		// Nearer only if no land farther off is loaded.
-		List<Vec3> places = Stream.of(c.gauntSpawnDistance(), c.gauntSpawnDistance() / 2)
+		List<Vec3> places = Stream.of(c.gaunt().spawnDistance(), c.gaunt().spawnDistance() / 2)
 				.map(distance -> IntStream.range(0, DIRECTIONS)
 						.mapToObj(i -> inTheSky(target, turn + i * 2 * Math.PI / DIRECTIONS, distance, c))
 						.filter(place -> fits(gaunt, place))
@@ -225,7 +225,7 @@ public final class GauntDirector {
 		int ground = target.level().isLoaded(column)
 				? target.level().getHeight(Heightmap.Types.MOTION_BLOCKING, column.getX(), column.getZ())
 				: target.level().getMinY();
-		return new Vec3(x, Math.max(target.getY() + c.gauntSpawnHeight(), ground + c.gauntApproachHeight()), z);
+		return new Vec3(x, Math.max(target.getY() + c.gaunt().spawnHeight(), ground + c.gaunt().approachHeight()), z);
 	}
 
 	private static boolean fits(NightGauntEntity gaunt, Vec3 place) {
@@ -254,13 +254,13 @@ public final class GauntDirector {
 	/** To be called by a night-gaunt whenever it no longer has hold of a player, whatever the cause. */
 	public static void onReleased(ServerPlayer p, HorrorConfig c) {
 		p.removeAttached(CARRIED);
-		p.setAttached(FALL_LIMIT, c.gauntCarryHeight());
+		p.setAttached(FALL_LIMIT, c.gaunt().carryHeight());
 		startGrace(p, c);
 	}
 
 	private static void startGrace(ServerPlayer p, HorrorConfig c) {
-		if (c.gauntGraceSeconds() > 0) {
-			p.setAttached(GRACE, c.gauntGraceSeconds() * TICKS_PER_SECOND);
+		if (c.gaunt().graceSeconds() > 0) {
+			p.setAttached(GRACE, c.gaunt().graceSeconds() * TICKS_PER_SECOND);
 		}
 	}
 
@@ -314,7 +314,7 @@ public final class GauntDirector {
 		}
 		p.resetFallDistance();
 		startGrace(p, EldritchHorror.config());
-		landingNear(p, EldritchHorror.config().gauntLandingSearch()).ifPresentOrElse(
+		landingNear(p, EldritchHorror.config().gaunt().landingSearch()).ifPresentOrElse(
 				feet -> p.teleportTo(feet.x, feet.y, feet.z),
 				// Nowhere near is safe, so they come back as if from death, but with all they had.
 				() -> p.teleport(p.findRespawnPositionAndUseSpawnBlock(false, TeleportTransition.DO_NOTHING)));

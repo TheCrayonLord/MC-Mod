@@ -221,21 +221,21 @@ public final class ScreecherDirector {
 
 	private static void tickWarning(ServerLevel overworld, Visit v) {
 		HorrorConfig c = EldritchHorror.config();
-		if (v.warningTicks == ticks(c.screecherFirstScreechSeconds())) {
+		if (v.warningTicks == ticks(c.screecher().firstScreechSeconds())) {
 			screech(overworld, v, ModSounds.SCREECH_FAR);
 		}
-		if (v.warningTicks == ticks(c.screecherSecondScreechSeconds())) {
+		if (v.warningTicks == ticks(c.screecher().secondScreechSeconds())) {
 			screech(overworld, v, v.comes ? ModSounds.SCREECH_NEAR : ModSounds.SCREECH_FAR);
 			if (!v.comes) {
 				endVisit(overworld.getServer());
 				return;
 			}
 		}
-		long overdue = v.warningTicks - ticks(c.screecherArrivalSeconds());
-		if (overdue >= 0 && overdue % ticks(c.screecherSpawnRetrySeconds()) == 0
+		long overdue = v.warningTicks - ticks(c.screecher().arrivalSeconds());
+		if (overdue >= 0 && overdue % ticks(c.screecher().spawnRetrySeconds()) == 0
 				&& !arrive(overworld.getServer(), v)) {
 			v.failedArrivals++;
-			if (v.failedArrivals > c.screecherSpawnRetries()) {
+			if (v.failedArrivals > c.screecher().spawnRetries()) {
 				endVisit(overworld.getServer());
 			}
 		}
@@ -249,9 +249,9 @@ public final class ScreecherDirector {
 	/** Plays a sound from where it will arrive, to everyone in the target's group. */
 	private static void screech(ServerLevel overworld, Visit v, Holder<SoundEvent> sound) {
 		HorrorConfig c = EldritchHorror.config();
-		Vec3 source = v.target.getEyePosition().add(v.direction.scale(c.screecherSpawnDistance()));
+		Vec3 source = v.target.getEyePosition().add(v.direction.scale(c.screecher().spawnDistance()));
 		for (ServerPlayer player : overworld.players()) {
-			if (player.closerThan(v.target, c.groupRadius())) {
+			if (player.closerThan(v.target, c.nights().groupRadius())) {
 				ModSounds.playTo(player, sound, SoundSource.HOSTILE, source);
 			}
 		}
@@ -275,7 +275,7 @@ public final class ScreecherDirector {
 	/** Whether the screecher is too near for this player to sleep. */
 	public static boolean blocksSleep(ServerPlayer p) {
 		return visit != null && visit.screecher != null && visit.screecher.level() == p.level()
-				&& visit.screecher.closerThan(p, EldritchHorror.config().screecherSleepBlockRadius());
+				&& visit.screecher.closerThan(p, EldritchHorror.config().screecher().sleepBlockRadius());
 	}
 
 	/** Whether the screecher, or the one it is coming for, is near enough to this player to concern them. */
@@ -286,7 +286,7 @@ public final class ScreecherDirector {
 
 	private static boolean isInGroupOf(ServerPlayer p, @Nullable Entity other) {
 		return other != null && other.level() == p.level()
-				&& p.closerThan(other, EldritchHorror.config().groupRadius());
+				&& p.closerThan(other, EldritchHorror.config().nights().groupRadius());
 	}
 
 	/* The end of a visit */

@@ -27,7 +27,7 @@ public enum StrangerForm {
 	/** Night and a low mind come first, then dusk or a village. */
 	public static StrangerForm choose(boolean night, boolean dusk, boolean nearVillage, int sanityTier,
 			HorrorConfig c) {
-		if (night || sanityTier >= c.strangerLowSanityTier()) {
+		if (night || sanityTier >= c.stranger().lowSanityTier()) {
 			return TALL_PALE;
 		}
 		return dusk || nearVillage ? ALMOST_VILLAGER : HAT_AND_COAT;

@@ -11,7 +11,7 @@ public final class GroupStage {
 
 	/** The lowest stage among this level's players within the group radius, or the largest int if there are none. */
 	public static int effectiveStage(ServerLevel level, Vec3 pos, HorrorConfig c) {
-		double radius = c.groupRadius();
+		double radius = c.nights().groupRadius();
 		return level.players().stream()
 				.filter(player -> player.distanceToSqr(pos) <= radius * radius)
 				.mapToInt(player -> PlayerHorror.get(player).stage())

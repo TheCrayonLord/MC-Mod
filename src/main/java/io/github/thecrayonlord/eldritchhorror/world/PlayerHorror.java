@@ -48,7 +48,7 @@ public record PlayerHorror(
 	}
 
 	public static PlayerHorror fresh(HorrorConfig c) {
-		return new PlayerHorror(0, 1, false, c.sanityMax(), NO_NIGHT, 0, 0, 0, false);
+		return new PlayerHorror(0, 1, false, c.sanity().sanityMax(), NO_NIGHT, 0, 0, 0, false);
 	}
 
 	public static PlayerHorror get(ServerPlayer p) {

@@ -47,32 +47,32 @@ public final class KrakenEncounter {
 			return ended(End.BOAT_GONE, s.crush());
 		}
 		if (s.phase() == Phase.STIRRING) {
-			return depthBelow < c.krakenMinDepth()
+			return depthBelow < c.kraken().minDepth()
 					? ended(End.SHALLOWS, s.crush())
-					: after(s, c.krakenStirSeconds(), Phase.RISING, 0, 0);
+					: after(s, c.kraken().stirSeconds(), Phase.RISING, 0, 0);
 		}
 		double crush = s.crush() + (double) tentaclesGripping / TICKS_PER_SECOND;
 		int unheld = tentaclesHolding > 0 ? 0 : s.ticksUnheld() + 1;
-		if (tentaclesGripping > 0 && crush >= c.krakenCrushSeconds() - ROUNDING) {
+		if (tentaclesGripping > 0 && crush >= c.kraken().crushSeconds() - ROUNDING) {
 			return ended(End.CRUSHED, crush);
 		}
 		if (tentaclesAlive == 0) {
 			return ended(End.ALL_CUT, crush);
 		}
-		if (tentaclesHolding == 0 && (distanceFromCentre >= c.krakenEscapeDistance()
-				|| unheld >= c.krakenLoseSeconds() * TICKS_PER_SECOND)) {
+		if (tentaclesHolding == 0 && (distanceFromCentre >= c.kraken().escapeDistance()
+				|| unheld >= c.kraken().loseSeconds() * TICKS_PER_SECOND)) {
 			return ended(End.ESCAPED, crush);
 		}
 		return s.phase() == Phase.RISING
-				? after(s, c.krakenRiseSeconds(), Phase.GRIPPING, crush, unheld)
+				? after(s, c.kraken().riseSeconds(), Phase.GRIPPING, crush, unheld)
 				: new State(Phase.GRIPPING, s.ticksInPhase() + 1, crush, unheld, End.NONE);
 	}
 
 	/** The share of its speed that the boat keeps. */
 	public static double boatSpeedFactor(Phase p, int tentaclesHolding, HorrorConfig c) {
 		return switch (p) {
-			case STIRRING -> c.krakenSlowFactor();
-			case RISING, GRIPPING -> tentaclesHolding > 0 ? 0 : c.krakenSlowFactor();
+			case STIRRING -> c.kraken().slowFactor();
+			case RISING, GRIPPING -> tentaclesHolding > 0 ? 0 : c.kraken().slowFactor();
 			case ENDED -> 1;
 		};
 	}

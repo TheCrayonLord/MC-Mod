@@ -69,7 +69,7 @@ public final class Omens {
 	}
 
 	private static void hushAndTurnMobs(ServerPlayer player) {
-		AABB reach = player.getBoundingBox().inflate(EldritchHorror.config().omenRadius());
+		AABB reach = player.getBoundingBox().inflate(EldritchHorror.config().nights().omenRadius());
 		for (Mob mob : player.level().getEntitiesOfClass(Mob.class, reach, mob -> inReach(mob, player))) {
 			// Ambient sounds only play once this has counted up past zero, which takes longer than a refresh.
 			mob.ambientSoundTime = -mob.getAmbientSoundInterval();
@@ -80,7 +80,7 @@ public final class Omens {
 	}
 
 	private static boolean inReach(Mob mob, ServerPlayer player) {
-		return mob.closerThan(player, EldritchHorror.config().omenRadius());
+		return mob.closerThan(player, EldritchHorror.config().nights().omenRadius());
 	}
 
 	private static void makeStare(Animal animal, ServerPlayer player) {

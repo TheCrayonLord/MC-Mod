@@ -68,7 +68,7 @@ public class DeepOneDirectorGameTest {
 	/** Wide water 18 blocks south of the player, out of which Deep Ones can come, and a player at the first stage for it. */
 	private static void byTheBay(DeepOneScene scene) {
 		scene.pool(-16, 18, 16, 45, 3);
-		GauntScene.setStage(scene.player, CONFIG.deepOneFromStage());
+		GauntScene.setStage(scene.player, CONFIG.deepOne().fromStage());
 	}
 
 	/** Makes the next raid on the player due, and lets one tick pass for their countdown. */
@@ -99,8 +99,8 @@ public class DeepOneDirectorGameTest {
 
 	private static void assertDrawn(GameTestHelper helper, ServerPlayer player) {
 		int ticks = DeepOneDirector.ticksUntilNext(player);
-		helper.assertTrue(ticks >= CONFIG.deepOneMinSeconds() * TICKS_PER_SECOND
-				&& ticks <= CONFIG.deepOneMaxSeconds() * TICKS_PER_SECOND, "ticks until the next: " + ticks);
+		helper.assertTrue(ticks >= CONFIG.deepOne().minSeconds() * TICKS_PER_SECOND
+				&& ticks <= CONFIG.deepOne().maxSeconds() * TICKS_PER_SECOND, "ticks until the next: " + ticks);
 	}
 
 	/* Raids */
@@ -115,7 +115,7 @@ public class DeepOneDirectorGameTest {
 			helper.assertValueEqual(scene.deepOnes().size(), 0, "Deep Ones before the raid is due");
 			DeepOneDirector.tick(scene.player);
 			List<DeepOneEntity> group = scene.deepOnes();
-			helper.assertTrue(group.size() >= CONFIG.deepOneGroupMin() && group.size() <= CONFIG.deepOneGroupMax(),
+			helper.assertTrue(group.size() >= CONFIG.deepOne().groupMin() && group.size() <= CONFIG.deepOne().groupMax(),
 					"Deep Ones that came: " + group.size());
 			assertDrawn(helper, scene.player);
 
@@ -142,11 +142,11 @@ public class DeepOneDirectorGameTest {
 	public void moreComeInLaterStages(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			byTheBay(scene);
-			GauntScene.setStage(scene.player, CONFIG.deepOneRaidFromStage() - 1);
-			helper.assertValueEqual(raidSizes(scene, CONFIG), between(CONFIG.deepOneGroupMin(), CONFIG.deepOneGroupMax()),
+			GauntScene.setStage(scene.player, CONFIG.deepOne().raidFromStage() - 1);
+			helper.assertValueEqual(raidSizes(scene, CONFIG), between(CONFIG.deepOne().groupMin(), CONFIG.deepOne().groupMax()),
 					"sizes of groups");
-			GauntScene.setStage(scene.player, CONFIG.deepOneRaidFromStage());
-			helper.assertValueEqual(raidSizes(scene, CONFIG), between(CONFIG.deepOneRaidMin(), CONFIG.deepOneRaidMax()),
+			GauntScene.setStage(scene.player, CONFIG.deepOne().raidFromStage());
+			helper.assertValueEqual(raidSizes(scene, CONFIG), between(CONFIG.deepOne().raidMin(), CONFIG.deepOne().raidMax()),
 					"sizes of raids");
 		});
 	}
@@ -160,9 +160,9 @@ public class DeepOneDirectorGameTest {
 			helper.setTime(DAWN);
 			assertRuns(scene, false, "by day");
 			helper.setTime(NIGHT_TIME);
-			GauntScene.setStage(player, CONFIG.deepOneFromStage() - 1);
+			GauntScene.setStage(player, CONFIG.deepOne().fromStage() - 1);
 			assertRuns(scene, false, "at too low a stage");
-			GauntScene.setStage(player, CONFIG.deepOneFromStage());
+			GauntScene.setStage(player, CONFIG.deepOne().fromStage());
 			player.setGameMode(GameType.CREATIVE);
 			assertRuns(scene, false, "in creative");
 			player.setGameMode(GameType.SPECTATOR);
@@ -244,14 +244,14 @@ public class DeepOneDirectorGameTest {
 	public void triesAgainSoonWhenThereIsNoWayAshore(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
-			GauntScene.setStage(scene.player, CONFIG.deepOneFromStage());
+			GauntScene.setStage(scene.player, CONFIG.deepOne().fromStage());
 			helper.assertTrue(Shoreline.isNear(scene.level, scene.scene.start, CONFIG), "the lake should be near");
 			DeepOneDirector.setTicksUntilNext(scene.player, 1);
 			DeepOneDirector.tick(scene.player, configWith("{\"deepOneRetrySeconds\": 3}"));
 			helper.assertValueEqual(DeepOneDirector.ticksUntilNext(scene.player), 3 * TICKS_PER_SECOND,
 					"ticks until it is tried again, by the setting");
 			fallDue(scene.player);
-			int retry = CONFIG.deepOneRetrySeconds() * TICKS_PER_SECOND;
+			int retry = CONFIG.deepOne().retrySeconds() * TICKS_PER_SECOND;
 			helper.assertValueEqual(scene.deepOnes().size(), 0, "Deep Ones with no way ashore");
 			helper.assertValueEqual(DeepOneDirector.ticksUntilNext(scene.player), retry, "ticks until it is tried again");
 			byTheBay(scene);
@@ -275,9 +275,9 @@ public class DeepOneDirectorGameTest {
 			helper.assertValueEqual(scene.deepOnes().size(), 0, "Deep Ones for the newcomer");
 			fallDue(scene.player);
 			helper.assertValueEqual(scene.deepOnes().size(), 0, "Deep Ones for the veteran");
-			TestPlayers.moveTo(newcomer, scene.scene.start.subtract(0, 0, CONFIG.groupRadius() + 20));
+			TestPlayers.moveTo(newcomer, scene.scene.start.subtract(0, 0, CONFIG.nights().groupRadius() + 20));
 			fallDue(scene.player);
-			helper.assertTrue(scene.deepOnes().size() >= CONFIG.deepOneRaidMin(), "alone, the veteran should be raided");
+			helper.assertTrue(scene.deepOnes().size() >= CONFIG.deepOne().raidMin(), "alone, the veteran should be raided");
 		});
 	}
 
@@ -285,7 +285,7 @@ public class DeepOneDirectorGameTest {
 	public void neverMoreThanTheCap(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			byTheBay(scene);
-			int most = CONFIG.deepOneMaxNearPlayer();
+			int most = CONFIG.deepOne().maxNearPlayer();
 			for (int i = 0; i < most - 2; i++) {
 				scene.spawn(scene.spot(i - 5, 0, 2));
 			}
@@ -295,8 +295,8 @@ public class DeepOneDirectorGameTest {
 			helper.assertValueEqual(scene.deepOnes().size(), most, "Deep Ones about when another raid is due");
 			assertDrawn(helper, scene.player);
 
-			scene.deepOnes().forEach(deepOne -> deepOne.setPos(scene.spot(0, 0, -CONFIG.deepOneCapRadius() - 2)));
-			helper.assertTrue(DeepOneDirector.raid(scene.player) >= CONFIG.deepOneGroupMin(),
+			scene.deepOnes().forEach(deepOne -> deepOne.setPos(scene.spot(0, 0, -CONFIG.deepOne().capRadius() - 2)));
+			helper.assertTrue(DeepOneDirector.raid(scene.player) >= CONFIG.deepOne().groupMin(),
 					"those far off should not count");
 		});
 	}
@@ -308,12 +308,12 @@ public class DeepOneDirectorGameTest {
 			byTheBay(scene);
 			HorrorConfig c = configWith("{\"deepOneSpawnMaxDistance\": 24, \"deepOneCapRadius\": 24, "
 					+ "\"deepOneGroupMin\": 8, \"deepOneGroupMax\": 8}");
-			helper.assertValueEqual(c.deepOneCapRadius(), 24, "the cap radius");
+			helper.assertValueEqual(c.deepOne().capRadius(), 24, "the cap radius");
 			for (int i = 0; i < 40; i++) {
 				for (int raid = 0; raid < 4; raid++) {
 					DeepOneDirector.raid(scene.player, c);
 				}
-				helper.assertTrue(scene.deepOnes().size() <= c.deepOneMaxNearPlayer(), "Deep Ones: " + scene.deepOnes().size());
+				helper.assertTrue(scene.deepOnes().size() <= c.deepOne().maxNearPlayer(), "Deep Ones: " + scene.deepOnes().size());
 				sendAway(scene);
 			}
 		});
@@ -326,13 +326,13 @@ public class DeepOneDirectorGameTest {
 		DeepOneScene.run(helper, scene -> {
 			// So narrow that there is but one row to come up in, 38 blocks away.
 			scene.pool(-20, 36, 20, 40, 3);
-			GauntScene.setStage(scene.player, CONFIG.deepOneFromStage());
+			GauntScene.setStage(scene.player, CONFIG.deepOne().fromStage());
 			// High up, and so 39.9 blocks from the surface there, and more than 40 from a place just under it.
 			TestPlayers.moveTo(scene.player, scene.scene.start.add(0, 11.5, 0));
 			HorrorConfig c = StrangerScene.configWith("""
 					{"deepOneShoreDistance": 48, "deepOneLandRange": 48, "deepOneSpawnMaxDistance": 40, "deepOneCapRadius": 40}""");
 			for (int size : raidSizes(scene, c)) {
-				helper.assertTrue(size >= c.deepOneGroupMin(), "only this many came: " + size);
+				helper.assertTrue(size >= c.deepOne().groupMin(), "only this many came: " + size);
 			}
 		});
 	}
@@ -344,7 +344,7 @@ public class DeepOneDirectorGameTest {
 			scene.fill(0, GROUND - 1, 20, 2, GROUND - 1, 20, Blocks.WATER);
 			HorrorConfig c = configWith("{\"deepOneMinWaterSize\": 16, \"deepOneMinWaterWidth\": 1, "
 					+ "\"deepOneGroupMin\": 12, \"deepOneGroupMax\": 12}");
-			GauntScene.setStage(scene.player, c.deepOneFromStage());
+			GauntScene.setStage(scene.player, c.deepOne().fromStage());
 			helper.assertValueEqual(DeepOneDirector.raid(scene.player, c), 3, "Deep Ones that come");
 			helper.assertValueEqual(scene.deepOnes().stream().map(Entity::blockPosition).distinct().count(), 3L,
 					"places they came out at");
@@ -362,10 +362,10 @@ public class DeepOneDirectorGameTest {
 		DeepOneScene.run(helper, scene -> {
 			scene.pool(14, 4, 34, 17, 3);
 			ServerPlayer veteran = scene.player;
-			ServerPlayer newcomer = scene.scene.join(scene.spot(45, 0, 22), CONFIG.deepOneFromStage() - 1);
+			ServerPlayer newcomer = scene.scene.join(scene.spot(45, 0, 22), CONFIG.deepOne().fromStage() - 1);
 			HorrorConfig far = configWith("{\"deepOneSpawnMinDistance\": 30}");
 			helper.assertTrue(DeepOneDirector.raid(veteran, far) > 0, "a raid should come");
-			helper.assertTrue(scene.deepOnes().stream().anyMatch(deepOne -> deepOne.closerThan(newcomer, CONFIG.deepOneFollowRange())
+			helper.assertTrue(scene.deepOnes().stream().anyMatch(deepOne -> deepOne.closerThan(newcomer, CONFIG.deepOne().followRange())
 					&& deepOne.distanceTo(newcomer) < deepOne.distanceTo(veteran)), "nearer the newcomer");
 			float health = newcomer.getHealth();
 			boolean reached = false;
@@ -386,7 +386,7 @@ public class DeepOneDirectorGameTest {
 	public void aRaidKeepsToTheOneItCameFor(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			byTheBay(scene);
-			ServerPlayer bystander = scene.scene.join(scene.spot(4, 0, 12), CONFIG.deepOneFromStage());
+			ServerPlayer bystander = scene.scene.join(scene.spot(4, 0, 12), CONFIG.deepOne().fromStage());
 			int came = DeepOneDirector.raid(scene.player);
 			helper.assertTrue(came > 0, "a raid should come");
 			for (int i = 0; i < 20 * TICKS_PER_SECOND; i++) {
@@ -408,14 +408,14 @@ public class DeepOneDirectorGameTest {
 		DeepOneScene.run(helper, scene -> {
 			byTheBay(scene);
 			int grudge = 3;
-			ServerPlayer bystander = scene.scene.join(scene.spot(2, 0, 0), CONFIG.deepOneFromStage());
+			ServerPlayer bystander = scene.scene.join(scene.spot(2, 0, 0), CONFIG.deepOne().fromStage());
 			DeepOneDirector.setGrudge(bystander, grudge);
-			helper.assertValueEqual(raidSizes(scene, CONFIG), between(CONFIG.deepOneGroupMin(), CONFIG.deepOneGroupMax()),
+			helper.assertValueEqual(raidSizes(scene, CONFIG), between(CONFIG.deepOne().groupMin(), CONFIG.deepOne().groupMax()),
 					"sizes beside one they hate");
 			DeepOneDirector.setGrudge(bystander, 0);
 			DeepOneDirector.setGrudge(scene.player, grudge);
 			helper.assertValueEqual(raidSizes(scene, CONFIG),
-					between(CONFIG.deepOneGroupMin() + grudge, CONFIG.deepOneGroupMax() + grudge),
+					between(CONFIG.deepOne().groupMin() + grudge, CONFIG.deepOne().groupMax() + grudge),
 					"sizes for one they hate");
 		});
 	}
@@ -450,7 +450,7 @@ public class DeepOneDirectorGameTest {
 				HorrorConfig c = configWith("{\"deepOneGrudgeMax\": " + limit + "}");
 				helper.assertValueEqual(DeepOneDirector.grudge(scene.player, c), limit, "grudge");
 				helper.assertValueEqual(raidSizes(scene, c),
-						between(c.deepOneGroupMin() + limit, c.deepOneGroupMax() + limit), "sizes at a limit of " + limit);
+						between(c.deepOne().groupMin() + limit, c.deepOne().groupMax() + limit), "sizes at a limit of " + limit);
 				DeepOneDirector.setTicksUntilNext(scene.player, 1000);
 				helper.assertValueEqual(DeepOneDirector.ticksUntilNext(scene.player, c),
 						DeepOneRules.wait(1000, limit, c), "ticks left at a limit of " + limit);
@@ -463,9 +463,9 @@ public class DeepOneDirectorGameTest {
 		DeepOneScene.run(helper, scene -> {
 			ServerPlayer bystander = scene.scene.join(scene.spot(2, 0, 0), 1);
 			int expected = 0;
-			for (int i = 0; i < CONFIG.deepOneGrudgeMax() + 2; i++) {
+			for (int i = 0; i < CONFIG.deepOne().grudgeMax() + 2; i++) {
 				kill(scene, sources -> sources.playerAttack(scene.player));
-				expected = Math.min(expected + CONFIG.deepOneGrudgePerKill(), CONFIG.deepOneGrudgeMax());
+				expected = Math.min(expected + CONFIG.deepOne().grudgePerKill(), CONFIG.deepOne().grudgeMax());
 				helper.assertValueEqual(DeepOneDirector.grudge(scene.player), expected, "grudge after kill " + (i + 1));
 			}
 			helper.assertValueEqual(DeepOneDirector.grudge(bystander), 0, "grudge against a bystander");
@@ -486,7 +486,7 @@ public class DeepOneDirectorGameTest {
 			}
 			arrow.discard();
 			helper.assertFalse(deepOne.isAlive(), "the arrow should kill it");
-			helper.assertValueEqual(DeepOneDirector.grudge(scene.player), CONFIG.deepOneGrudgePerKill(), "grudge");
+			helper.assertValueEqual(DeepOneDirector.grudge(scene.player), CONFIG.deepOne().grudgePerKill(), "grudge");
 		});
 	}
 
@@ -526,12 +526,12 @@ public class DeepOneDirectorGameTest {
 			NightTracker.tick(player);
 			assertGrudge(scene, 1, "later that day");
 			spendNight(scene, 1, () -> kill(scene, sources -> sources.playerAttack(player)));
-			assertGrudge(scene, 1 + CONFIG.deepOneGrudgePerKill(), "after a night with a kill");
+			assertGrudge(scene, 1 + CONFIG.deepOne().grudgePerKill(), "after a night with a kill");
 			// By day, which is no kill in the night that follows.
 			kill(scene, sources -> sources.playerAttack(player));
-			assertGrudge(scene, 1 + 2 * CONFIG.deepOneGrudgePerKill(), "after a kill by day");
+			assertGrudge(scene, 1 + 2 * CONFIG.deepOne().grudgePerKill(), "after a kill by day");
 			spendNight(scene, 2, () -> { });
-			assertGrudge(scene, 2 * CONFIG.deepOneGrudgePerKill(), "after the night that follows");
+			assertGrudge(scene, 2 * CONFIG.deepOne().grudgePerKill(), "after the night that follows");
 			DeepOneDirector.setGrudge(player, 0);
 			spendNight(scene, 3, () -> { });
 			assertGrudge(scene, 0, "with none to lower");
@@ -572,7 +572,7 @@ public class DeepOneDirectorGameTest {
 			DeepOneDirector.setGrudge(player, 2);
 			DeepOneDirector.setTicksUntilNext(player, 12345);
 			kill(scene, sources -> sources.playerAttack(player));
-			int grudge = 2 + CONFIG.deepOneGrudgePerKill();
+			int grudge = 2 + CONFIG.deepOne().grudgePerKill();
 			int left = DeepOneRules.wait(12345, grudge, CONFIG);
 			player.setHealth(0);
 			ServerPlayer respawned = scene.level.getServer().getPlayerList()
@@ -645,13 +645,13 @@ public class DeepOneDirectorGameTest {
 	public void commandSetsTheGrudge(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			String command = "eldritch deepone grudge " + scene.player.getGameProfile().name() + " ";
-			for (int grudge : new int[] {CONFIG.deepOneGrudgeMax(), 0}) {
+			for (int grudge : new int[] {CONFIG.deepOne().grudgeMax(), 0}) {
 				helper.assertValueEqual(CommandGameTest.run(helper, command + grudge),
 						"commands.eldritchhorror.deepone.grudge", "reply");
 				assertGrudge(scene, grudge, "after the command");
 			}
 			CommandGameTest.refused(helper, command + "-1");
-			CommandGameTest.refused(helper, command + (CONFIG.deepOneGrudgeMax() + 1));
+			CommandGameTest.refused(helper, command + (CONFIG.deepOne().grudgeMax() + 1));
 		});
 	}
 
@@ -693,8 +693,8 @@ public class DeepOneDirectorGameTest {
 				}
 			}
 			// Within five standard deviations, so that chance will hardly ever fail this.
-			double expected = killed * CONFIG.deepOneIdolChance();
-			double margin = 5 * Math.sqrt(expected * (1 - CONFIG.deepOneIdolChance()));
+			double expected = killed * CONFIG.deepOne().idolChance();
+			double margin = 5 * Math.sqrt(expected * (1 - CONFIG.deepOne().idolChance()));
 			helper.assertTrue(Math.abs(dropped - expected) <= margin, "sea idols from " + killed + ": " + dropped);
 			helper.assertValueEqual(numbers, between(1, ModItems.SEA_IDOLS), "the lines on them");
 		});

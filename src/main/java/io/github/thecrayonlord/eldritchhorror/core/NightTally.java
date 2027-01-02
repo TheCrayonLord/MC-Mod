@@ -20,8 +20,8 @@ public final class NightTally {
 			return 0.0;
 		}
 		double weightedTicks = surfaceTicks
-				+ undergroundTicks * c.undergroundWeight()
-				+ otherDimTicks * c.otherDimensionWeight();
+				+ undergroundTicks * c.nights().undergroundWeight()
+				+ otherDimTicks * c.nights().otherDimensionWeight();
 		return weightedTicks / totalTicks;
 	}
 

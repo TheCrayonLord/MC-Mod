@@ -89,14 +89,14 @@ public final class StrangerCover {
 	public static Optional<Place> findCover(ServerPlayer player, StrangerForm form, HorrorConfig c) {
 		RandomSource random = player.getRandom();
 		BlockPos center = player.blockPosition();
-		int reach = c.strangerMaxDistance();
+		int reach = c.stranger().maxDistance();
 		// Columns that can be cover are few, so they are found first and the tries are spent on them alone.
 		List<Place> candidates = Util.toShuffledList(
 				BlockPos.betweenClosedStream(center.offset(-reach, 0, -reach), center.offset(reach, 0, reach))
 						.filter(column -> isAhead(player, column, c))
 						.flatMap(column -> behind(player, form, column, random.nextBoolean()).stream()), random);
 		return candidates.stream()
-				.limit(c.strangerSearchTries())
+				.limit(c.stranger().searchTries())
 				.flatMap(place -> List.of(place, otherSide(player, place)).stream())
 				.filter(place -> isHalfHidden(player, place, c))
 				.findFirst();
@@ -106,11 +106,11 @@ public final class StrangerCover {
 	private static boolean isAhead(ServerPlayer player, BlockPos column, HorrorConfig c) {
 		Vec3 toColumn = Vec3.atBottomCenterOf(column).subtract(player.position()).horizontal();
 		double distance = toColumn.length();
-		if (distance < c.strangerMinDistance() || distance > c.strangerMaxDistance()) {
+		if (distance < c.stranger().minDistance() || distance > c.stranger().maxDistance()) {
 			return false;
 		}
 		float yaw = (float) Math.toDegrees(Math.atan2(-toColumn.x, toColumn.z));
-		return Mth.degreesDifferenceAbs(player.getYRot(), yaw) <= c.strangerViewAngle();
+		return Mth.degreesDifferenceAbs(player.getYRot(), yaw) <= c.stranger().viewAngle();
 	}
 
 	/** The place behind this column, if the column stands as cover for this form on the land there. */
@@ -138,7 +138,7 @@ public final class StrangerCover {
 
 	private static boolean isHalfHidden(ServerPlayer player, Place place, HorrorConfig c) {
 		ServerLevel level = player.level();
-		return place.peek().closerThan(player.position(), c.strangerMaxDistance())
+		return place.peek().closerThan(player.position(), c.stranger().maxDistance())
 				&& canStand(level, place.form, place.hide())
 				&& canStand(level, place.form, place.peek())
 				&& canSee(player, place.peek(), place.headHeight())
@@ -215,7 +215,7 @@ public final class StrangerCover {
 			return Optional.empty();
 		}
 		BlockPos eyes = BlockPos.containing(player.getEyePosition());
-		int reach = c.strangerWindowReach();
+		int reach = c.stranger().windowReach();
 		List<BlockPos> panes = Util.toShuffledList(
 				BlockPos.betweenClosedStream(eyes.offset(-reach, -1, -reach), eyes.offset(reach, 1, reach))
 						.filter(pos -> Vec3.atCenterOf(pos).closerThan(player.getEyePosition(), reach))
@@ -241,7 +241,7 @@ public final class StrangerCover {
 				.map(away -> glass.relative(away).below())
 				.filter(spot -> canStand(level, form, Vec3.atBottomCenterOf(spot)) && NightTracker.hasOpenSky(level, spot))
 				// Any nearer and it would be gone as soon as it came.
-				.filter(spot -> Vec3.atBottomCenterOf(spot).distanceTo(player.position()) > c.strangerWindowVanishDistance())
+				.filter(spot -> Vec3.atBottomCenterOf(spot).distanceTo(player.position()) > c.stranger().windowVanishDistance())
 				.flatMap(spot -> framed(player, form, glass, spot).stream())
 				.filter(window -> !isInTheOpen(player, window));
 	}

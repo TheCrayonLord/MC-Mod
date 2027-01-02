@@ -104,7 +104,7 @@ public class KrakenSwimGameTest {
 			sea.player.getInventory().add(new ItemStack(Items.DIAMOND, 3));
 			SwimmerAttack grab = sea.riseForSwimmer(DEFAULTS);
 			KrakenScene.Swimmer client = sea.swimBy(sea.player, Vec3.ZERO, true, 5);
-			for (int i = 0; i < DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND - 1; i++) {
+			for (int i = 0; i < DEFAULTS.kraken().stirSeconds() * TICKS_PER_SECOND - 1; i++) {
 				sea.tick();
 				helper.assertValueEqual(sea.shadows().size(), 1, "shadows while it stirs");
 				helper.assertValueEqual(sea.tentacles().size(), 0, "tentacles while it stirs");
@@ -121,7 +121,7 @@ public class KrakenSwimGameTest {
 			helper.assertTrue(Math.abs(beside - KrakenBody.RIM) < 0.01, "it grows " + beside + " off");
 			sea.pass(1);
 			helper.assertTrue(sea.soundsSentTo(sea.player).contains(ModSounds.KRAKEN_RISE.value()), "that should be heard");
-			sea.pass(DEFAULTS.krakenRiseSeconds() * TICKS_PER_SECOND - 1);
+			sea.pass(DEFAULTS.kraken().riseSeconds() * TICKS_PER_SECOND - 1);
 			assertAt(sea, TREADING, "until it grips");
 			helper.assertValueEqual(tentacle.state(), KrakenTentacleEntity.State.GRIPPING, "what it does");
 
@@ -171,8 +171,8 @@ public class KrakenSwimGameTest {
 				ticks++;
 			}
 			double off = height(sea) - AT_BEAK;
-			helper.assertTrue(off <= DEFAULTS.krakenBiteReach() + 1e-6, "they are " + off + " off at the first bite");
-			helper.assertTrue(ticks >= (way - DEFAULTS.krakenBiteReach()) / 0.05, "it bit them after only " + ticks);
+			helper.assertTrue(off <= DEFAULTS.kraken().biteReach() + 1e-6, "they are " + off + " off at the first bite");
+			helper.assertTrue(ticks >= (way - DEFAULTS.kraken().biteReach()) / 0.05, "it bit them after only " + ticks);
 			helper.assertValueEqual(sea.client.corrections, 0, "corrections");
 			helper.assertFalse(grab.isOver(), "it should hold them");
 		});
@@ -264,7 +264,7 @@ public class KrakenSwimGameTest {
 			sea.fill(8, SURFACE - POOL + 1, -8, 20, SURFACE - 3, 8, Blocks.STONE);
 			SwimmerAttack grab = sea.riseForSwimmer(C);
 			KrakenScene.Swimmer client = sea.swimBy(sea.player, new Vec3(0.15, 0, 0), true, 2);
-			helper.assertTrue(sea.passUntil(C.krakenStirSeconds(), grab::isOver), "it should be over once in the shallows");
+			helper.assertTrue(sea.passUntil(C.kraken().stirSeconds(), grab::isOver), "it should be over once in the shallows");
 			client.step = Vec3.ZERO;
 			helper.assertValueEqual(grab.state().end(), End.SHALLOWS, "how it ended");
 			assertGraceBegan(sea, sea.player);
@@ -281,7 +281,7 @@ public class KrakenSwimGameTest {
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void hidingUnderARoofInTheWarningIsNoHelp(GameTestHelper helper) {
 		KrakenScene.run(helper, DEEP, sea -> {
-			int warning = C.krakenStirSeconds() * TICKS_PER_SECOND;
+			int warning = C.kraken().stirSeconds() * TICKS_PER_SECOND;
 			SwimmerAttack grab = sea.riseForSwimmer(C);
 			sea.swimBy(sea.player, Vec3.ZERO, true, 0);
 			sea.pass(20);
@@ -367,7 +367,7 @@ public class KrakenSwimGameTest {
 			sea.level.addFreshEntity(pig);
 			SwimmerAttack grab = sea.riseForSwimmer(C);
 			sea.client = sea.swimBy(sea.player, Vec3.ZERO, true, 0);
-			helper.assertTrue(sea.passUntil(C.krakenStirSeconds() + 1, () -> !sea.tentacles().isEmpty()), "it should come");
+			helper.assertTrue(sea.passUntil(C.kraken().stirSeconds() + 1, () -> !sea.tentacles().isEmpty()), "it should come");
 			int tried = 0;
 			while (sea.player.getHealth() >= sea.player.getMaxHealth()) {
 				sea.player.interactOn(boat, InteractionHand.MAIN_HAND, boat.position());
@@ -584,7 +584,7 @@ public class KrakenSwimGameTest {
 		sea.player.setHealth(20);
 		// A bite counts however soon it follows on another blow.
 		sea.player.damageCooldownTime = source.is(SwimmerAttack.BEAK) ? 20 : 0;
-		sea.player.hurtServer(sea.level, source, (float) DEFAULTS.krakenBiteDamage());
+		sea.player.hurtServer(sea.level, source, (float) DEFAULTS.kraken().biteDamage());
 		return 20 - sea.player.getHealth();
 	}
 
@@ -729,7 +729,7 @@ public class KrakenSwimGameTest {
 					client = sea.swimBy(sea.player, Vec3.ZERO, false, 0);
 				}
 				long began = sea.ticks;
-				int due = (int) Math.ceil(Math.abs(height(sea) - AT_BEAK) / DEFAULTS.krakenPullSpeed()) + 2 * TICKS_PER_SECOND + 2;
+				int due = (int) Math.ceil(Math.abs(height(sea) - AT_BEAK) / DEFAULTS.kraken().pullSpeed()) + 2 * TICKS_PER_SECOND + 2;
 				sea.pass(heeds ? 12 : 30);
 				BlockPos rock = sea.player.blockPosition();
 				around(rock).forEach(pos -> sea.scene.set(pos, Blocks.STONE));
@@ -777,7 +777,7 @@ public class KrakenSwimGameTest {
 		GameTestHelper helper = sea.helper;
 		SwimmerAttack grab = sea.pull(DEFAULTS);
 		int began = (int) sea.ticks;
-		int due = (int) Math.ceil(Math.abs(height(sea) - AT_BEAK) / DEFAULTS.krakenPullSpeed()) + 2 * TICKS_PER_SECOND + 2;
+		int due = (int) Math.ceil(Math.abs(height(sea) - AT_BEAK) / DEFAULTS.kraken().pullSpeed()) + 2 * TICKS_PER_SECOND + 2;
 		sea.pass(after);
 		done.run();
 		int firstBite = -1;
@@ -828,13 +828,13 @@ public class KrakenSwimGameTest {
 			sea.dive(sea.player, 0, SURFACE - DEEP + 1, 0);
 			helper.assertTrue(KrakenDirector.rise(sea.player, DEFAULTS), "it should come");
 			SwimmerAttack grab = sea.grab();
-			sea.pass((DEFAULTS.krakenStirSeconds() + DEFAULTS.krakenRiseSeconds()) * TICKS_PER_SECOND);
+			sea.pass((DEFAULTS.kraken().stirSeconds() + DEFAULTS.kraken().riseSeconds()) * TICKS_PER_SECOND);
 			helper.assertValueEqual(grab.state().phase(), Phase.GRIPPING, "phase");
 			sea.swimBy(sea.player, Vec3.ZERO, false, 0);
 			Vec3 beak = sea.shadows().getFirst().position();
 			double way = beak.y - 0.3 - sea.player.getBbHeight() - sea.player.getY();
 			helper.assertTrue(way > 2, "they should be below it, and have " + way + " to go");
-			int due = (int) Math.ceil(way / DEFAULTS.krakenPullSpeed()) + TICKS_PER_SECOND;
+			int due = (int) Math.ceil(way / DEFAULTS.kraken().pullSpeed()) + TICKS_PER_SECOND;
 			for (int i = 0; i <= due + TICKS_PER_SECOND + 1; i++) {
 				sea.player.setShiftKeyDown(i % 2 == 0);
 				sea.player.setPose(i % 2 == 0 ? Pose.SWIMMING : Pose.STANDING);
@@ -851,10 +851,10 @@ public class KrakenSwimGameTest {
 	private static void ignores(GameTestHelper helper, Vec3 step, boolean turns) {
 		KrakenScene.run(helper, DEEP, sea -> {
 			SwimmerAttack grab = sea.riseForSwimmer(DEFAULTS);
-			sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND);
+			sea.pass(DEFAULTS.kraken().stirSeconds() * TICKS_PER_SECOND);
 			helper.assertValueEqual(grab.state().phase(), Phase.RISING, "phase");
 			sea.swimBy(sea.player, step, false, 0).turns = turns;
-			sea.pass(DEFAULTS.krakenRiseSeconds() * TICKS_PER_SECOND);
+			sea.pass(DEFAULTS.kraken().riseSeconds() * TICKS_PER_SECOND);
 			helper.assertValueEqual(grab.state().phase(), Phase.GRIPPING, "phase");
 			Vec3 end = sea.scene.start.add(0, AT_BEAK, 0);
 			double way = sea.player.position().distanceTo(end);
@@ -865,12 +865,12 @@ public class KrakenSwimGameTest {
 				helper.assertFalse(grab.isOver(), "it should not lose them, and ended with " + grab.state() + " after " + i + " at "
 						+ sea.player.position().subtract(sea.scene.start) + ", health " + sea.player.getHealth());
 				// A second later than one who does as told.
-				double farthest = Math.max(0, way - DEFAULTS.krakenPullSpeed() * Math.max(0, i - 20)) + 0.51;
+				double farthest = Math.max(0, way - DEFAULTS.kraken().pullSpeed() * Math.max(0, i - 20)) + 0.51;
 				double off = sea.player.position().distanceTo(end);
 				helper.assertTrue(off <= farthest, "after " + i + " ticks they were " + off + " off, and not " + farthest);
 				firstBite = firstBite < 0 && sea.player.getHealth() < 20 ? i : firstBite;
 			}
-			helper.assertTrue(firstBite < way / DEFAULTS.krakenPullSpeed() + 2 * 20 + 2, "the first bite came after " + firstBite);
+			helper.assertTrue(firstBite < way / DEFAULTS.kraken().pullSpeed() + 2 * 20 + 2, "the first bite came after " + firstBite);
 		});
 	}
 
@@ -886,7 +886,7 @@ public class KrakenSwimGameTest {
 			helper.assertTrue(KrakenDirector.rise(sea.player, DEFAULTS), "it should come");
 			SwimmerAttack grab = sea.grab();
 			KrakenScene.Swimmer client = sea.swimBy(sea.player, Vec3.ZERO, true, 5);
-			sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND - 1);
+			sea.pass(DEFAULTS.kraken().stirSeconds() * TICKS_PER_SECOND - 1);
 			helper.assertValueEqual(sea.tentacles().size(), 0, "tentacles in the warning");
 			sea.pass(1);
 			KrakenGameTest.assertCrownUnder(sea, sea.player.position());
@@ -894,7 +894,7 @@ public class KrakenSwimGameTest {
 			helper.assertValueEqual(body.reaches(), KrakenShadowEntity.Crown.REACHING_DOWN, "which way its crown is turned");
 			helper.assertTrue(body.getY() > sea.player.getY() + 5, "it should be above them");
 			double before = height(sea);
-			sea.pass(DEFAULTS.krakenRiseSeconds() * TICKS_PER_SECOND);
+			sea.pass(DEFAULTS.kraken().riseSeconds() * TICKS_PER_SECOND);
 			assertAt(sea, before, "until it grips");
 			helper.assertTrue(sea.passUntil(4, () -> sea.player.getHealth() < 20), "it should bite them");
 			helper.assertTrue(height(sea) > bed + 2, "they should be lifted, and are at " + height(sea));
@@ -931,7 +931,7 @@ public class KrakenSwimGameTest {
 				sea.dive(sea.player, 0, from, 0);
 				helper.assertTrue(KrakenDirector.rise(sea.player, DEFAULTS), "it should come");
 				SwimmerAttack grab = sea.grab();
-				sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND - 1);
+				sea.pass(DEFAULTS.kraken().stirSeconds() * TICKS_PER_SECOND - 1);
 				KrakenScene.Swimmer client = sea.swimBy(sea.player, new Vec3(0.05, -0.15, 0), true, 5);
 				Vec3 before = sea.player.position();
 				for (int i = 0; i < 110; i++) {
@@ -984,7 +984,7 @@ public class KrakenSwimGameTest {
 			sea.swim(sea.player, 0.4, 0);
 			helper.assertTrue(KrakenDirector.rise(sea.player, DEFAULTS), "it should come");
 			SwimmerAttack grab = sea.grab();
-			sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND + 1);
+			sea.pass(DEFAULTS.kraken().stirSeconds() * TICKS_PER_SECOND + 1);
 			helper.assertTrue(grab.isOver(), "it has no way to come, and is at " + grab.state() + " for one at "
 					+ sea.player.position().subtract(sea.scene.start));
 			helper.assertValueEqual(sea.tentacles().size(), 0, "tentacles");
@@ -1024,13 +1024,13 @@ public class KrakenSwimGameTest {
 					sea.fill(-16, bed, -16, 16, bed + ledge, 3, Blocks.STONE);
 				}
 				SwimmerAttack grab = sea.riseForSwimmer(DEFAULTS);
-				sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND + 30);
+				sea.pass(DEFAULTS.kraken().stirSeconds() * TICKS_PER_SECOND + 30);
 				helper.assertFalse(grab.isOver(), "it should come, and not end with " + grab.state());
 				KrakenShadowEntity body = sea.shadows().getFirst();
 				double top = sea.scene.start.y + bed + (ledge == 0 ? 0 : ledge + 1);
 				helper.assertTrue(body.getY() - KrakenBody.BELOW >= top + 1 - 1e-6, "its belly is " + (body.getY() - KrakenBody.BELOW - top)
 						+ " above the bed");
-				double wanted = Math.max(sea.scene.start.y + WATERLINE - DEFAULTS.krakenBeakDepth(), top + 1 + KrakenBody.BELOW);
+				double wanted = Math.max(sea.scene.start.y + WATERLINE - DEFAULTS.kraken().beakDepth(), top + 1 + KrakenBody.BELOW);
 				helper.assertTrue(Math.abs(body.getY() - wanted) < 0.05, "its beak is at " + body.getY() + " and not at " + wanted);
 				Vec3 ahead = Vec3.directionFromRotation(0, body.getYRot());
 				helper.assertTrue(ahead.z < 0.3, "its mantle should lie where there is room, and points to " + ahead);
@@ -1049,7 +1049,7 @@ public class KrakenSwimGameTest {
 			for (int[] rock : new int[][] {{3, -16, 4, 16}, {-4, -16, -3, 16}, {-16, 9, 16, 12}, {3, -16, 4, -2}}) {
 				sea.fill(rock[0], bed, rock[1], rock[2], -10, rock[3], Blocks.STONE);
 				SwimmerAttack grab = sea.riseForSwimmer(DEFAULTS);
-				int passing = DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND / 2;
+				int passing = DEFAULTS.kraken().stirSeconds() * TICKS_PER_SECOND / 2;
 				for (int i = 0; i < passing; i++) {
 					sea.tick();
 					assertBodyClear(sea, KrakenBody.BELOW_SWIMMING, "passing, after " + i);
@@ -1096,7 +1096,7 @@ public class KrakenSwimGameTest {
 			sea.setBiome(Biomes.PLAINS);
 			assertRuns(sea, false, "in a lake");
 			sea.setBiome(Biomes.DEEP_OCEAN);
-			int shallow = SURFACE - DEFAULTS.krakenMinDepth();
+			int shallow = SURFACE - DEFAULTS.kraken().minDepth();
 			sea.fill(0, shallow, 0, 0, shallow, 0, Blocks.STONE);
 			assertRuns(sea, false, "over a shallow");
 			sea.fill(0, shallow, 0, 0, shallow, 0, Blocks.WATER);
@@ -1128,8 +1128,8 @@ public class KrakenSwimGameTest {
 			sea.tick();
 			helper.assertTrue(sea.grab().swimmer() == player, "it should come for them");
 			int next = KrakenDirector.ticksUntilTaken(player);
-			helper.assertTrue(next >= DEFAULTS.krakenSwimMinSeconds() * TICKS_PER_SECOND
-					&& next <= DEFAULTS.krakenSwimMaxSeconds() * TICKS_PER_SECOND, "and the next be drawn, not " + next);
+			helper.assertTrue(next >= DEFAULTS.kraken().swimMinSeconds() * TICKS_PER_SECOND
+					&& next <= DEFAULTS.kraken().swimMaxSeconds() * TICKS_PER_SECOND, "and the next be drawn, not " + next);
 			assertStands(sea, "during it");
 			ServerPlayer other = sea.scene.join(sea.scene.start, 1);
 			sea.swim(other, 4, 4);
@@ -1169,7 +1169,7 @@ public class KrakenSwimGameTest {
 			KrakenDirector.setTicksUntilTaken(sea.player, 1);
 			KrakenDirector.tick(sea.player);
 			SwimmerAttack grab = sea.grab();
-			sea.pass(DEFAULTS.krakenStirSeconds() * TICKS_PER_SECOND - 1);
+			sea.pass(DEFAULTS.kraken().stirSeconds() * TICKS_PER_SECOND - 1);
 			helper.assertTrue(sea.player.getVehicle() == nautilus && !grab.isOver(), "they should be warned while they ride");
 			sea.pass(1);
 			helper.assertFalse(sea.player.isPassenger(), "the tentacle should take them off it");
@@ -1205,7 +1205,7 @@ public class KrakenSwimGameTest {
 			int atTheTop = ticksUntilItComes(sea, 50);
 			helper.assertValueEqual(atTheTop, 50, "ticks until it comes for one at the surface");
 			// With their eyes at the depth, and below it.
-			sea.dive(sea.player, 0, WATERLINE - DEFAULTS.krakenSilhouetteDepth() - sea.player.getEyeHeight(), 0);
+			sea.dive(sea.player, 0, WATERLINE - DEFAULTS.kraken().silhouetteDepth() - sea.player.getEyeHeight(), 0);
 			int farDown = ticksUntilItComes(sea, 50);
 			helper.assertTrue(farDown >= 490 && farDown <= 501, "it came for a diver after " + farDown);
 			sea.dive(sea.player, 0, WATERLINE - 12.5 - sea.player.getEyeHeight(), 0);
@@ -1252,7 +1252,7 @@ public class KrakenSwimGameTest {
 		KrakenScene.run(helper, DEEP, sea -> {
 			AbstractBoat boat = sea.boatWithPlayer();
 			KrakenAttack attack = sea.riseToTheSurface(BLUNT);
-			sea.pass((C.krakenRiseSeconds() + C.krakenGripSeconds()) * TICKS_PER_SECOND + 5);
+			sea.pass((C.kraken().riseSeconds() + C.kraken().gripSeconds()) * TICKS_PER_SECOND + 5);
 			breatheWater(sea.player);
 			helper.assertValueEqual(KrakenDirector.graceLeft(sea.player), 0, "grace before");
 			double crushBefore = attack.state().crush();
@@ -1264,11 +1264,11 @@ public class KrakenSwimGameTest {
 			sea.tick();
 			helper.assertValueEqual(attack.swimmers().size(), 1, "those who are taken");
 			helper.assertValueEqual(KrakenDirector.visits(sea.level).size(), 1, "encounters");
-			helper.assertValueEqual(sea.tentacles().size(), C.krakenTentacles(), "tentacles, and none more");
+			helper.assertValueEqual(sea.tentacles().size(), C.kraken().tentacles(), "tentacles, and none more");
 			List<KrakenTentacleEntity> theirs = sea.tentacles().stream().filter(KrakenTentacleEntity::isForSwimmer).toList();
 			helper.assertValueEqual(theirs.size(), 1, "tentacles that are for them");
 			assertComesOverFromTheBoat(sea, theirs.getFirst(), boat);
-			int left = (int) ((C.krakenCrushSeconds() - crushBefore) * TICKS_PER_SECOND / C.krakenTentacles());
+			int left = (int) ((C.kraken().crushSeconds() - crushBefore) * TICKS_PER_SECOND / C.kraken().tentacles());
 			sea.pass(left + 2 - COMES_OVER_TICKS);
 			helper.assertTrue(boat.isRemoved(), "the boat should be crushed no later than with them in it");
 			helper.assertFalse(sea.isOver(), "it should still hold them");
@@ -1310,7 +1310,7 @@ public class KrakenSwimGameTest {
 		KrakenScene.run(helper, POOL, sea -> {
 			AbstractBoat boat = sea.boatWithPlayer();
 			sea.riseToTheSurface(C);
-			sea.pass((C.krakenRiseSeconds() + C.krakenGripSeconds()) * TICKS_PER_SECOND);
+			sea.pass((C.kraken().riseSeconds() + C.kraken().gripSeconds()) * TICKS_PER_SECOND);
 			KrakenTentacleEntity last = sea.tentacles().getFirst();
 			sea.tentacles().stream().filter(tentacle -> tentacle != last).forEach(tentacle -> KrakenGameTest.cut(sea, tentacle));
 			Vec3 across = boat.position().subtract(last.position()).multiply(1, 0, 1).normalize().scale(1.6);
@@ -1366,7 +1366,7 @@ public class KrakenSwimGameTest {
 		KrakenScene.run(helper, DEEP, sea -> {
 			sea.boatWithPlayer();
 			KrakenAttack attack = sea.riseToTheSurface(eager);
-			sea.pass((C.krakenRiseSeconds() + C.krakenGripSeconds()) * TICKS_PER_SECOND + 5);
+			sea.pass((C.kraken().riseSeconds() + C.kraken().gripSeconds()) * TICKS_PER_SECOND + 5);
 			sea.player.stopRiding();
 			sea.dive(sea.player, 1.2, -6, 1.2);
 			KrakenScene.Swimmer client = sea.swimBy(sea.player, new Vec3(0, 0.28, 0), true, 9);
@@ -1374,7 +1374,7 @@ public class KrakenSwimGameTest {
 			helper.assertValueEqual(attack.swimmers().size(), 1, "those who are taken");
 			helper.assertTrue(sea.passUntil(20, () -> sea.player.getHealth() < 20), "it should bite them");
 			double off = Math.sqrt(sea.player.getBoundingBox().distanceToSqr(sea.shadows().getFirst().position()));
-			helper.assertTrue(off <= eager.krakenBiteReach() + 0.3, "they are " + off + " from the beak at the first bite");
+			helper.assertTrue(off <= eager.kraken().biteReach() + 0.3, "they are " + off + " from the beak at the first bite");
 			helper.assertValueEqual(client.corrections, 0, "corrections");
 		});
 	}
@@ -1387,7 +1387,7 @@ public class KrakenSwimGameTest {
 					+ "\"krakenCrushSeconds\": 120, \"krakenGripSeconds\": 10, \"krakenTentacles\": 1}");
 			AbstractBoat boat = sea.boatWithPlayer();
 			KrakenAttack attack = sea.riseToTheSurface(c);
-			sea.pass((c.krakenRiseSeconds() + c.krakenGripSeconds()) * TICKS_PER_SECOND + 5);
+			sea.pass((c.kraken().riseSeconds() + c.kraken().gripSeconds()) * TICKS_PER_SECOND + 5);
 			helper.assertValueEqual(sea.tentacles().getFirst().state(), KrakenTentacleEntity.State.GRIPPING, "what it does");
 			Vec3 near = sea.tentacles().getFirst().position().subtract(boat.position()).multiply(1, 0, 1).normalize().scale(1.5);
 			sea.player.stopRiding();
@@ -1403,7 +1403,7 @@ public class KrakenSwimGameTest {
 			int ticks = 0;
 			while (sea.tentacles().stream().noneMatch(one -> one.state() == KrakenTentacleEntity.State.GRIPPING)) {
 				sea.tick();
-				helper.assertTrue(++ticks < KrakenTentacleEntity.SINK_TICKS + c.krakenRiseSeconds() * TICKS_PER_SECOND + 10,
+				helper.assertTrue(++ticks < KrakenTentacleEntity.SINK_TICKS + c.kraken().riseSeconds() * TICKS_PER_SECOND + 10,
 						"it should grip the boat again as soon as it is up");
 			}
 			helper.assertFalse(attack.isOver(), "the boat should be held");
@@ -1460,7 +1460,7 @@ public class KrakenSwimGameTest {
 		KrakenScene.run(helper, POOL, sea -> {
 			sea.riseForSwimmer(C);
 			sea.pass(40);
-			leaveAndComeBack(sea, C.krakenGraceSeconds() * TICKS_PER_SECOND);
+			leaveAndComeBack(sea, C.kraken().graceSeconds() * TICKS_PER_SECOND);
 		});
 	}
 
@@ -1499,7 +1499,7 @@ public class KrakenSwimGameTest {
 		KrakenScene.run(helper, POOL, sea -> {
 			AbstractBoat boat = sea.boatWithPlayer();
 			KrakenAttack attack = sea.riseToTheSurface(C);
-			sea.pass((C.krakenRiseSeconds() + C.krakenGripSeconds()) * TICKS_PER_SECOND + 5);
+			sea.pass((C.kraken().riseSeconds() + C.kraken().gripSeconds()) * TICKS_PER_SECOND + 5);
 			sea.player.stopRiding();
 			sea.swim(sea.player, 1.2, 1.2);
 			sea.swimBy(sea.player, Vec3.ZERO, true, 0);

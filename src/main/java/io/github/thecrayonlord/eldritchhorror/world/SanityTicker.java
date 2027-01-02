@@ -106,14 +106,14 @@ public final class SanityTicker {
 		int sound = left.sound() - 1;
 		if (sound <= 0) {
 			playFrom(p, random.nextBoolean() ? ModSounds.WHISPER : ModSounds.FALSE_FOOTSTEPS, SoundSource.AMBIENT,
-					config.falseSoundDistance() * (0.5 + 0.5 * random.nextDouble()));
+					config.falseSenses().falseSoundDistance() * (0.5 + 0.5 * random.nextDouble()));
 			sound = untilNextSound(random, config);
 		}
 		int screech = left.screech();
 		if (tier >= 2 && NightTracker.isNight(p.level())) {
 			screech--;
 			if (screech <= 0) {
-				playFrom(p, ModSounds.SCREECH_FAR, SoundSource.HOSTILE, config.falseScreechDistance());
+				playFrom(p, ModSounds.SCREECH_FAR, SoundSource.HOSTILE, config.falseSenses().falseScreechDistance());
 				screech = untilNextScreech(random, config);
 			}
 		}
@@ -135,24 +135,28 @@ public final class SanityTicker {
 
 	/** Has the player's own client show them a phantom that faces them, if there is a place for one. */
 	private static void sendPhantom(ServerPlayer p, HorrorConfig c) {
-		ScreecherSpawnPoint.besideOrBehind(p, c.phantomMinDistance(), c.phantomMaxDistance()).ifPresent(pos -> {
+		ScreecherSpawnPoint.besideOrBehind(p, c.falseSenses().phantomMinDistance(),
+				c.falseSenses().phantomMaxDistance()).ifPresent(pos -> {
 			Vec3 toPlayer = p.position().subtract(pos);
 			float yaw = (float) Math.toDegrees(Math.atan2(-toPlayer.x, toPlayer.z));
-			ServerPlayNetworking.send(p, new PhantomPayload(pos, yaw, c.phantomLifetimeTicks(), c.phantomVanishDistance(),
-					c.phantomStareSeconds() * TICKS_PER_SECOND));
+			ServerPlayNetworking.send(p, new PhantomPayload(pos, yaw, c.falseSenses().phantomLifetimeTicks(),
+					c.falseSenses().phantomVanishDistance(),
+					c.falseSenses().phantomStareSeconds() * TICKS_PER_SECOND));
 		});
 	}
 
 	private static int untilNextSound(RandomSource random, HorrorConfig c) {
-		return random.nextIntBetweenInclusive(c.falseSoundMinSeconds(), c.falseSoundMaxSeconds());
+		return random.nextIntBetweenInclusive(c.falseSenses().falseSoundMinSeconds(),
+				c.falseSenses().falseSoundMaxSeconds());
 	}
 
 	private static int untilNextScreech(RandomSource random, HorrorConfig c) {
-		return random.nextIntBetweenInclusive(c.falseScreechMinSeconds(), c.falseScreechMaxSeconds());
+		return random.nextIntBetweenInclusive(c.falseSenses().falseScreechMinSeconds(),
+				c.falseSenses().falseScreechMaxSeconds());
 	}
 
 	private static int untilNextPhantom(RandomSource random, HorrorConfig c) {
-		return random.nextIntBetweenInclusive(c.phantomMinSeconds(), c.phantomMaxSeconds());
+		return random.nextIntBetweenInclusive(c.falseSenses().phantomMinSeconds(), c.falseSenses().phantomMaxSeconds());
 	}
 
 	/** Plays a sound to this player alone, from a random direction. */

@@ -59,8 +59,8 @@ public class WorldHorrorGameTest {
 		for (int i = 0; i < 100; i++) {
 			for (WorldHorror fresh : List.of(WorldHorror.TYPE.constructor().get(),
 					WorldHorror.TYPE.codec().parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow())) {
-				helper.assertTrue(fresh.nightsUntilVisit() >= c.screecherFirstVisitMinNights()
-						&& fresh.nightsUntilVisit() <= c.screecherFirstVisitMaxNights(),
+				helper.assertTrue(fresh.nightsUntilVisit() >= c.screecher().firstVisitMinNights()
+						&& fresh.nightsUntilVisit() <= c.screecher().firstVisitMaxNights(),
 						"nights until the first visit: " + fresh.nightsUntilVisit());
 			}
 		}

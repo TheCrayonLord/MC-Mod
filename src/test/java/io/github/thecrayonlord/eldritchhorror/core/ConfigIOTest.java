@@ -60,24 +60,24 @@ class ConfigIOTest {
 	@Test
 	void loadIgnoresUnknownKeys() throws IOException {
 		HorrorConfig config = load("{\"groupRadius\": 64, \"favouriteColour\": \"green\"}");
-		assertEquals(64, config.groupRadius());
+		assertEquals(64, config.nights().groupRadius());
 		assertEquals(List.of(), warnings);
 	}
 
 	@Test
 	void loadPartialFileKeepsOtherDefaults() throws IOException {
 		HorrorConfig config = load("{\"restoreSleep\": 10}");
-		assertEquals(10, config.restoreSleep());
-		assertEquals(128, config.groupRadius());
-		assertEquals(HorrorConfig.defaults().stageThresholds(), config.stageThresholds());
+		assertEquals(10, config.sanity().restoreSleep());
+		assertEquals(128, config.nights().groupRadius());
+		assertEquals(HorrorConfig.defaults().nights().stageThresholds(), config.nights().stageThresholds());
 		assertEquals(List.of(), warnings);
 	}
 
 	@Test
 	void stepOneFileKeepsItsValuesAndGainsTheNewOnes() throws IOException {
 		HorrorConfig config = load("{\"omenRadius\": 20}");
-		assertEquals(20, config.omenRadius());
-		assertEquals(20, config.strangerMinMinutes());
+		assertEquals(20, config.nights().omenRadius());
+		assertEquals(20, config.stranger().minMinutes());
 		assertEquals(List.of(), warnings);
 	}
 
@@ -88,10 +88,10 @@ class ConfigIOTest {
 		json.addProperty("omenRadius", 20);
 		json.addProperty("gauntMinSeconds", 100);
 		HorrorConfig config = load(json.toString());
-		assertEquals(20, config.omenRadius());
-		assertEquals(100, config.gauntMinSeconds());
-		assertEquals(2, config.deepOneFromStage());
-		assertEquals(0.15, config.deepOneGrudgeHaste());
+		assertEquals(20, config.nights().omenRadius());
+		assertEquals(100, config.gaunt().minSeconds());
+		assertEquals(2, config.deepOne().fromStage());
+		assertEquals(0.15, config.deepOne().grudgeHaste());
 		assertEquals(List.of(), warnings);
 	}
 
@@ -99,9 +99,9 @@ class ConfigIOTest {
 	@Test
 	void aFileWithSettingsThatAreGoneKeepsItsValuesAndGainsTheNewOnes() throws IOException {
 		HorrorConfig config = load("{\"krakenPullDepth\": 20, \"krakenHoldSeconds\": 30, \"krakenPullSpeed\": 0.5}");
-		assertEquals(0.5, config.krakenPullSpeed());
-		assertEquals(14, config.krakenBeakDepth());
-		assertEquals(6, config.krakenBiteDamage());
+		assertEquals(0.5, config.kraken().pullSpeed());
+		assertEquals(14, config.kraken().beakDepth());
+		assertEquals(6, config.kraken().biteDamage());
 		assertEquals(List.of(), warnings);
 	}
 
@@ -114,10 +114,10 @@ class ConfigIOTest {
 		List.of("krakenHealth", "krakenGuardedFactor", "krakenExposedSeconds").forEach(json::remove);
 		json.addProperty("krakenBiteDamage", 3);
 		HorrorConfig config = load(json.toString());
-		assertEquals(3, config.krakenBiteDamage());
-		assertEquals(20, config.wardingFloatMinutes());
-		assertEquals(430, config.krakenHealth());
-		assertEquals(5, config.krakenKillQuietDays());
+		assertEquals(3, config.kraken().biteDamage());
+		assertEquals(20, config.wardingFloat().minutes());
+		assertEquals(430, config.krakenFight().health());
+		assertEquals(5, config.krakenFight().killQuietDays());
 		assertEquals(List.of(), warnings);
 	}
 
@@ -136,8 +136,8 @@ class ConfigIOTest {
 		for (String huge : List.of("1e999", "-1e999")) {
 			warnings.clear();
 			HorrorConfig config = load("{\"screecherDriveOffDamage\": " + huge + ", \"groupRadius\": 64}");
-			assertEquals(150, config.screecherDriveOffDamage(), huge);
-			assertEquals(64, config.groupRadius(), huge);
+			assertEquals(150, config.screecher().driveOffDamage(), huge);
+			assertEquals(64, config.nights().groupRadius(), huge);
 			assertEquals(1, warnings.size(), huge);
 			assertTrue(warnings.get(0).contains("screecherDriveOffDamage"), huge);
 		}
@@ -146,9 +146,9 @@ class ConfigIOTest {
 	@Test
 	void loadReplacesCrossedNightLimits() throws IOException {
 		HorrorConfig config = load("{\"screecherMinNights\": 20, \"screecherMaxNights\": 12, \"groupRadius\": 64}");
-		assertEquals(8, config.screecherMinNights());
-		assertEquals(15, config.screecherMaxNights());
-		assertEquals(64, config.groupRadius());
+		assertEquals(8, config.screecher().minNights());
+		assertEquals(15, config.screecher().maxNights());
+		assertEquals(64, config.nights().groupRadius());
 		assertEquals(1, warnings.size());
 	}
 
@@ -177,13 +177,13 @@ class ConfigIOTest {
 					"stageThresholds": [1, "two", 3, 4, 5, 6],
 					"restoreSleep": 10
 				}""");
-		assertEquals(128, config.groupRadius());
-		assertEquals(7, config.darkLightLevel());
-		assertEquals(8, config.screecherMinNights());
-		assertEquals(100, config.sanityMax());
-		assertEquals(0.25, config.undergroundWeight());
-		assertEquals(HorrorConfig.defaults().stageThresholds(), config.stageThresholds());
-		assertEquals(10, config.restoreSleep());
+		assertEquals(128, config.nights().groupRadius());
+		assertEquals(7, config.sanity().darkLightLevel());
+		assertEquals(8, config.screecher().minNights());
+		assertEquals(100, config.sanity().sanityMax());
+		assertEquals(0.25, config.nights().undergroundWeight());
+		assertEquals(HorrorConfig.defaults().nights().stageThresholds(), config.nights().stageThresholds());
+		assertEquals(10, config.sanity().restoreSleep());
 		assertEquals(1, warnings.size());
 		for (String field : List.of("groupRadius", "darkLightLevel", "screecherMinNights", "sanityMax",
 				"undergroundWeight", "stageThresholds")) {

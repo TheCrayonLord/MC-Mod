@@ -93,8 +93,8 @@ public class ScreecherDirectorGameTest {
 			helper.assertFalse(world.visitActive(), "the visit should be over");
 			helper.assertValueEqual(world.lastVisitDodged(), dodged, "dodged");
 			helper.assertValueEqual(world.adaptations(), adaptations, "adaptations");
-			int least = dodged ? 4 : c.screecherMinNights();
-			int most = dodged ? 8 : c.screecherMaxNights();
+			int least = dodged ? 4 : c.screecher().minNights();
+			int most = dodged ? 8 : c.screecher().maxNights();
 			helper.assertTrue(world.nightsUntilVisit() >= least && world.nightsUntilVisit() <= most,
 					"nights until the next visit: " + world.nightsUntilVisit());
 			helper.assertFalse(ScreecherDirector.dismiss(server), "nothing should be left to dismiss");
@@ -205,7 +205,7 @@ public class ScreecherDirectorGameTest {
 		withTarget(helper, 1, scene -> {
 			HorrorConfig c = EldritchHorror.config();
 			scene.world.setNightsUntilVisit(WorldHorror.TYPE.constructor().get().nightsUntilVisit());
-			PlayerHorror.set(scene.player, PlayerHorror.fresh(c).withNightCount(c.stageThresholds().getFirst()));
+			PlayerHorror.set(scene.player, PlayerHorror.fresh(c).withNightCount(c.nights().stageThresholds().getFirst()));
 			int night = 10;
 			while (!scene.world.visitActive()) {
 				helper.assertTrue(night < 14, "the visit should come at most 3 nights into the second stage");
@@ -284,7 +284,7 @@ public class ScreecherDirectorGameTest {
 	@GameTest(environment = NIGHT, maxTicks = 2000)
 	public void screechesCarryAsFarAsTheGroup(GameTestHelper helper) {
 		withTarget(helper, 2, scene -> {
-			int radius = EldritchHorror.config().groupRadius();
+			int radius = EldritchHorror.config().nights().groupRadius();
 			ServerPlayer near = TestPlayers.join(helper);
 			ServerPlayer far = TestPlayers.join(helper);
 			try {
@@ -399,7 +399,7 @@ public class ScreecherDirectorGameTest {
 	public void prefersToAppearUnseen(GameTestHelper helper) {
 		withTarget(helper, 3, scene -> {
 			ScreecherEntity screecher = ModEntities.SCREECHER.create(scene.level, EntitySpawnReason.EVENT);
-			int distance = EldritchHorror.config().screecherSpawnDistance();
+			int distance = EldritchHorror.config().screecher().spawnDistance();
 			// The player faces south, over open land.
 			scene.player.setYHeadRot(0);
 			Vec3 south = new Vec3(0, 0, 1);
@@ -711,7 +711,7 @@ public class ScreecherDirectorGameTest {
 	@GameTest(environment = NIGHT, maxTicks = 2000)
 	public void sleepRefusedWhenNear(GameTestHelper helper) {
 		withTarget(helper, 3, scene -> {
-			int radius = EldritchHorror.config().screecherSleepBlockRadius();
+			int radius = EldritchHorror.config().screecher().sleepBlockRadius();
 			ServerPlayer player = scene.player;
 			BlockPos head = placeBed(scene.level, player.blockPosition().east());
 			try {

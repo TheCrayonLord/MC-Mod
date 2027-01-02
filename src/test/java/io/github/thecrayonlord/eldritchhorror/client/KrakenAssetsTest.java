@@ -108,7 +108,7 @@ class KrakenAssetsTest {
 	void itsAnimationsFitTheTimesThatTheyHave() throws IOException {
 		String entity = CreatureFiles.source("main", "entity/KrakenTentacleEntity.java");
 		double blend = ticks("BLEND_TICKS", entity);
-		assertEquals(DEFAULTS.krakenRiseSeconds(), animations.get("rise").animLength(), 1e-6);
+		assertEquals(DEFAULTS.kraken().riseSeconds(), animations.get("rise").animLength(), 1e-6);
 		assertTrue(blend * TICK + animations.get("sink").animLength() <= ticks("SINK_TICKS", entity) * TICK + 1e-6);
 		assertTrue(ticks("BLEND_TICKS_WHEN_CUT", entity) * TICK + animations.get("cut").animLength()
 				<= ticks("CUT_TICKS", entity) * TICK + 1e-6);
@@ -170,14 +170,14 @@ class KrakenAssetsTest {
 	@Test
 	void keepsItsTrunkInItsHitboxWhileItGrips() {
 		throughout("grip", (moment, pose) -> assertWithin(moment,
-				aboveWater(holding(pose, DEFAULTS.krakenRingRadius()), TRUNK), GRIPPING_TRUNK));
+				aboveWater(holding(pose, DEFAULTS.kraken().ringRadius()), TRUNK), GRIPPING_TRUNK));
 	}
 
 	/** At the usual distance: as far as that and no farther, so that the figure stays true. */
 	@Test
 	void theEndThatGripsCannotBeHit() {
 		List<Double> farthest = new ArrayList<>();
-		throughout("grip", (moment, pose) -> farthest.add(aboveWater(holding(pose, DEFAULTS.krakenRingRadius()), ALL)
+		throughout("grip", (moment, pose) -> farthest.add(aboveWater(holding(pose, DEFAULTS.kraken().ringRadius()), ALL)
 				.stream().mapToDouble(corner -> -corner.z / UNITS_PER_BLOCK - width / 2).max().orElseThrow()));
 		assertEquals(GRIPPING_END, Collections.max(farthest), 0.1);
 	}
@@ -195,7 +195,7 @@ class KrakenAssetsTest {
 	/** At the ring radius, at the reach, nearer and between. */
 	@Test
 	void gripsTheBoatWhereverItIs() {
-		for (double off : new double[] {2, 3, DEFAULTS.krakenRingRadius(), 5, DEFAULTS.krakenReach()}) {
+		for (double off : new double[] {2, 3, DEFAULTS.kraken().ringRadius(), 5, DEFAULTS.kraken().reach()}) {
 			throughout("grip", (moment, pose) -> {
 				double nearest = boatParts(holding(pose, off), off).mapToDouble(Double::doubleValue).min().orElseThrow();
 				assertTrue(nearest < 0.25, moment + " is " + nearest + " from the side of a boat that is " + off + " away");
@@ -207,7 +207,7 @@ class KrakenAssetsTest {
 	@Test
 	void needsNoBendingAtTheUsualDistance() {
 		throughout("grip", (moment, pose) -> {
-			TentacleReach reach = reach(pose, DEFAULTS.krakenRingRadius());
+			TentacleReach reach = reach(pose, DEFAULTS.kraken().ringRadius());
 			assertTrue(Arrays.stream(reach.turns()).allMatch(turn -> Math.abs(turn) < 0.5), moment);
 			assertEquals(pose.get("arm").move().y, reach.lift(), 0.5, moment);
 		});

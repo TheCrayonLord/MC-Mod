@@ -125,7 +125,7 @@ public class PhantomGameTest {
 	public void noPhantomAboveTierThree(GameTestHelper helper) {
 		withPlayer(helper, scene -> {
 			helper.assertValueEqual(scene.force(TIER_TWO), List.of(), "phantoms when forced in the second tier");
-			helper.assertValueEqual(scene.pass(EldritchHorror.config().phantomMaxSeconds(), TIER_TWO), List.of(),
+			helper.assertValueEqual(scene.pass(EldritchHorror.config().falseSenses().phantomMaxSeconds(), TIER_TWO), List.of(),
 					"phantoms over time in the second tier");
 		});
 	}
@@ -157,9 +157,10 @@ public class PhantomGameTest {
 	public void phantomsComeAtTheirIntervals(GameTestHelper helper) {
 		HorrorConfig c = EldritchHorror.config();
 		withPlayer(helper, scene -> {
-			helper.assertValueEqual(scene.pass(c.phantomMinSeconds() - 1, TIER_THREE), List.of(), "phantoms too early");
-			int seen = scene.pass(10 * c.phantomMaxSeconds(), TIER_THREE).size();
-			int most = 10 * c.phantomMaxSeconds() / c.phantomMinSeconds() + 1;
+			helper.assertValueEqual(scene.pass(c.falseSenses().phantomMinSeconds() - 1, TIER_THREE), List.of(),
+				"phantoms too early");
+			int seen = scene.pass(10 * c.falseSenses().phantomMaxSeconds(), TIER_THREE).size();
+			int most = 10 * c.falseSenses().phantomMaxSeconds() / c.falseSenses().phantomMinSeconds() + 1;
 			helper.assertTrue(seen >= 10 && seen <= most, "wrong number of phantoms: " + seen);
 		});
 	}
@@ -188,7 +189,7 @@ public class PhantomGameTest {
 	@GameTest(environment = NIGHT, maxTicks = 2000)
 	public void noPhantomNearAVisit(GameTestHelper helper) {
 		withPlayer(helper, scene -> {
-			int radius = EldritchHorror.config().groupRadius();
+			int radius = EldritchHorror.config().nights().groupRadius();
 			ServerPlayer hunted = TestPlayers.join(helper);
 			try {
 				TestPlayers.moveTo(hunted, scene.player.position().add(radius - 1, 0, 0));
@@ -228,7 +229,8 @@ public class PhantomGameTest {
 				double distance = pos.distanceTo(player.position());
 				nearest = Math.min(nearest, distance);
 				farthest = Math.max(farthest, distance);
-				helper.assertTrue(distance >= c.phantomMinDistance() && distance <= c.phantomMaxDistance(),
+				helper.assertTrue(distance >= c.falseSenses().phantomMinDistance()
+				&& distance <= c.falseSenses().phantomMaxDistance(),
 						"wrong distance: " + distance);
 
 				Vec3 toPhantom = pos.subtract(player.position()).horizontal().normalize();
@@ -256,9 +258,9 @@ public class PhantomGameTest {
 					Vec3.atBottomCenterOf(scene.player.blockPosition().atY(scene.level.getMinY() - 1)));
 			helper.assertValueEqual(scene.force(TIER_THREE), List.of(), "phantoms in solid rock");
 			TestPlayers.moveTo(scene.player, surface);
-			helper.assertValueEqual(scene.pass(EldritchHorror.config().phantomMinSeconds() - 1, TIER_THREE), List.of(),
+			helper.assertValueEqual(scene.pass(EldritchHorror.config().falseSenses().phantomMinSeconds() - 1, TIER_THREE), List.of(),
 					"phantoms before the next interval is over");
-			helper.assertFalse(scene.pass(EldritchHorror.config().phantomMaxSeconds(), TIER_THREE).isEmpty(),
+			helper.assertFalse(scene.pass(EldritchHorror.config().falseSenses().phantomMaxSeconds(), TIER_THREE).isEmpty(),
 					"one should come after the next interval");
 		});
 	}

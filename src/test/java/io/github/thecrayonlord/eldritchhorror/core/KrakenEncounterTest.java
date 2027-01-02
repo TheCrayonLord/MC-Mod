@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 class KrakenEncounterTest {
 	private static final HorrorConfig C = HorrorConfig.defaults();
 	/** How many ticks one tentacle takes to crush a boat, and how far it is a tick before that. */
-	private static final int CRUSH_TICKS = C.krakenCrushSeconds() * 20;
+	private static final int CRUSH_TICKS = C.kraken().crushSeconds() * 20;
 	private static final double ALMOST = (CRUSH_TICKS - 1) / 20.0;
 	private static final int DEEP = 20;
 	private static final int SHALLOW = 19;

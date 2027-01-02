@@ -49,7 +49,7 @@ public class WardingFloatGameTest {
 	private static final int TIMEOUT = 1200;
 	private static final HorrorConfig C = EldritchHorror.config();
 	private static final int DEEP = 21;
-	private static final int LASTS = C.wardingFloatMinutes() * 60 * TICKS_PER_SECOND;
+	private static final int LASTS = C.wardingFloat().minutes() * 60 * TICKS_PER_SECOND;
 
 	/* As an item */
 
@@ -322,7 +322,7 @@ public class WardingFloatGameTest {
 			KrakenAttack attack = sea.rise(C);
 			sea.pass(20);
 			WardingFloats.hang(boat);
-			helper.assertTrue(sea.passUntil(C.krakenStirSeconds() + C.krakenRiseSeconds(),
+			helper.assertTrue(sea.passUntil(C.kraken().stirSeconds() + C.kraken().riseSeconds(),
 					() -> attack.state().phase() == Phase.GRIPPING), "the boat should be gripped all the same");
 			KrakenDirector.end(sea.player);
 			sea.pass(3 * TICKS_PER_SECOND);

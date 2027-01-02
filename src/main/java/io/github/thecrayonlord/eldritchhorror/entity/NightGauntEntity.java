@@ -92,7 +92,7 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 
 	public static AttributeSupplier.Builder createAttributes(HorrorConfig c) {
 		return Monster.createMonsterAttributes()
-				.add(Attributes.MAX_HEALTH, c.gauntHealth())
+				.add(Attributes.MAX_HEALTH, c.gaunt().health())
 				.add(Attributes.ATTACK_DAMAGE, 0);
 	}
 
@@ -154,37 +154,40 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		}
 		Vec3 toTarget = target.position().subtract(position());
 		// Right above them it can come no nearer but by swooping, whatever its height is set to.
-		boolean swooping = mayTake && (toTarget.length() < config.gauntSwoopDistance()
-				|| toTarget.horizontalDistance() <= config.gauntFlySpeed());
+		boolean swooping = mayTake && (toTarget.length() < config.gaunt().swoopDistance()
+				|| toTarget.horizontalDistance() <= config.gaunt().flySpeed());
 		entityData.set(SWOOPING, swooping);
 		if (!mayTake) {
 			circle(level, target.position());
 		} else if (!swooping) {
-			flyOver(level, toTarget, getY(), target.getY() + config.gauntApproachHeight(), config.gauntApproachHeight(),
-					config.gauntFlySpeed());
+			flyOver(level, toTarget, getY(), target.getY() + config.gaunt().approachHeight(),
+					config.gaunt().approachHeight(),
+					config.gaunt().flySpeed());
 		} else if (!snatch(level, target)) {
 			Vec3 way = target.position().subtract(hangingSpot(target));
-			fly(level, way.length() > config.gauntFlySpeed() ? way.normalize().scale(config.gauntFlySpeed()) : way);
+			fly(level, way.length() > config.gaunt().flySpeed() ? way.normalize().scale(config.gaunt().flySpeed()) : way);
 		}
 	}
 
 	private void circle(ServerLevel level, Vec3 center) {
 		double angle = Math.atan2(getZ() - center.z, getX() - center.x) + CIRCLE_LEAD;
-		Vec3 next = center.add(Math.cos(angle) * config.gauntCircleRadius(), 0, Math.sin(angle) * config.gauntCircleRadius());
-		flyOver(level, next.subtract(position()), getY(), center.y + config.gauntCircleHeight(), config.gauntApproachHeight(),
-				config.gauntFlySpeed());
+		Vec3 next = center.add(Math.cos(angle) * config.gaunt().circleRadius(), 0,
+				Math.sin(angle) * config.gaunt().circleRadius());
+		flyOver(level, next.subtract(position()), getY(), center.y + config.gaunt().circleHeight(),
+				config.gaunt().approachHeight(),
+				config.gaunt().flySpeed());
 	}
 
 	private void tickLeaving(ServerLevel level) {
 		ticksLeaving++;
 		List<ServerPlayer> near = level.players().stream()
-				.filter(player -> player.closerThan(this, config.gauntLeaveDistance())).toList();
-		if (ticksLeaving > config.gauntLeaveSeconds() * TICKS_PER_SECOND || near.isEmpty()) {
+				.filter(player -> player.closerThan(this, config.gaunt().leaveDistance())).toList();
+		if (ticksLeaving > config.gaunt().leaveSeconds() * TICKS_PER_SECOND || near.isEmpty()) {
 			discard();
 			return;
 		}
 		Vec3 away = position().subtract(near.getFirst().position()).horizontal().normalize();
-		fly(level, away.scale(0.6).add(0, 0.8, 0).scale(config.gauntFlySpeed()));
+		fly(level, away.scale(0.6).add(0, 0.8, 0).scale(config.gaunt().flySpeed()));
 	}
 
 	/* Carrying */
@@ -192,7 +195,7 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 	/** Takes hold of the player if they are in reach, with nothing between, and there is room for them below it. */
 	private boolean snatch(ServerLevel level, ServerPlayer player) {
 		Vec3 lift = hangingSpot(player).subtract(player.position());
-		boolean taken = lift.length() <= config.gauntGrabReach() && hasLineOfSight(player)
+		boolean taken = lift.length() <= config.gaunt().grabReach() && hasLineOfSight(player)
 				&& level.noBlockCollision(player, player.getBoundingBox().move(lift))
 				&& player.startRiding(this, true, true);
 		if (taken) {
@@ -219,11 +222,11 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 		double height = feet.y - GauntDropPoint.groundHeight(level, feet.x, feet.y, feet.z);
 		boolean canSetDown = c.travelled >= c.plan.distance() && canSetDown(level, c.player, height);
 		c.phase = GauntFlight.next(c.phase, height - HEIGHT_TOLERANCE, c.travelled, c.plan, canSetDown, c.damage, config);
-		double speed = config.gauntCarrySpeed();
+		double speed = config.gaunt().carrySpeed();
 		switch (c.phase) {
 			case CLIMB -> fly(level, c.heading().scale(0.4).add(0, 0.9, 0).scale(speed));
 			case CRUISE -> cruise(level, c, feet, feet.y - height);
-			case DESCEND -> fly(level, new Vec3(0, -Math.min(speed, height - config.gauntDropHeight()), 0));
+			case DESCEND -> fly(level, new Vec3(0, -Math.min(speed, height - config.gaunt().dropHeight()), 0));
 			case DROP -> {
 				c.player.stopRiding();
 				return;
@@ -234,9 +237,9 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 
 	/** Flies on or, if it has found nowhere to let go for too long, back to where it took the player and past there. */
 	private void cruise(ServerLevel level, GauntCarry c, Vec3 feet, double ground) {
-		double speed = config.gauntCarrySpeed();
+		double speed = config.gaunt().carrySpeed();
 		// Over the void it keeps its height, or it would come back below the land that it left.
-		double height = ground > level.getMinY() ? ground + config.gauntCarryHeight() : feet.y;
+		double height = ground > level.getMinY() ? ground + config.gaunt().carryHeight() : feet.y;
 		c.returning |= GauntFlight.turnsBack(c.outward, c.plan, config);
 		if (c.returning) {
 			Vec3 back = c.from.subtract(feet).horizontal();
@@ -247,15 +250,15 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 				return;
 			}
 			c.headBack(back);
-			height = Math.max(height, c.from.y + config.gauntCarryHeight());
+			height = Math.max(height, c.from.y + config.gaunt().carryHeight());
 		}
-		flyOver(level, c.heading(), feet.y, height, config.gauntCarryHeight(), speed);
+		flyOver(level, c.heading(), feet.y, height, config.gaunt().carryHeight(), speed);
 	}
 
 	/** Whether the landing below is safe, and it can come down to where it lets go without touching anything. */
 	private boolean canSetDown(ServerLevel level, ServerPlayer player, double height) {
 		Vec3 feet = player.position();
-		double lowest = feet.y - Math.max(0, height - config.gauntDropHeight());
+		double lowest = feet.y - Math.max(0, height - config.gaunt().dropHeight());
 		return level.getWorldBorder().isWithinBounds(player.getBoundingBox())
 				&& GauntDropPoint.isSafeBelow(level, feet.x, feet.y, feet.z)
 				&& level.noBlockCollision(this, flyingBox().setMinY(lowest));
@@ -412,7 +415,7 @@ public class NightGauntEntity extends Monster implements GeoEntity {
 	@Override
 	protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean killedByPlayer) {
 		super.dropCustomDeathLoot(level, source, killedByPlayer);
-		int hides = getRandom().nextIntBetweenInclusive(config.gauntHideMin(), config.gauntHideMax());
+		int hides = getRandom().nextIntBetweenInclusive(config.gaunt().hideMin(), config.gaunt().hideMax());
 		if (killedByPlayer && hides > 0) {
 			spawnAtLocation(level, new ItemStack(ModItems.GAUNT_HIDE, hides));
 		}

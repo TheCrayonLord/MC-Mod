@@ -36,12 +36,12 @@ public final class KrakenKill {
 	 * @param exposed whether all its tentacles are cut
 	 */
 	public static double healthAfter(double health, double blow, boolean exposed, HorrorConfig c) {
-		return Math.max(0, health - blow * (exposed ? 1 : c.krakenGuardedFactor()));
+		return Math.max(0, health - blow * (exposed ? 1 : c.krakenFight().guardedFactor()));
 	}
 
 	/** How long it comes for nobody who was there when it died, in ticks. */
 	public static long quietTicks(HorrorConfig c) {
-		return (long) c.krakenKillQuietDays() * TICKS_PER_DAY;
+		return (long) c.krakenFight().killQuietDays() * TICKS_PER_DAY;
 	}
 
 	/** How many days that is, of which the last may have begun. */

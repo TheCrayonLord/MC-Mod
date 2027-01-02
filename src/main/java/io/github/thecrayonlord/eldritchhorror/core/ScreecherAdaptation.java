@@ -28,7 +28,7 @@ public final class ScreecherAdaptation {
 		}
 
 		int total = stacks.values().stream().mapToInt(Integer::intValue).sum();
-		if (worst != null && total < c.screecherMaxAdaptations()) {
+		if (worst != null && total < c.screecher().maxAdaptations()) {
 			stacks.merge(worst, 1, Integer::sum);
 		}
 		return new Adaptations(stacks, a.returns() + 1);

@@ -130,8 +130,8 @@ public final class KrakenDirector {
 	}
 
 	private static int untilNext(RandomSource random, HorrorConfig c) {
-		return random.nextIntBetweenInclusive(c.krakenMinSeconds() * TICKS_PER_SECOND,
-				c.krakenMaxSeconds() * TICKS_PER_SECOND);
+		return random.nextIntBetweenInclusive(c.kraken().minSeconds() * TICKS_PER_SECOND,
+				c.kraken().maxSeconds() * TICKS_PER_SECOND);
 	}
 
 	/** The ticks of swimming at the surface until it next comes for the player. Draws them if nothing is saved for this player. */
@@ -149,8 +149,8 @@ public final class KrakenDirector {
 	}
 
 	private static int untilTaken(RandomSource random, HorrorConfig c) {
-		return random.nextIntBetweenInclusive(c.krakenSwimMinSeconds() * TICKS_PER_SECOND,
-				c.krakenSwimMaxSeconds() * TICKS_PER_SECOND);
+		return random.nextIntBetweenInclusive(c.kraken().swimMinSeconds() * TICKS_PER_SECOND,
+				c.kraken().swimMaxSeconds() * TICKS_PER_SECOND);
 	}
 
 	/* The grace after an encounter */
@@ -162,8 +162,8 @@ public final class KrakenDirector {
 
 	/** Has none come for the player for a while. */
 	public static void startGrace(ServerPlayer p, HorrorConfig c) {
-		if (c.krakenGraceSeconds() > 0) {
-			p.setAttached(GRACE, c.krakenGraceSeconds() * TICKS_PER_SECOND);
+		if (c.kraken().graceSeconds() > 0) {
+			p.setAttached(GRACE, c.kraken().graceSeconds() * TICKS_PER_SECOND);
 		}
 	}
 
@@ -217,7 +217,7 @@ public final class KrakenDirector {
 		return p.getVehicle() instanceof AbstractBoat boat && !boat.isRemoved() && KrakenRules.mayCome(true,
 				level.dimension() == Level.OVERWORLD,
 				DeepWater.isOcean(level, boat.blockPosition()),
-				DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.krakenMinDepth()),
+				DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.kraken().minDepth()),
 				inGrace, encounterNear, creativeOrSpectator, peaceful, c);
 	}
 
@@ -237,7 +237,7 @@ public final class KrakenDirector {
 		return KrakenRules.mayTakeSwimmer(surface.isPresent(), isAboard(p),
 				level.dimension() == Level.OVERWORLD,
 				DeepWater.isOcean(level, BlockPos.containing(p.getX(), afloat, p.getZ())),
-				DeepWater.depthBelow(level, p.getX(), afloat, p.getZ(), c.krakenMinDepth()),
+				DeepWater.depthBelow(level, p.getX(), afloat, p.getZ(), c.kraken().minDepth()),
 				false, encounterNear, creativeOrSpectator, peaceful, c);
 	}
 
@@ -265,7 +265,7 @@ public final class KrakenDirector {
 		ServerLevel level = (ServerLevel) boat.level();
 		return KrakenRules.mayCome(true, level.dimension() == Level.OVERWORLD,
 				DeepWater.isOcean(level, boat.blockPosition()),
-				DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.krakenMinDepth()),
+				DeepWater.depthBelow(level, boat.getX(), boat.getY(), boat.getZ(), c.kraken().minDepth()),
 				false, false, false, level.getDifficulty() == Difficulty.PEACEFUL, c);
 	}
 
@@ -390,7 +390,7 @@ public final class KrakenDirector {
 	/** The nearest encounter, if it is so near that no other may begin here. */
 	private static Optional<KrakenVisit> nearest(ServerLevel level, Vec3 place, HorrorConfig c) {
 		return visits(level).stream()
-				.filter(visit -> distance(visit, place) < c.krakenSeparation())
+				.filter(visit -> distance(visit, place) < c.kraken().separation())
 				.min(Comparator.comparingDouble(visit -> distance(visit, place)));
 	}
 

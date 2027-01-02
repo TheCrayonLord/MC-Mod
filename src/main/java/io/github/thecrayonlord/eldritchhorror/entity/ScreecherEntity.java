@@ -132,11 +132,11 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	/** The attack damage is only what armour can lessen. The rest of a strike is dealt in {@link #doHurtTarget}. */
 	public static AttributeSupplier.Builder createAttributes(HorrorConfig c) {
-		double blow = c.screecherAttackDamage() * (1 - c.screecherArmourPiercingShare());
+		double blow = c.screecher().attackDamage() * (1 - c.screecher().armourPiercingShare());
 		return Monster.createMonsterAttributes()
-				.add(Attributes.MOVEMENT_SPEED, c.screecherBaseSpeed())
+				.add(Attributes.MOVEMENT_SPEED, c.screecher().baseSpeed())
 				.add(Attributes.ATTACK_DAMAGE, Math.max(blow, LEAST_BLOW))
-				.add(Attributes.FOLLOW_RANGE, c.screecherSightRange())
+				.add(Attributes.FOLLOW_RANGE, c.screecher().sightRange())
 				.add(Attributes.STEP_HEIGHT, 1)
 				.add(Attributes.WATER_MOVEMENT_EFFICIENCY, 1);
 	}
@@ -150,7 +150,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		quarryLastNoticed = target.position();
 		adaptations = a;
 		HorrorConfig c = EldritchHorror.config();
-		getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(c.screecherBaseSpeed() * (1 + a.speedBonus(c)));
+		getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(c.screecher().baseSpeed() * (1 + a.speedBonus(c)));
 	}
 
 	/** Makes it flee, and vanish once out of sight. Does nothing if it is already leaving. */
@@ -190,7 +190,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		HorrorConfig c = EldritchHorror.config();
 		if (tickCount % TICKS_PER_SECOND == 0) {
 			for (ServerPlayer player : level.players()) {
-				if (isVisibleTo(player, c.screecherSightRange())) {
+				if (isVisibleTo(player, c.screecher().sightRange())) {
 					SanityTicker.markSeeingHorror(player);
 				}
 			}
@@ -200,7 +200,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		}
 		if (isLeaving()) {
 			ticksLeaving++;
-			if (ticksLeaving > c.screecherLeaveSeconds() * TICKS_PER_SECOND
+			if (ticksLeaving > c.screecher().leaveSeconds() * TICKS_PER_SECOND
 					|| level.players().stream().noneMatch(this::isInSightOf)) {
 				discard();
 			}
@@ -218,7 +218,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	private void noticeQuarry(HorrorConfig c) {
 		boolean heard = !quarry.position().equals(quarryLastPosition) && !quarry.isDiscrete();
 		quarryLastPosition = quarry.position();
-		boolean noticed = quarry.closerThan(this, c.screecherSightRange()) && (heard || hasLineOfSight(quarry));
+		boolean noticed = quarry.closerThan(this, c.screecher().sightRange()) && (heard || hasLineOfSight(quarry));
 		if (noticed) {
 			quarryLastNoticed = quarry.position();
 		}
@@ -293,16 +293,16 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		HorrorConfig c = EldritchHorror.config();
 		DamageKind kind = kindOf(source);
 		damageThisVisit.merge(kind, damage * adaptations.damageMultiplier(kind, c), Double::sum);
-		if (damageThisVisit.values().stream().mapToDouble(Double::doubleValue).sum() >= c.screecherDriveOffDamage()) {
+		if (damageThisVisit.values().stream().mapToDouble(Double::doubleValue).sum() >= c.screecher().driveOffDamage()) {
 			driveOff(level, c);
 		}
 	}
 
 	private void driveOff(ServerLevel level, HorrorConfig c) {
 		ModSounds.playAround(level, ModSounds.SCREECH_NEAR, SoundSource.HOSTILE, getEyePosition(),
-				c.screecherSightRange());
+				c.screecher().sightRange());
 		triggerAnim(ACTION_CONTROLLER, SCREECH_ANIMATION);
-		int sinews = getRandom().nextIntBetweenInclusive(c.screecherSinewMin(), c.screecherSinewMax());
+		int sinews = getRandom().nextIntBetweenInclusive(c.screecher().sinewMin(), c.screecher().sinewMax());
 		spawnAtLocation(level, new ItemStack(ModItems.STRANGE_SINEW, sinews));
 		leave(true);
 	}
@@ -391,7 +391,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	/** Whether it could reach this body if it stood here. */
 	private boolean canReach(Vec3 feet, AABB body) {
 		double arm = Math.clamp(body.getCenter().y, feet.y, feet.y + getBbHeight());
-		double reach = EldritchHorror.config().screecherReach();
+		double reach = EldritchHorror.config().screecher().reach();
 		if (body.distanceToSqr(new Vec3(feet.x, arm, feet.z)) > reach * reach) {
 			return false;
 		}
@@ -443,7 +443,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		if (strikeBlocked) {
 			return false;
 		}
-		float piercing = (float) (c.screecherAttackDamage() * c.screecherArmourPiercingShare());
+		float piercing = (float) (c.screecher().attackDamage() * c.screecher().armourPiercingShare());
 		return piercing > 0 && target.hurtServer(level, damageSources().source(CLAWS, this), piercing) || hurt;
 	}
 
@@ -455,7 +455,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	@Override
 	public float getSecondsToDisableBlocking() {
-		return (float) EldritchHorror.config().screecherShieldDisableSeconds();
+		return (float) EldritchHorror.config().screecher().shieldDisableSeconds();
 	}
 
 	/** Goes to its quarry, or to where it can reach in at them, or as near as it can get, and waits there. */
@@ -492,7 +492,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 				getNavigation().stop();
 				untilRepath = 0;
 				if (untilStrike <= 0) {
-					untilStrike = Mth.ceil(EldritchHorror.config().screecherAttackSeconds() * TICKS_PER_SECOND);
+					untilStrike = Mth.ceil(EldritchHorror.config().screecher().attackSeconds() * TICKS_PER_SECOND);
 					triggerAnim(ACTION_CONTROLLER, ATTACK_ANIMATION);
 					doHurtTarget((ServerLevel) level(), quarry);
 				}
@@ -522,7 +522,7 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		private Set<BlockPos> placesToReachFrom() {
 			Set<BlockPos> places = new HashSet<>();
 			AABB body = quarry.getDimensions(quarry.getPose()).makeBoundingBox(quarryLastNoticed);
-			int reach = Mth.ceil(EldritchHorror.config().screecherReach());
+			int reach = Mth.ceil(EldritchHorror.config().screecher().reach());
 			BlockPos center = BlockPos.containing(quarryLastNoticed);
 			CollisionContext own = CollisionContext.of(ScreecherEntity.this);
 			for (BlockPos pos : BlockPos.betweenClosed(center.offset(-reach - 1, -reach - Mth.ceil(getBbHeight()), -reach - 1),

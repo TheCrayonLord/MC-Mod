@@ -65,7 +65,7 @@ public final class EldritchCommand {
 												IntegerArgument.getInteger(c, VALUE)))))))
 				.then(Commands.literal("sanity").then(Commands.literal("set")
 						.then(Commands.argument(PLAYER, EntityArgument.player())
-								.then(Commands.argument(VALUE, DoubleArgument.doubleArg(0, config.sanityMax()))
+								.then(Commands.argument(VALUE, DoubleArgument.doubleArg(0, config.sanity().sanityMax()))
 										.executes(c -> setSanity(c.getSource(), player(c),
 												DoubleArgument.getDouble(c, VALUE)))))))
 				.then(Commands.literal("omen")
@@ -120,7 +120,7 @@ public final class EldritchCommand {
 								.executes(c -> raid(c.getSource(), player(c)))))
 				.then(Commands.literal("grudge")
 						.then(Commands.argument(PLAYER, EntityArgument.player())
-								.then(Commands.argument(VALUE, IntegerArgument.integer(0, config.deepOneGrudgeMax()))
+								.then(Commands.argument(VALUE, IntegerArgument.integer(0, config.deepOne().grudgeMax()))
 										.executes(c -> setGrudge(c.getSource(), player(c),
 												IntegerArgument.getInteger(c, VALUE))))));
 	}

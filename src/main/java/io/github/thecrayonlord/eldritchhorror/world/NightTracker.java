@@ -151,7 +151,8 @@ public final class NightTracker {
 		HorrorConfig config = EldritchHorror.config();
 		PlayerHorror state = PlayerHorror.get(p);
 		if (!state.sleptThisNight()) {
-			PlayerHorror.set(p, state.withSleep(Math.min(config.sanityMax(), state.sanity() + config.restoreSleep())));
+			PlayerHorror.set(p, state.withSleep(
+					Math.min(config.sanity().sanityMax(), state.sanity() + config.sanity().restoreSleep())));
 		}
 	}
 

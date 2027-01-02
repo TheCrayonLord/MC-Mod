@@ -14,11 +14,11 @@ public record Adaptations(Map<DamageKind, Integer> resistStacks, int returns) {
 
 	/** The share of damage of this kind that still gets through. */
 	public double damageMultiplier(DamageKind kind, HorrorConfig c) {
-		return Math.pow(1 - c.screecherAdaptResist(), resistStacks.getOrDefault(kind, 0));
+		return Math.pow(1 - c.screecher().adaptResist(), resistStacks.getOrDefault(kind, 0));
 	}
 
 	/** The fraction by which it is faster than on its first visit. */
 	public double speedBonus(HorrorConfig c) {
-		return Math.min(returns * c.screecherSpeedPerReturn(), c.screecherMaxSpeedBonus());
+		return Math.min(returns * c.screecher().speedPerReturn(), c.screecher().maxSpeedBonus());
 	}
 }

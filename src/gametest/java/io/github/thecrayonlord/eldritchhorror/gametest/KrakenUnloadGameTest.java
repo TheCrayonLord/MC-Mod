@@ -134,7 +134,7 @@ public class KrakenUnloadGameTest {
 				.thenWaitUntil(sea::assertLoaded)
 				.thenExecute(TestPlayers.step(sea::rise, sea.player))
 				.thenWaitUntil(() -> helper.assertValueEqual(sea.entities(KrakenTentacleEntity.class).size(),
-						C.krakenTentacles(), "tentacles"))
+						C.kraken().tentacles(), "tentacles"))
 				.thenExecute(() -> TestPlayers.unloadLandAround(sea.level, sea.center))
 				.thenWaitUntil(() -> helper.assertFalse(sea.level.hasChunk(sea.center.x(), sea.center.z()),
 						"the land should unload"))
@@ -171,11 +171,11 @@ public class KrakenUnloadGameTest {
 				.thenWaitUntil(sea::assertLoaded)
 				.thenExecute(TestPlayers.step(sea::rise, sea.player))
 				.thenWaitUntil(() -> helper.assertValueEqual(sea.entities(KrakenTentacleEntity.class).size(),
-						C.krakenTentacles(), "tentacles"))
+						C.kraken().tentacles(), "tentacles"))
 				.thenExecute(TestPlayers.step(() -> {
 					east.set(sea.entities(KrakenTentacleEntity.class).stream()
 							.filter(tentacle -> tentacle.chunkPosition().x() > sea.center.x()).toList());
-					helper.assertTrue(!east.get().isEmpty() && east.get().size() < C.krakenTentacles(),
+					helper.assertTrue(!east.get().isEmpty() && east.get().size() < C.kraken().tentacles(),
 							east.get().size() + " tentacles to the east");
 					TestPlayers.holdOnly(sea.level, sea.center);
 				}, sea.player))

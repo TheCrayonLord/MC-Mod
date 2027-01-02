@@ -1,0 +1,139 @@
+package io.github.thecrayonlord.eldritchhorror.core.settings;
+
+import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_RADIUS;
+import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_RANGE;
+import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_SEARCH_RADIUS;
+import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_SECONDS;
+import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_STACK;
+import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.notNegative;
+import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.positive;
+
+/** When the screecher comes, what it can do, and what drives it off. */
+public record ScreecherSettings(
+		/* Nights from the first on which someone can hear it to its first visit, which is best heard only. */
+		int firstVisitMinNights,
+		int firstVisitMaxNights,
+		int minNights,
+		int maxNights,
+		double dodgedFactor,
+		int minNightsFloor,
+		int firstScreechSeconds,
+		int secondScreechSeconds,
+		int arrivalSeconds,
+		int spawnDistance,
+		/* How far from the ideal place, in blocks, to look for one where it can appear. */
+		int spawnSearchRadius,
+		/* How many more times to look if there is none, and the time between tries. */
+		int spawnRetries,
+		int spawnRetrySeconds,
+		int sleepBlockRadius,
+		double driveOffDamage,
+		double adaptResist,
+		int maxAdaptations,
+		double speedPerReturn,
+		double maxSpeedBonus,
+		/* How far it can see and hear, and be seen, in blocks. */
+		int sightRange,
+		/* How far it can strike, in blocks, and the time between strikes. */
+		double reach,
+		double attackDamage,
+		/* The share of each strike that armour and enchantments do nothing against, from 0 to 1. */
+		double armourPiercingShare,
+		/* How long a shield that stops a strike is out of use. */
+		double shieldDisableSeconds,
+		double attackSeconds,
+		double baseSpeed,
+		/* The longest it stays in sight once it has begun to leave. */
+		int leaveSeconds,
+		/* How many strange sinews it drops when driven off. */
+		int sinewMin,
+		int sinewMax) {
+
+	/* The screecher searches every block in reach for an opening, so the work grows with the cube of this. */
+	private static final double MAX_REACH = 16;
+
+	public static ScreecherSettings defaults() {
+		return new ScreecherSettings(
+				1, 3, 8, 15, 0.5, 3, 0, 75, 150, 48, 16, 5, 2, 64, 150, 0.5, 4, 0.05, 0.3, 48, 4.5, 9.0, 0.5, 5,
+				1.0, 0.36, 10, 1, 2);
+	}
+
+	/** These settings with every unusable value replaced by its default. */
+	public ScreecherSettings sanitized() {
+		ScreecherSettings d = defaults();
+
+		int firstVisitMin = positive(firstVisitMinNights, d.firstVisitMinNights);
+		int firstVisitMax = positive(firstVisitMaxNights, d.firstVisitMaxNights);
+		if (firstVisitMin > firstVisitMax) {
+			firstVisitMin = d.firstVisitMinNights;
+			firstVisitMax = d.firstVisitMaxNights;
+		}
+		int minNights = positive(this.minNights, d.minNights);
+		int maxNights = positive(this.maxNights, d.maxNights);
+		int floor = positive(minNightsFloor, d.minNightsFloor);
+		if (minNights > maxNights) {
+			minNights = d.minNights;
+			maxNights = d.maxNights;
+		}
+		if (floor > minNights) {
+			minNights = d.minNights;
+			maxNights = d.maxNights;
+			floor = d.minNightsFloor;
+		}
+
+		int firstScreech = notNegative(firstScreechSeconds, d.firstScreechSeconds);
+		int secondScreech = notNegative(secondScreechSeconds, d.secondScreechSeconds);
+		int arrival = notNegative(arrivalSeconds, MAX_SECONDS, d.arrivalSeconds);
+		if (firstScreech > secondScreech || secondScreech > arrival) {
+			firstScreech = d.firstScreechSeconds;
+			secondScreech = d.secondScreechSeconds;
+			arrival = d.arrivalSeconds;
+		}
+
+		int spawnDistance = positive(this.spawnDistance, MAX_RANGE, d.spawnDistance);
+		int searchRadius = notNegative(spawnSearchRadius, MAX_SEARCH_RADIUS, d.spawnSearchRadius);
+		if (searchRadius >= spawnDistance) {
+			// It could appear on top of its target.
+			spawnDistance = d.spawnDistance;
+			searchRadius = d.spawnSearchRadius;
+		}
+
+		int sinewMin = notNegative(this.sinewMin, d.sinewMin);
+		int sinewMax = notNegative(this.sinewMax, d.sinewMax);
+		if (sinewMin > sinewMax || sinewMax > MAX_STACK) {
+			sinewMin = d.sinewMin;
+			sinewMax = d.sinewMax;
+		}
+
+		return new ScreecherSettings(
+				firstVisitMin,
+				firstVisitMax,
+				minNights,
+				maxNights,
+				dodgedFactor > 0 && dodgedFactor <= 1 ? dodgedFactor : d.dodgedFactor,
+				floor,
+				firstScreech,
+				secondScreech,
+				arrival,
+				spawnDistance,
+				searchRadius,
+				notNegative(spawnRetries, d.spawnRetries),
+				positive(spawnRetrySeconds, MAX_SECONDS, d.spawnRetrySeconds),
+				positive(sleepBlockRadius, MAX_RADIUS, d.sleepBlockRadius),
+				positive(driveOffDamage, d.driveOffDamage),
+				adaptResist >= 0 && adaptResist <= 1 ? adaptResist : d.adaptResist,
+				notNegative(maxAdaptations, d.maxAdaptations),
+				notNegative(speedPerReturn, d.speedPerReturn),
+				notNegative(maxSpeedBonus, d.maxSpeedBonus),
+				positive(sightRange, MAX_RANGE, d.sightRange),
+				positive(reach, MAX_REACH, d.reach),
+				positive(attackDamage, d.attackDamage),
+				armourPiercingShare >= 0 && armourPiercingShare <= 1 ? armourPiercingShare : d.armourPiercingShare,
+				notNegative(shieldDisableSeconds, MAX_SECONDS, d.shieldDisableSeconds),
+				positive(attackSeconds, MAX_SECONDS, d.attackSeconds),
+				positive(baseSpeed, d.baseSpeed),
+				positive(leaveSeconds, MAX_SECONDS, d.leaveSeconds),
+				sinewMin,
+				sinewMax);
+	}
+}

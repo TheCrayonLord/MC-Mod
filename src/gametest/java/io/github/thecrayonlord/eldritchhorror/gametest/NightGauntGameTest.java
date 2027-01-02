@@ -86,16 +86,16 @@ public class NightGauntGameTest {
 		GauntScene.run(helper, scene -> {
 			NightGauntEntity gaunt = scene.summon();
 			HorrorConfig c = EldritchHorror.config();
-			helper.assertTrue(gaunt.position().subtract(scene.start).horizontalDistance() > c.gauntSpawnDistance() - 1,
+			helper.assertTrue(gaunt.position().subtract(scene.start).horizontalDistance() > c.gaunt().spawnDistance() - 1,
 					"it should come from far off");
-			helper.assertTrue(gaunt.getY() >= scene.start.y + c.gauntSpawnHeight(), "and from high up");
+			helper.assertTrue(gaunt.getY() >= scene.start.y + c.gaunt().spawnHeight(), "and from high up");
 			Vec3 last = gaunt.position();
 			while (gaunt.distanceTo(scene.player) > 16) {
 				scene.tick();
 				double above = gaunt.getY() - scene.start.y;
 				helper.assertTrue(above >= 8 - 1e-6 || gaunt.distanceTo(scene.player) < 16, "height on its way: " + above);
 				double flown = gaunt.position().distanceTo(last);
-				helper.assertTrue(Math.abs(flown - c.gauntFlySpeed()) < 1e-3, "blocks flown in a tick: " + flown);
+				helper.assertTrue(Math.abs(flown - c.gaunt().flySpeed()) < 1e-3, "blocks flown in a tick: " + flown);
 				last = gaunt.position();
 				helper.assertTrue(gaunt.tickCount < 30 * TICKS_PER_SECOND, "it should be there by now");
 			}
@@ -113,7 +113,7 @@ public class NightGauntGameTest {
 			helper.assertFalse(gaunt.isSwooping(), "it should come flying");
 			helper.assertTrue(scene.passUntil(30, gaunt::isSwooping), "it should swoop");
 			helper.assertFalse(gaunt.isVehicle(), "before it has them");
-			helper.assertTrue(gaunt.distanceTo(scene.player) > EldritchHorror.config().gauntSwoopDistance() - 2,
+			helper.assertTrue(gaunt.distanceTo(scene.player) > EldritchHorror.config().gaunt().swoopDistance() - 2,
 					"from as far off as it swoops: " + gaunt.distanceTo(scene.player));
 			helper.assertTrue(scene.passUntil(30, gaunt::isVehicle), "it should take them");
 			helper.assertFalse(gaunt.isSwooping(), "and carry them rather than swoop");
@@ -166,7 +166,7 @@ public class NightGauntGameTest {
 		GauntScene.run(helper, ROOFED_LAND,
 				start -> level.setBlockAndUpdate(roof(start), Blocks.STONE.defaultBlockState()),
 				start -> !NightTracker.hasOpenSky(level, BlockPos.containing(start).above()), scene -> {
-					int patience = EldritchHorror.config().gauntPatienceSeconds();
+					int patience = EldritchHorror.config().gaunt().patienceSeconds();
 					try {
 						NightGauntEntity gaunt = scene.summon();
 						double angle = 0;
@@ -241,7 +241,7 @@ public class NightGauntGameTest {
 				scene.tick();
 				helper.assertFalse(GauntDirector.isCarried(scene.player), "it should not dive for them");
 				helper.assertTrue(gaunt.getY() > scene.start.y + 4, "it should keep above the water");
-				helper.assertTrue(gaunt.tickCount <= c.gauntPatienceSeconds() * TICKS_PER_SECOND + 1, "it should give up");
+				helper.assertTrue(gaunt.tickCount <= c.gaunt().patienceSeconds() * TICKS_PER_SECOND + 1, "it should give up");
 			}
 			scene.set(feet.above(), Blocks.AIR);
 			scene.pass(1);
@@ -308,8 +308,9 @@ public class NightGauntGameTest {
 				helper.assertTrue(scene.level.noBlockCollision(scene.player, scene.player.getBoundingBox()), "not into a block");
 				helper.assertTrue(gaunt.tickCount < 90 * TICKS_PER_SECOND, "it should let go");
 			}
-			helper.assertTrue(Math.abs(highest - SHORT.gauntCarryHeight()) < 1, "carried at a height of " + highest);
-			helper.assertTrue(scene.height() <= SHORT.gauntDropHeight() + 0.1 && scene.height() > SHORT.gauntDropHeight() - 1,
+			helper.assertTrue(Math.abs(highest - SHORT.gaunt().carryHeight()) < 1, "carried at a height of " + highest);
+			helper.assertTrue(scene.height() <= SHORT.gaunt().dropHeight() + 0.1
+				&& scene.height() > SHORT.gaunt().dropHeight() - 1,
 					"let go at a height of " + scene.height());
 			assertSetDownAlive(helper, scene.level, scene.player, scene.start);
 			helper.assertTrue(gaunt.isLeaving(), "it should leave");
@@ -344,7 +345,7 @@ public class NightGauntGameTest {
 						"the land should load"))
 				.thenExecute(() -> {
 					helper.setTime(15000);
-					joined.add(GauntScene.joinAnywhere(helper, GauntScene.start(level, center), SHORT.gauntFromStage()));
+					joined.add(GauntScene.joinAnywhere(helper, GauntScene.start(level, center), SHORT.gaunt().fromStage()));
 					helper.assertTrue(GauntDirector.summon(joined.getFirst(), SHORT) != null, "one should come");
 				})
 				.thenWaitUntil(() -> {
@@ -405,7 +406,7 @@ public class NightGauntGameTest {
 			// Lifting them has the same effect as a shaft below them, and the world is not deep enough for one.
 			gaunt.setPos(gaunt.getX(), scene.start.y + RAVINE_DEPTH + 5, gaunt.getZ());
 			gaunt.positionRider(player);
-			gaunt.hurtServer(scene.level, player.damageSources().playerAttack(player), (float) c.gauntReleaseDamage());
+			gaunt.hurtServer(scene.level, player.damageSources().playerAttack(player), (float) c.gaunt().releaseDamage());
 			scene.pass(1);
 			helper.assertFalse(player.isPassenger(), "they should be free");
 			helper.assertTrue(scene.height() > RAVINE_DEPTH, "high up, not at " + scene.height());
@@ -413,7 +414,7 @@ public class NightGauntGameTest {
 			scene.fall();
 			float lost = player.getMaxHealth() - player.getHealth();
 			helper.assertTrue(player.isAlive(), "they should live");
-			helper.assertTrue(lost == c.gauntCarryHeight() - 3, "as after a fall of the carrying height; health lost: " + lost);
+			helper.assertTrue(lost == c.gaunt().carryHeight() - 3, "as after a fall of the carrying height; health lost: " + lost);
 
 			// The same fall again, and this time nothing had let go of them.
 			player.setHealth(player.getMaxHealth());
@@ -434,7 +435,7 @@ public class NightGauntGameTest {
 			BlockPos tip = BlockPos.containing(scene.start);
 			scene.set(tip, Blocks.POINTED_DRIPSTONE);
 			gaunt.discard();
-			for (int height : new int[] {c.gauntDropHeight(), 30}) {
+			for (int height : new int[] {c.gaunt().dropHeight(), 30}) {
 				player.setHealth(player.getMaxHealth());
 				// Or the second fall would count as part of the first blow.
 				player.damageCooldownTime = 0;
@@ -445,7 +446,7 @@ public class NightGauntGameTest {
 				scene.fall();
 				helper.assertTrue(player.getY() < tip.getY() + 1, "they should land on the tip");
 				float lost = player.getMaxHealth() - player.getHealth();
-				helper.assertTrue(player.isAlive() && lost == c.gauntCarryHeight() - 3,
+				helper.assertTrue(player.isAlive() && lost == c.gaunt().carryHeight() - 3,
 						"health lost from " + height + " blocks: " + lost);
 			}
 		});
@@ -533,9 +534,9 @@ public class NightGauntGameTest {
 			NightGauntEntity circling = scene.summon();
 			while (!circling.isLeaving()) {
 				scene.tick();
-				if (circling.tickCount > c.gauntPatienceSeconds() * TICKS_PER_SECOND / 2) {
+				if (circling.tickCount > c.gaunt().patienceSeconds() * TICKS_PER_SECOND / 2) {
 					double above = circling.getY() - scene.start.y;
-					helper.assertTrue(Math.abs(above - c.gauntCircleHeight()) < 2, "it should circle, not climb to " + above);
+					helper.assertTrue(Math.abs(above - c.gaunt().circleHeight()) < 2, "it should circle, not climb to " + above);
 				}
 				assertWithinTheBorder(scene, circling.getBoundingBox());
 			}
@@ -552,7 +553,7 @@ public class NightGauntGameTest {
 		GauntScene.run(helper, scene -> withBorder(scene, scene.start.add(-99.65, 0, 0), 200, () -> {
 			NightGauntEntity gaunt = scene.summon();
 			gaunt.snapTo(scene.start.add(-0.2, 2.5, 0));
-			gaunt.setDeltaMovement(EldritchHorror.config().gauntFlySpeed(), 0, 0);
+			gaunt.setDeltaMovement(EldritchHorror.config().gaunt().flySpeed(), 0, 0);
 			Vec3 before = gaunt.position();
 			scene.tick();
 			helper.assertTrue(GauntDirector.isCarried(scene.player), "it should take them");
@@ -565,7 +566,7 @@ public class NightGauntGameTest {
 	private static void assertSetDownWithinTheBorder(GauntScene scene, NightGauntEntity gaunt, HorrorConfig c) {
 		while (GauntDirector.isCarried(scene.player)) {
 			scene.tick();
-			scene.helper.assertTrue(scene.height() < c.gauntCarryHeight() + 2, "it should not climb to " + scene.height());
+			scene.helper.assertTrue(scene.height() < c.gaunt().carryHeight() + 2, "it should not climb to " + scene.height());
 			assertWithinTheBorder(scene, scene.player.getBoundingBox());
 			scene.helper.assertTrue(gaunt.tickCount < 90 * TICKS_PER_SECOND, "it should let go");
 		}
@@ -668,20 +669,20 @@ public class NightGauntGameTest {
 		HorrorConfig c = EldritchHorror.config();
 		GauntScene.run(helper, scene -> {
 			NightGauntEntity gaunt = scene.summonAndBeCarried(c);
-			helper.assertTrue(scene.passUntil(20, () -> scene.height() > c.gauntDropHeight() + 3), "it should climb");
+			helper.assertTrue(scene.passUntil(20, () -> scene.height() > c.gaunt().dropHeight() + 3), "it should climb");
 			// Someone else's blows do not count, and nor does too light a one.
-			gaunt.hurtServer(scene.level, scene.level.damageSources().generic(), (float) c.gauntReleaseDamage());
+			gaunt.hurtServer(scene.level, scene.level.damageSources().generic(), (float) c.gaunt().releaseDamage());
 			scene.pass(21);
 			helper.assertTrue(GauntDirector.isCarried(scene.player), "only its rider's blows should count");
 			gaunt.setHealth(gaunt.getMaxHealth());
 			gaunt.hurtServer(scene.level, scene.player.damageSources().playerAttack(scene.player),
-					(float) c.gauntReleaseDamage() - 1);
+					(float) c.gaunt().releaseDamage() - 1);
 			scene.pass(21);
 			helper.assertTrue(GauntDirector.isCarried(scene.player), "too little should not free them");
 			gaunt.hurtServer(scene.level, scene.player.damageSources().playerAttack(scene.player), 1);
 			scene.pass(1);
 			helper.assertFalse(GauntDirector.isCarried(scene.player), "enough in all should free them at once");
-			helper.assertTrue(scene.height() > c.gauntDropHeight(), "from higher up than it lets go by itself");
+			helper.assertTrue(scene.height() > c.gaunt().dropHeight(), "from higher up than it lets go by itself");
 			helper.assertTrue(gaunt.isAlive() && gaunt.isLeaving(), "it should leave");
 			helper.assertTrue(gaunt.getHealth() < gaunt.getMaxHealth(), "hurt as anything would be");
 		});
@@ -802,7 +803,7 @@ public class NightGauntGameTest {
 			helper.assertTrue(gaunt.isDeadOrDying(), "it should die");
 			helper.assertFalse(scene.player.isPassenger(), "and let go");
 			int hides = hides(scene);
-			helper.assertTrue(hides >= HIDES.gauntHideMin() && hides <= HIDES.gauntHideMax(), "hides dropped: " + hides);
+			helper.assertTrue(hides >= HIDES.gaunt().hideMin() && hides <= HIDES.gaunt().hideMax(), "hides dropped: " + hides);
 			scene.pass(25);
 			helper.assertTrue(gaunt.isRemoved(), "nothing should be left of it");
 		});
@@ -864,7 +865,7 @@ public class NightGauntGameTest {
 
 		HorrorConfig c = EldritchHorror.config();
 		helper.assertFalse(GauntDirector.mayTake(back, c), "none may take them yet");
-		for (int i = 0; i < c.gauntGraceSeconds() * TICKS_PER_SECOND; i++) {
+		for (int i = 0; i < c.gaunt().graceSeconds() * TICKS_PER_SECOND; i++) {
 			GauntDirector.tick(back);
 		}
 		helper.assertTrue(GauntDirector.mayTake(back, c), "but one may after a while");
@@ -1027,7 +1028,7 @@ public class NightGauntGameTest {
 			try {
 				Map<BlockPos, BlockState> before = snapshot(level, floor);
 				NightGauntEntity gaunt = scene.summon();
-				helper.assertTrue(scene.passUntil(EldritchHorror.config().gauntPatienceSeconds() + 11, gaunt::isRemoved),
+				helper.assertTrue(scene.passUntil(EldritchHorror.config().gaunt().patienceSeconds() + 11, gaunt::isRemoved),
 						"it should circle and go");
 				helper.assertTrue(snapshot(level, floor).equals(before), "circling should change nothing");
 

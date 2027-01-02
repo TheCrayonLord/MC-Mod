@@ -57,7 +57,7 @@ public final class StrangerDirector {
 
 		private BehindCover(StrangerCover.Place place, HorrorConfig c) {
 			super(new StrangerPayload(StrangerPayload.APPEAR, place.peek(), place.hide(), place.spots().yawToViewer(),
-					place.form().ordinal(), c.strangerSlipTicks()));
+					place.form().ordinal(), c.stranger().slipTicks()));
 			this.place = place;
 		}
 	}
@@ -68,7 +68,7 @@ public final class StrangerDirector {
 
 		private AtWindow(StrangerCover.Window window, HorrorConfig c) {
 			super(new StrangerPayload(StrangerPayload.APPEAR, window.feet(), window.feet(), window.yawToPlayer(),
-					window.form().ordinal(), c.strangerSlipTicks()));
+					window.form().ordinal(), c.stranger().slipTicks()));
 			this.window = window;
 		}
 	}
@@ -100,7 +100,7 @@ public final class StrangerDirector {
 			int left = ticksUntilNext(p) - 1;
 			if (left <= 0) {
 				left = fallDue(p, c, p.getRandom()) ? untilNext(p.getRandom(), c)
-						: c.strangerRetrySeconds() * TICKS_PER_SECOND;
+						: c.stranger().retrySeconds() * TICKS_PER_SECOND;
 			}
 			setTicksUntilNext(p, left);
 		}
@@ -118,8 +118,8 @@ public final class StrangerDirector {
 	}
 
 	private static int untilNext(RandomSource random, HorrorConfig c) {
-		return random.nextIntBetweenInclusive(c.strangerMinMinutes() * TICKS_PER_MINUTE,
-				c.strangerMaxMinutes() * TICKS_PER_MINUTE);
+		return random.nextIntBetweenInclusive(c.stranger().minMinutes() * TICKS_PER_MINUTE,
+				c.stranger().maxMinutes() * TICKS_PER_MINUTE);
 	}
 
 	/* A sighting */
@@ -154,7 +154,7 @@ public final class StrangerDirector {
 		}
 		StrangerForm form = form(p, c);
 		Optional<Sighting> atWindow = StrangerCover.findWindow(p, form, c).map(window -> new AtWindow(window, c));
-		if (atWindow.isPresent() && random.nextDouble() < c.strangerWindowChance()) {
+		if (atWindow.isPresent() && random.nextDouble() < c.stranger().windowChance()) {
 			return begin(p, atWindow);
 		}
 		return begin(p, behindCover(p, form, c).or(() -> atWindow));
@@ -200,9 +200,9 @@ public final class StrangerDirector {
 	private static StrangerForm form(ServerPlayer p, HorrorConfig c) {
 		ServerLevel level = p.level();
 		// The start of the night, which would otherwise count as night and never as dusk.
-		boolean dusk = NightTracker.isDusk(level, c.strangerDuskTicks());
+		boolean dusk = NightTracker.isDusk(level, c.stranger().duskTicks());
 		return StrangerForm.choose(NightTracker.isNight(level) && !dusk, dusk,
-				StrangerCover.nearVillage(level, p.blockPosition(), c.strangerVillageDistance()),
+				StrangerCover.nearVillage(level, p.blockPosition(), c.stranger().villageDistance()),
 				SanityModel.tier(PlayerHorror.get(p).sanity(), c), c);
 	}
 
@@ -220,7 +220,7 @@ public final class StrangerDirector {
 		boolean windowStands = !viewerGone && StrangerCover.windowStands(p.level(), s.window)
 				&& StrangerCover.isIndoors(p) && !StrangerCover.isInTheOpen(p, s.window);
 		boolean inView = windowStands && StrangerCover.isInView(p, s.window);
-		s.wasSeen |= inView && isLookingAt(p, s.window.framedPart(), c.strangerSeenAngle());
+		s.wasSeen |= inView && isLookingAt(p, s.window.framedPart(), c.stranger().seenAngle());
 		if (StrangerSighting.nextAtWindow(s.age, p.position().distanceTo(s.window.feet()), windowStands, inView,
 				s.wasSeen, viewerGone, c) == Phase.GONE) {
 			end(p);
@@ -257,9 +257,9 @@ public final class StrangerDirector {
 			return;
 		}
 		end(p);
-		boolean cutShort = !coverStands || distance <= c.strangerVanishDistance()
-				|| s.age >= c.strangerLifetimeSeconds() * TICKS_PER_SECOND;
-		if (slipped && !cutShort && p.getRandom().nextDouble() < c.strangerLeaveChance()) {
+		boolean cutShort = !coverStands || distance <= c.stranger().vanishDistance()
+				|| s.age >= c.stranger().lifetimeSeconds() * TICKS_PER_SECOND;
+		if (slipped && !cutShort && p.getRandom().nextDouble() < c.stranger().leaveChance()) {
 			leavePage(p.level(), s.place.peek());
 		}
 	}

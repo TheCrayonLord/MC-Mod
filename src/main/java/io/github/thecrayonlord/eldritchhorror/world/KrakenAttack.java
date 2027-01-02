@@ -100,7 +100,7 @@ public final class KrakenAttack implements KrakenVisit {
 
 		private boolean holds() {
 			return isUp() && tentacle.position().subtract(boat.position()).horizontalDistance()
-					<= c.krakenReach() + REACH_TOLERANCE;
+					<= c.kraken().reach() + REACH_TOLERANCE;
 		}
 
 		/** On which side of the boat it stands, and so of the crown, in radians from the east to the south. */
@@ -114,8 +114,8 @@ public final class KrakenAttack implements KrakenVisit {
 		}
 
 		private boolean grips() {
-			return ticksHolding >= (c.krakenRiseSeconds() + c.krakenGripSeconds()) * TICKS_PER_SECOND
-					&& ticksUp >= c.krakenRiseSeconds() * TICKS_PER_SECOND;
+			return ticksHolding >= (c.kraken().riseSeconds() + c.kraken().gripSeconds()) * TICKS_PER_SECOND
+					&& ticksUp >= c.kraken().riseSeconds() * TICKS_PER_SECOND;
 		}
 
 		private void tick() {
@@ -147,7 +147,7 @@ public final class KrakenAttack implements KrakenVisit {
 				ticksHolding++;
 				ticksUp++;
 				tentacle.tend(boat.position(), grips() ? KrakenTentacleEntity.State.GRIPPING
-						: ticksUp >= c.krakenRiseSeconds() * TICKS_PER_SECOND ? KrakenTentacleEntity.State.SWAYING
+						: ticksUp >= c.kraken().riseSeconds() * TICKS_PER_SECOND ? KrakenTentacleEntity.State.SWAYING
 						: KrakenTentacleEntity.State.RISING);
 			} else {
 				// Out of its reach. Once it is down, it comes up again nearer.
@@ -169,8 +169,8 @@ public final class KrakenAttack implements KrakenVisit {
 
 		/** Comes up in the ring round the boat, in its own place or else in another. False if there is none. */
 		private boolean rise() {
-			Optional<Vec3> place = IntStream.range(0, c.krakenTentacles())
-					.mapToObj(i -> placeAt(angle + i * 2 * Math.PI / c.krakenTentacles()))
+			Optional<Vec3> place = IntStream.range(0, c.kraken().tentacles())
+					.mapToObj(i -> placeAt(angle + i * 2 * Math.PI / c.kraken().tentacles()))
 					.flatMap(Optional::stream)
 					.findFirst();
 			if (place.isEmpty()) {
@@ -322,7 +322,7 @@ public final class KrakenAttack implements KrakenVisit {
 		arms.forEach(Arm::tick);
 		double off = centre == null ? 0 : boat.position().subtract(centre).horizontalDistance();
 		int depth = state.phase() == Phase.STIRRING
-				? DeepWater.depthBelow(level, boat.getX(), waterline, boat.getZ(), c.krakenMinDepth()) : 0;
+				? DeepWater.depthBelow(level, boat.getX(), waterline, boat.getZ(), c.kraken().minDepth()) : 0;
 		Phase before = state.phase();
 		state = KrakenEncounter.next(state, !boatLost, !riders.isEmpty(),
 				depth, (int) arms.stream().filter(arm -> !arm.cut).count(), holding(),
@@ -445,7 +445,7 @@ public final class KrakenAttack implements KrakenVisit {
 	static void markThoseWhoSee(ServerLevel level, Stream<KrakenTentacleEntity> risen, HorrorConfig c) {
 		List<KrakenTentacleEntity> tentacles = risen.toList();
 		for (ServerPlayer p : level.players()) {
-			if (!p.isSpectator() && tentacles.stream().anyMatch(tentacle -> p.closerThan(tentacle, c.krakenHorrorDistance())
+			if (!p.isSpectator() && tentacles.stream().anyMatch(tentacle -> p.closerThan(tentacle, c.kraken().horrorDistance())
 					&& p.hasLineOfSight(tentacle))) {
 				SanityTicker.markSeeingHorror(p);
 			}
@@ -468,7 +468,7 @@ public final class KrakenAttack implements KrakenVisit {
 			return Optional.empty();
 		}
 		return arms.stream()
-				.filter(arm -> arm.isUp() && arm.swimmer == null && arm.distanceTo(p) <= c.krakenReach()
+				.filter(arm -> arm.isUp() && arm.swimmer == null && arm.distanceTo(p) <= c.kraken().reach()
 						&& SwimmerAttack.canTake(p, shade, arm.side()))
 				.min(Comparator.comparingDouble(arm -> arm.distanceTo(p)))
 				.map(arm -> arm.swimmer = new SwimmerAttack(p, arm.tentacle, shade, arm.side(), c));
@@ -480,8 +480,8 @@ public final class KrakenAttack implements KrakenVisit {
 	private boolean raiseTentacles() {
 		centre = boat.position();
 		double turn = level.getRandom().nextDouble() * 2 * Math.PI;
-		for (int i = 0; i < c.krakenTentacles(); i++) {
-			double angle = turn + i * 2 * Math.PI / c.krakenTentacles();
+		for (int i = 0; i < c.kraken().tentacles(); i++) {
+			double angle = turn + i * 2 * Math.PI / c.kraken().tentacles();
 			if (placeAt(angle).isPresent()) {
 				Arm arm = new Arm(angle);
 				if (arm.rise()) {
@@ -494,8 +494,8 @@ public final class KrakenAttack implements KrakenVisit {
 
 	/** Where in the ring round the boat a tentacle can come up. Empty if there is no water, or another tentacle. */
 	private Optional<Vec3> placeAt(double angle) {
-		double x = boat.getX() + Math.cos(angle) * c.krakenRingRadius();
-		double z = boat.getZ() + Math.sin(angle) * c.krakenRingRadius();
+		double x = boat.getX() + Math.cos(angle) * c.kraken().ringRadius();
+		double z = boat.getZ() + Math.sin(angle) * c.kraken().ringRadius();
 		OptionalDouble surface = DeepWater.surfaceNear(level, x, waterline, z);
 		if (surface.isEmpty()) {
 			return Optional.empty();

@@ -66,7 +66,7 @@ final class GauntScene {
 		this.helper = helper;
 		this.level = helper.getLevel();
 		this.start = start;
-		this.player = join(start, EldritchHorror.config().gauntPairFromStage());
+		this.player = join(start, EldritchHorror.config().gaunt().pairFromStage());
 	}
 
 	/** Runs the body on open land once that has loaded, and leaves no trace. */

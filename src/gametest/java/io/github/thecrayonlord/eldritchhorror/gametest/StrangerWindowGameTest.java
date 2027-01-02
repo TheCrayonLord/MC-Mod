@@ -177,7 +177,7 @@ public class StrangerWindowGameTest {
 	/** From nearer than it leaves at, it would be gone as soon as it came. */
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void goneWhenThePlayerComesClose(GameTestHelper helper) {
-		int vanish = EldritchHorror.config().strangerWindowVanishDistance();
+		int vanish = EldritchHorror.config().stranger().windowVanishDistance();
 		withHut(helper, hut -> {
 			StrangerPayload seen = hut.appear();
 			hut.scene.moveTo(seen.peek().subtract(0, 0, vanish + 0.1));
@@ -205,7 +205,7 @@ public class StrangerWindowGameTest {
 
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void goneWhenLookedAwayFromAfterBeingSeen(GameTestHelper helper) {
-		int angle = EldritchHorror.config().strangerSeenAngle();
+		int angle = EldritchHorror.config().stranger().seenAngle();
 		withHut(helper, hut -> {
 			hut.appear();
 			for (float yaw : new float[] {180, angle + 2, -angle - 2}) {
@@ -322,7 +322,7 @@ public class StrangerWindowGameTest {
 		BlockState upperHalf = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP);
 		BlockState lowerHalf = Blocks.STONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM);
 		withHut(helper, hut -> {
-			setSanity(hut.scene, EldritchHorror.config().tier2Below() - 1);
+			setSanity(hut.scene, EldritchHorror.config().sanity().tier2Below() - 1);
 			for (BlockState opening : List.of(Blocks.AIR.defaultBlockState(), upperHalf, lowerHalf)) {
 				hut.appear();
 				helper.assertValueEqual(hut.scene.pass(10), List.of(), "sent while the wall above the glass is whole");
@@ -385,7 +385,7 @@ public class StrangerWindowGameTest {
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void lastsNoLongerThanItsLifetime(GameTestHelper helper) {
 		HorrorConfig always = configWith("{\"strangerLeaveChance\": 1}");
-		int lifetime = always.strangerWindowLifetimeSeconds() * TICKS_PER_SECOND;
+		int lifetime = always.stranger().windowLifetimeSeconds() * TICKS_PER_SECOND;
 		withHut(helper, hut -> {
 			hut.appear();
 			helper.assertValueEqual(hut.scene.pass(lifetime - 1, always), List.of(), "sent while it waits");
@@ -400,7 +400,7 @@ public class StrangerWindowGameTest {
 		HorrorConfig c = EldritchHorror.config();
 		withHut(helper, hut -> {
 			BlockPos aboveItsShoulders = hut.outside().above(2);
-			setSanity(hut.scene, c.tier2Below() - 1);
+			setSanity(hut.scene, c.sanity().tier2Below() - 1);
 			StrangerPayload seen = hut.appear();
 			helper.assertValueEqual(StrangerForm.values()[seen.form()], StrangerForm.TALL_PALE, "form");
 			helper.assertFalse(StrangerCover.canSee(hut.scene.player(), seen.peek(), StrangerForm.TALL_PALE.height() - 0.2),
@@ -412,7 +412,7 @@ public class StrangerWindowGameTest {
 			hut.set(aboveItsShoulders, Blocks.GLASS);
 			hut.settleLight();
 			hut.assertNone("in its tall form where there is room for two blocks only");
-			setSanity(hut.scene, c.sanityMax());
+			setSanity(hut.scene, c.sanity().sanityMax());
 			hut.appear();
 		});
 	}
@@ -465,7 +465,7 @@ public class StrangerWindowGameTest {
 			RandomSource seeds = RandomSource.create(1);
 			for (int i = 0; i < 20; i++) {
 				long seed = seeds.nextLong();
-				boolean window = RandomSource.create(seed).nextDouble() < c.strangerWindowChance();
+				boolean window = RandomSource.create(seed).nextDouble() < c.stranger().windowChance();
 				assertFallsDue(hut.scene, c, RandomSource.create(seed), window);
 				outcomes.add(window);
 			}

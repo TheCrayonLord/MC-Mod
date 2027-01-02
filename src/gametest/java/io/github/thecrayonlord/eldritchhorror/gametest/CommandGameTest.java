@@ -148,7 +148,7 @@ public class CommandGameTest {
 	@GameTest
 	public void setStageClearsTheOmen(GameTestHelper helper) {
 		withPlayer(helper, (player, name) -> {
-			int last = EldritchHorror.config().stageThresholds().size() + 1;
+			int last = EldritchHorror.config().nights().stageThresholds().size() + 1;
 			PlayerHorror.set(player, state(5, 1, true, 30));
 			run(helper, "eldritch stage set " + name + " " + last);
 			helper.assertValueEqual(PlayerHorror.get(player), state(5, last, false, 30), "state after stage set");
@@ -160,7 +160,7 @@ public class CommandGameTest {
 	@GameTest
 	public void setSanityStaysInRange(GameTestHelper helper) {
 		withPlayer(helper, (player, name) -> {
-			double max = EldritchHorror.config().sanityMax();
+			double max = EldritchHorror.config().sanity().sanityMax();
 			PlayerHorror.set(player, state(5, 1, true, 30));
 			run(helper, "eldritch sanity set " + name + " 0");
 			helper.assertValueEqual(PlayerHorror.get(player), state(5, 1, true, 0), "state after sanity set");
@@ -182,7 +182,7 @@ public class CommandGameTest {
 			helper.assertTrue(Omens.isActive(player), "omen night");
 			helper.assertValueEqual(PlayerHorror.get(player).stage(), 1, "stage");
 
-			int last = EldritchHorror.config().stageThresholds().size() + 1;
+			int last = EldritchHorror.config().nights().stageThresholds().size() + 1;
 			PlayerHorror.set(player, state(100, last, false, 30));
 			helper.assertValueEqual(run(helper, "eldritch omen " + name),
 					"commands.eldritchhorror.omen.last_stage", "reply at the last stage");
@@ -257,7 +257,7 @@ public class CommandGameTest {
 				helper.assertValueEqual(deepOnes.getKey(), "commands.eldritchhorror.status.deepone", "fourth line");
 				helper.assertValueEqual(deepOnes.getArgs()[1], 2, "grudge");
 				helper.assertValueEqual(deepOnes.getArgs()[2], (int) Math.round(
-						100 * (1 - 2 * EldritchHorror.config().deepOneGrudgeHaste())), "seconds until the next raid");
+						100 * (1 - 2 * EldritchHorror.config().deepOne().grudgeHaste())), "seconds until the next raid");
 
 				TranslatableContents kraken = replies.received.get(i + 4);
 				helper.assertValueEqual(kraken.getKey(), "commands.eldritchhorror.status.kraken", "fifth line");

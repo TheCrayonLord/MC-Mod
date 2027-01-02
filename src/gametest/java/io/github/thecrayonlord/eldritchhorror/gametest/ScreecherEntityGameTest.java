@@ -478,7 +478,7 @@ public class ScreecherEntityGameTest {
 	@GameTest(environment = NIGHT)
 	public void strikesOnlyThroughOpeningsInReach(GameTestHelper helper) {
 		withScreecher(helper, (screecher, player) -> {
-			double reach = EldritchHorror.config().screecherReach() + player.getBbWidth() / 2;
+			double reach = EldritchHorror.config().screecher().reach() + player.getBbWidth() / 2;
 			TestPlayers.moveTo(player, helper.absoluteVec(new Vec3(4.5, FLOOR + 1, 7)));
 			screecher.setPos(player.position().subtract(0, 0, reach - 0.1));
 			helper.assertTrue(screecher.canStrike(player), "the player should be just in reach");
@@ -530,14 +530,14 @@ public class ScreecherEntityGameTest {
 			helper.assertValueEqual(helper.getLevel().getDifficulty(), Difficulty.NORMAL, "difficulty");
 			screecher.doHurtTarget(helper.getLevel(), player);
 			double bare = player.getMaxHealth() - player.getHealth();
-			helper.assertTrue(Math.abs(bare - c.screecherAttackDamage()) < 1e-3, "damage to a bare player: " + bare);
+			helper.assertTrue(Math.abs(bare - c.screecher().attackDamage()) < 1e-3, "damage to a bare player: " + bare);
 
 			armour(helper, player);
 			player.setHealth(player.getMaxHealth());
 			player.damageCooldownTime = 0;
 			screecher.doHurtTarget(helper.getLevel(), player);
 			double armoured = player.getMaxHealth() - player.getHealth();
-			double piercing = c.screecherAttackDamage() * c.screecherArmourPiercingShare();
+			double piercing = c.screecher().attackDamage() * c.screecher().armourPiercingShare();
 			helper.assertTrue(armoured >= piercing, "damage through netherite: " + armoured);
 			helper.assertTrue(armoured < bare - 1, "armour should still be worth wearing: " + armoured);
 		});
@@ -595,7 +595,7 @@ public class ScreecherEntityGameTest {
 
 	private static double drainOverOneSecond(ScreecherEntity screecher, ServerPlayer player) {
 		HorrorConfig c = EldritchHorror.config();
-		PlayerHorror.set(player, PlayerHorror.get(player).withSanity(c.sanityMax() / 2));
+		PlayerHorror.set(player, PlayerHorror.get(player).withSanity(c.sanity().sanityMax() / 2));
 		SanityTicker.tick(player);
 		for (int i = 0; i < 20; i++) {
 			screecher.tick();

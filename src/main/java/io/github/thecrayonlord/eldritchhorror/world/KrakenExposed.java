@@ -22,12 +22,12 @@ public final class KrakenExposed implements KrakenVisit {
 	private KrakenExposed(ServerLevel level, KrakenShade shade, HorrorConfig c) {
 		this.level = level;
 		this.shade = shade;
-		this.ticksLeft = c.krakenExposedSeconds() * TICKS_PER_SECOND;
+		this.ticksLeft = c.krakenFight().exposedSeconds() * TICKS_PER_SECOND;
 	}
 
 	/** Has the body stay with its beak exposed. False if the settings leave that out, and then nothing is done. */
 	static boolean begin(ServerLevel level, KrakenShade shade, HorrorConfig c) {
-		if (c.krakenExposedSeconds() == 0) {
+		if (c.krakenFight().exposedSeconds() == 0) {
 			return false;
 		}
 		shade.expose();

@@ -89,7 +89,7 @@ final class SwimmerTether {
 	 * the way keeps from it: they are bitten where they are.
 	 */
 	boolean isAtTheEnd() {
-		return target != null && way <= c.krakenPullSpeed() * (ticksPulled - NOTICE_TICKS);
+		return target != null && way <= c.kraken().pullSpeed() * (ticksPulled - NOTICE_TICKS);
 	}
 
 	/** Whether they may not have heard yet that they are held. Then they are to be wherever they come to, within reason. */
@@ -111,7 +111,7 @@ final class SwimmerTether {
 			return;
 		}
 		Vec3 left = to.subtract(due);
-		Vec3 step = left.scale(Math.min(1, c.krakenPullSpeed() / Math.max(left.length(), 1e-9)));
+		Vec3 step = left.scale(Math.min(1, c.kraken().pullSpeed() / Math.max(left.length(), 1e-9)));
 		AABB box = size.makeBoundingBox(due);
 		due = due.add(Entity.collideBoundingBox(p, step, box, level, level.getEntityCollisions(p, box.expandTowards(step))));
 	}

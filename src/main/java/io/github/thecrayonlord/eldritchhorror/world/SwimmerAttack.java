@@ -230,7 +230,7 @@ public final class SwimmerAttack implements KrakenVisit {
 			}
 			if (state.bitten()) {
 				shade.bite();
-				swimmer.hurtServer(level, level.damageSources().source(BEAK, tentacle), (float) c.krakenBiteDamage());
+				swimmer.hurtServer(level, level.damageSources().source(BEAK, tentacle), (float) c.kraken().biteDamage());
 			}
 		}
 	}
@@ -270,7 +270,7 @@ public final class SwimmerAttack implements KrakenVisit {
 
 	private boolean isAtBeak() {
 		return state.phase() == Phase.GRIPPING && tether != null
-				&& (tether.isAtTheEnd() || fromBeak() <= c.krakenBiteReach());
+				&& (tether.isAtTheEnd() || fromBeak() <= c.kraken().biteReach());
 	}
 
 	/** How far the nearest part of them is from the middle of the beak. */
@@ -342,12 +342,12 @@ public final class SwimmerAttack implements KrakenVisit {
 		boolean grips = state.phase() == Phase.GRIPPING;
 		tentacle.growFrom(shade.id());
 		tentacle.hold(swimmer, shade.beak(), side,
-				grips ? 1 : (double) state.ticksInPhase() / (c.krakenRiseSeconds() * 20),
+				grips ? 1 : (double) state.ticksInPhase() / (c.kraken().riseSeconds() * 20),
 				grips ? KrakenTentacleEntity.State.GRIPPING : KrakenTentacleEntity.State.RISING);
 		if (!partOfAnother || fromBeak() < OPENS_FROM) {
-			shade.open(grips ? Math.clamp(1 - (fromBeak() - c.krakenBiteReach()) / OPENS_FROM, 0, 1) : 0);
+			shade.open(grips ? Math.clamp(1 - (fromBeak() - c.kraken().biteReach()) / OPENS_FROM, 0, 1) : 0);
 		}
-		tell(new SwimmerHoldPayload(true, endOfTheWay(height, shade), grips ? c.krakenPullSpeed() : 0));
+		tell(new SwimmerHoldPayload(true, endOfTheWay(height, shade), grips ? c.kraken().pullSpeed() : 0));
 	}
 
 	private void tell(SwimmerHoldPayload hold) {

@@ -17,7 +17,7 @@ public final class KrakenRules {
 	 */
 	public static boolean mayCome(boolean inBoat, boolean overworld, boolean oceanBiome, int depthBelow,
 			boolean inGrace, boolean encounterNear, boolean creativeOrSpectator, boolean peaceful, HorrorConfig c) {
-		return inBoat && overworld && oceanBiome && depthBelow >= c.krakenMinDepth()
+		return inBoat && overworld && oceanBiome && depthBelow >= c.kraken().minDepth()
 				&& !inGrace && !encounterNear && !creativeOrSpectator && !peaceful;
 	}
 
@@ -42,7 +42,7 @@ public final class KrakenRules {
 	 * @param eyesBelowSurface how far under the surface their eyes are, in blocks. Less than 0 if they are out of it
 	 */
 	public static double searchRate(double eyesBelowSurface, HorrorConfig c) {
-		double down = (eyesBelowSurface - AT_THE_SURFACE) / (c.krakenSilhouetteDepth() - AT_THE_SURFACE);
-		return c.krakenDeepSwimRate() + (1 - c.krakenDeepSwimRate()) * (1 - Math.clamp(down, 0, 1));
+		double down = (eyesBelowSurface - AT_THE_SURFACE) / (c.kraken().silhouetteDepth() - AT_THE_SURFACE);
+		return c.kraken().deepSwimRate() + (1 - c.kraken().deepSwimRate()) * (1 - Math.clamp(down, 0, 1));
 	}
 }

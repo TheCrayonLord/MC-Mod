@@ -7,10 +7,10 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import java.io.IOException;
-import java.lang.reflect.RecordComponent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.slf4j.LoggerFactory;
@@ -59,13 +59,13 @@ public final class ConfigIO {
 	private static HorrorConfig read(Path file, JsonObject json, Consumer<String> warn) {
 		JsonObject merged = GSON.toJsonTree(HorrorConfig.defaults()).getAsJsonObject();
 		Set<String> bad = new LinkedHashSet<>();
-		for (RecordComponent field : HorrorConfig.class.getRecordComponents()) {
-			String name = field.getName();
+		for (Map.Entry<String, Class<?>> key : SettingsFile.keys().entrySet()) {
+			String name = key.getKey();
 			JsonElement value = json.get(name);
 			if (value == null) {
 				continue;
 			}
-			if (hasType(value, field.getType())) {
+			if (hasType(value, key.getValue())) {
 				merged.add(name, value);
 			} else {
 				bad.add(name);

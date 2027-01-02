@@ -67,13 +67,13 @@ public class StrangerGameTest {
 				StrangerPayload seen = scene.appear();
 				assertHalfHidden(scene, seen, StrangerForm.HAT_AND_COAT);
 				double distance = seen.peek().distanceTo(scene.player().position());
-				helper.assertTrue(distance >= c.strangerMinDistance() && distance <= c.strangerMaxDistance(),
+				helper.assertTrue(distance >= c.stranger().minDistance() && distance <= c.stranger().maxDistance(),
 						"wrong distance: " + distance);
 				helper.assertTrue(seen.peek().y == scene.start().y && seen.hide().y == scene.start().y,
 						"it should stand on the ground");
 				Vec3 toStranger = seen.peek().subtract(scene.player().position()).normalize();
 				helper.assertTrue(Vec3.directionFromRotation(0, seen.yaw()).dot(toStranger) < -0.999, "it should face them");
-				helper.assertValueEqual(seen.slipTicks(), c.strangerSlipTicks(), "ticks the slip takes");
+				helper.assertValueEqual(seen.slipTicks(), c.stranger().slipTicks(), "ticks the slip takes");
 				StrangerDirector.end(scene.player());
 				helper.assertFalse(StrangerDirector.hasSighting(scene.player()), "the sighting should be over");
 				helper.assertValueEqual(actions(TestPlayers.takeStrangersSentTo(scene.player())),
@@ -95,9 +95,9 @@ public class StrangerGameTest {
 			scene.build(Blocks.STONE);
 			scene.player().setYRot(180);
 			assertNone(scene, "with the cover behind the player");
-			scene.moveTo(scene.start().add(0, 0, WALL_DISTANCE - EldritchHorror.config().strangerMinDistance() + 1));
+			scene.moveTo(scene.start().add(0, 0, WALL_DISTANCE - EldritchHorror.config().stranger().minDistance() + 1));
 			assertNone(scene, "with the cover too near");
-			scene.moveTo(scene.start().add(0, 0, WALL_DISTANCE - EldritchHorror.config().strangerMaxDistance()));
+			scene.moveTo(scene.start().add(0, 0, WALL_DISTANCE - EldritchHorror.config().stranger().maxDistance()));
 			assertNone(scene, "with the cover too far away");
 		});
 	}
@@ -145,13 +145,13 @@ public class StrangerGameTest {
 	public void coverMustBeAsTallAsTheForm(GameTestHelper helper) {
 		HorrorConfig c = EldritchHorror.config();
 		withWall(helper, scene -> {
-			setSanity(scene, c.tier2Below() - 1);
+			setSanity(scene, c.sanity().tier2Below() - 1);
 			assertHalfHidden(scene, scene.appear(), StrangerForm.TALL_PALE);
 			scene.topOfWall(Blocks.AIR);
 			helper.assertValueEqual(scene.pass(1), List.of(StrangerPayload.GONE), "sent once the wall is too low");
 			assertNone(scene, "in its tall form behind a wall two blocks high");
 
-			setSanity(scene, c.sanityMax());
+			setSanity(scene, c.sanity().sanityMax());
 			assertHalfHidden(scene, scene.appear(), StrangerForm.HAT_AND_COAT);
 			StrangerDirector.end(scene.player());
 			scene.topOfWall(Blocks.STONE);
@@ -170,9 +170,9 @@ public class StrangerGameTest {
 					.map(BlockPos::immutable).toList();
 			try {
 				roof.forEach(pos -> scene.level().setBlockAndUpdate(pos, Blocks.OAK_LEAVES.defaultBlockState()));
-				setSanity(scene, c.tier2Below() - 1);
+				setSanity(scene, c.sanity().tier2Below() - 1);
 				assertNone(scene, "in its tall form under leaves two blocks up");
-				setSanity(scene, c.sanityMax());
+				setSanity(scene, c.sanity().sanityMax());
 				assertHalfHidden(scene, scene.appear(), StrangerForm.HAT_AND_COAT);
 			} finally {
 				roof.forEach(pos -> scene.level().setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
@@ -199,7 +199,7 @@ public class StrangerGameTest {
 
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void slipsAwayWhenApproached(GameTestHelper helper) {
-		int slipTicks = EldritchHorror.config().strangerSlipTicks();
+		int slipTicks = EldritchHorror.config().stranger().slipTicks();
 		withWall(helper, scene -> {
 			scene.appear();
 			helper.assertValueEqual(scene.pass(100), List.of(), "sent while they keep away");
@@ -214,7 +214,7 @@ public class StrangerGameTest {
 
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void leavesInTheEndIfLeftAlone(GameTestHelper helper) {
-		int lifetime = EldritchHorror.config().strangerLifetimeSeconds() * TICKS_PER_SECOND;
+		int lifetime = EldritchHorror.config().stranger().lifetimeSeconds() * TICKS_PER_SECOND;
 		withWall(helper, scene -> {
 			scene.appear();
 			helper.assertValueEqual(scene.pass(lifetime - 1), List.of(), "sent while it waits");
@@ -282,7 +282,7 @@ public class StrangerGameTest {
 			scene.helper().assertValueEqual(sent, exposed ? List.of(StrangerPayload.SLIP) : List.of(),
 					"sent after " + angle + " degrees");
 			if (exposed) {
-				scene.helper().assertValueEqual(scene.pass(EldritchHorror.config().strangerSlipTicks()),
+				scene.helper().assertValueEqual(scene.pass(EldritchHorror.config().stranger().slipTicks()),
 						List.of(StrangerPayload.GONE), "sent at the end of the slip");
 				return;
 			}
@@ -360,7 +360,7 @@ public class StrangerGameTest {
 			StrangerPayload seen = scene.appear();
 			scene.moveTo(scene.start().add(-25, 0, WALL_DISTANCE + 5));
 			helper.assertTrue(seen.peek().distanceTo(scene.player().position())
-					> EldritchHorror.config().strangerSlipDistance(), "they should not be near");
+					> EldritchHorror.config().stranger().slipDistance(), "they should not be near");
 			helper.assertValueEqual(scene.pass(1), List.of(StrangerPayload.GONE), "sent once they see behind the wall");
 		});
 	}
@@ -396,7 +396,7 @@ public class StrangerGameTest {
 				TestPlayers.takeStrangersSentTo(friend);
 				scene.appear();
 				scene.approach();
-				helper.assertValueEqual(scene.pass(EldritchHorror.config().strangerSlipTicks() + 1),
+				helper.assertValueEqual(scene.pass(EldritchHorror.config().stranger().slipTicks() + 1),
 						List.of(StrangerPayload.SLIP, StrangerPayload.GONE), "sent to the player");
 				helper.assertValueEqual(TestPlayers.takeStrangersSentTo(friend), List.of(), "sent to the one beside them");
 				helper.assertFalse(StrangerDirector.hasSighting(friend), "the one beside them should have no sighting");
@@ -410,7 +410,7 @@ public class StrangerGameTest {
 	public void leavesAPageSometimes(GameTestHelper helper) {
 		HorrorConfig always = configWith("{\"strangerLeaveChance\": 1}");
 		HorrorConfig never = configWith("{\"strangerLeaveChance\": 0}");
-		int untilGone = always.strangerSlipTicks() + 1;
+		int untilGone = always.stranger().slipTicks() + 1;
 		withWall(helper, scene -> {
 			StrangerPayload seen = scene.appear();
 			scene.approach();
@@ -443,7 +443,7 @@ public class StrangerGameTest {
 			scene.build(Blocks.STONE);
 			scene.moveTo(scene.start());
 			scene.appear();
-			scene.pass(always.strangerLifetimeSeconds() * TICKS_PER_SECOND, always);
+			scene.pass(always.stranger().lifetimeSeconds() * TICKS_PER_SECOND, always);
 			helper.assertFalse(StrangerDirector.hasSighting(scene.player()), "its time should be up");
 			helper.assertValueEqual(scene.pages().size(), 0, "pages when its time is up");
 
@@ -504,7 +504,7 @@ public class StrangerGameTest {
 			StrangerDirector.setTicksUntilNext(scene.player(), 2);
 			helper.assertValueEqual(scene.pass(2), List.of(), "sent with no cover about");
 			helper.assertValueEqual(StrangerDirector.ticksUntilNext(scene.player()),
-					c.strangerRetrySeconds() * TICKS_PER_SECOND, "ticks until it tries again");
+					c.stranger().retrySeconds() * TICKS_PER_SECOND, "ticks until it tries again");
 
 			scene.build(Blocks.STONE);
 			StrangerDirector.setTicksUntilNext(scene.player(), 2);
@@ -549,11 +549,11 @@ public class StrangerGameTest {
 	public void formFollowsSanityAndTime(GameTestHelper helper) {
 		HorrorConfig c = EldritchHorror.config();
 		withWall(helper, scene -> {
-			assertForm(scene, NOON, c.sanityMax(), StrangerForm.HAT_AND_COAT);
-			assertForm(scene, NOON, c.tier2Below() - 1, StrangerForm.TALL_PALE);
-			assertForm(scene, DUSK, c.sanityMax(), StrangerForm.ALMOST_VILLAGER);
-			assertForm(scene, DUSK + c.strangerDuskTicks(), c.sanityMax(), StrangerForm.TALL_PALE);
-			assertForm(scene, MIDNIGHT, c.sanityMax(), StrangerForm.TALL_PALE);
+			assertForm(scene, NOON, c.sanity().sanityMax(), StrangerForm.HAT_AND_COAT);
+			assertForm(scene, NOON, c.sanity().tier2Below() - 1, StrangerForm.TALL_PALE);
+			assertForm(scene, DUSK, c.sanity().sanityMax(), StrangerForm.ALMOST_VILLAGER);
+			assertForm(scene, DUSK + c.stranger().duskTicks(), c.sanity().sanityMax(), StrangerForm.TALL_PALE);
+			assertForm(scene, MIDNIGHT, c.sanity().sanityMax(), StrangerForm.TALL_PALE);
 		});
 	}
 
@@ -567,18 +567,18 @@ public class StrangerGameTest {
 
 	@GameTest(environment = ENVIRONMENT, maxTicks = 2000)
 	public void almostAVillagerNearAVillage(GameTestHelper helper) {
-		int distance = EldritchHorror.config().strangerVillageDistance();
+		int distance = EldritchHorror.config().stranger().villageDistance();
 		withWall(helper, scene -> {
 			// Beyond the wall and to the side, so that it is not in the way.
 			BlockPos lectern = BlockPos.containing(scene.start()).offset(20, 0, WALL_DISTANCE + 10);
 			try {
 				scene.level().setBlockAndUpdate(lectern, Blocks.LECTERN.defaultBlockState());
-				assertForm(scene, NOON, EldritchHorror.config().sanityMax(), StrangerForm.HAT_AND_COAT);
+				assertForm(scene, NOON, EldritchHorror.config().sanity().sanityMax(), StrangerForm.HAT_AND_COAT);
 				helper.assertTrue(scene.level().getPoiManager().take(type -> type.is(PoiTypeTags.VILLAGE),
 						(type, pos) -> pos.equals(lectern), lectern, 1).isPresent(), "a villager should be able to claim it");
 				helper.assertTrue(StrangerCover.nearVillage(scene.level(), lectern.offset(distance, 0, 0), distance), "near");
 				helper.assertFalse(StrangerCover.nearVillage(scene.level(), lectern.offset(distance + 1, 0, 0), distance), "far");
-				assertForm(scene, NOON, EldritchHorror.config().sanityMax(), StrangerForm.ALMOST_VILLAGER);
+				assertForm(scene, NOON, EldritchHorror.config().sanity().sanityMax(), StrangerForm.ALMOST_VILLAGER);
 			} finally {
 				scene.level().setBlockAndUpdate(lectern, Blocks.AIR.defaultBlockState());
 			}

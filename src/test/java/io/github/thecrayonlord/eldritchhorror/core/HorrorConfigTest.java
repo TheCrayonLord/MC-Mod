@@ -24,189 +24,189 @@ class HorrorConfigTest {
 	@Test
 	void defaultsMatchSpec() {
 		HorrorConfig c = HorrorConfig.defaults();
-		assertEquals(List.of(5, 10, 20, 35, 50, 75), c.stageThresholds());
-		assertEquals(0.25, c.undergroundWeight());
-		assertEquals(0.25, c.otherDimensionWeight());
-		assertEquals(128, c.groupRadius());
-		assertEquals(32, c.omenRadius());
-		assertEquals(100, c.sanityMax());
-		assertEquals(70, c.tier1Below());
-		assertEquals(40, c.tier2Below());
-		assertEquals(20, c.tier3Below());
-		assertEquals(1.5, c.drainNightOutdoors());
-		assertEquals(1.0, c.drainDarkUnderground());
-		assertEquals(6.0, c.drainSeeingHorror());
-		assertEquals(0.6, c.restoreDaylight());
-		assertEquals(0.5, c.restoreFirelight());
-		assertEquals(35, c.restoreSleep());
-		assertEquals(7, c.darkLightLevel());
-		assertEquals(12, c.fireLightLevel());
-		assertEquals(60, c.falseSoundMinSeconds());
-		assertEquals(180, c.falseSoundMaxSeconds());
-		assertEquals(8, c.falseSoundDistance());
-		assertEquals(240, c.falseScreechMinSeconds());
-		assertEquals(600, c.falseScreechMaxSeconds());
-		assertEquals(48, c.falseScreechDistance());
-		assertEquals(180, c.phantomMinSeconds());
-		assertEquals(480, c.phantomMaxSeconds());
-		assertEquals(16, c.phantomMinDistance());
-		assertEquals(32, c.phantomMaxDistance());
-		assertEquals(6, c.phantomVanishDistance());
-		assertEquals(2, c.phantomStareSeconds());
-		assertEquals(400, c.phantomLifetimeTicks());
-		assertEquals(1, c.screecherFirstVisitMinNights());
-		assertEquals(3, c.screecherFirstVisitMaxNights());
-		assertEquals(8, c.screecherMinNights());
-		assertEquals(15, c.screecherMaxNights());
-		assertEquals(0.5, c.screecherDodgedFactor());
-		assertEquals(3, c.screecherMinNightsFloor());
-		assertEquals(0, c.screecherFirstScreechSeconds());
-		assertEquals(75, c.screecherSecondScreechSeconds());
-		assertEquals(150, c.screecherArrivalSeconds());
-		assertEquals(48, c.screecherSpawnDistance());
-		assertEquals(16, c.screecherSpawnSearchRadius());
-		assertEquals(5, c.screecherSpawnRetries());
-		assertEquals(2, c.screecherSpawnRetrySeconds());
-		assertEquals(64, c.screecherSleepBlockRadius());
-		assertEquals(150, c.screecherDriveOffDamage());
-		assertEquals(0.5, c.screecherAdaptResist());
-		assertEquals(4, c.screecherMaxAdaptations());
-		assertEquals(0.05, c.screecherSpeedPerReturn());
-		assertEquals(0.3, c.screecherMaxSpeedBonus());
-		assertEquals(48, c.screecherSightRange());
-		assertEquals(4.5, c.screecherReach());
-		assertEquals(9.0, c.screecherAttackDamage());
-		assertEquals(0.5, c.screecherArmourPiercingShare());
-		assertEquals(5, c.screecherShieldDisableSeconds());
-		assertEquals(1.0, c.screecherAttackSeconds());
-		assertEquals(0.36, c.screecherBaseSpeed());
-		assertEquals(10, c.screecherLeaveSeconds());
-		assertEquals(1, c.screecherSinewMin());
-		assertEquals(2, c.screecherSinewMax());
-		assertEquals(20, c.strangerMinMinutes());
-		assertEquals(45, c.strangerMaxMinutes());
-		assertEquals(30, c.strangerRetrySeconds());
-		assertEquals(24, c.strangerMinDistance());
-		assertEquals(48, c.strangerMaxDistance());
-		assertEquals(18, c.strangerSlipDistance());
-		assertEquals(8, c.strangerVanishDistance());
-		assertEquals(30, c.strangerSlipTicks());
-		assertEquals(90, c.strangerLifetimeSeconds());
-		assertEquals(70, c.strangerViewAngle());
-		assertEquals(24, c.strangerSearchTries());
-		assertEquals(2, c.strangerLowSanityTier());
-		assertEquals(1200, c.strangerDuskTicks());
-		assertEquals(48, c.strangerVillageDistance());
-		assertEquals(0.5, c.strangerWindowChance());
-		assertEquals(10, c.strangerWindowReach());
-		assertEquals(3, c.strangerWindowVanishDistance());
-		assertEquals(40, c.strangerWindowLifetimeSeconds());
-		assertEquals(15, c.strangerSeenAngle());
-		assertEquals(0.25, c.strangerLeaveChance());
-		assertEquals(3, c.gauntFromStage());
-		assertEquals(240, c.gauntMinSeconds());
-		assertEquals(600, c.gauntMaxSeconds());
-		assertEquals(5, c.gauntPairFromStage());
-		assertEquals(2, c.gauntMaxNearPlayer());
-		assertEquals(48, c.gauntSpawnDistance());
-		assertEquals(24, c.gauntSpawnHeight());
-		assertEquals(30.0, c.gauntHealth());
-		assertEquals(0.5, c.gauntFlySpeed());
-		assertEquals(0.9, c.gauntCarrySpeed());
-		assertEquals(1.5, c.gauntGrabReach());
-		assertEquals(18, c.gauntCarryHeight());
-		assertEquals(120, c.gauntCarryMinDistance());
-		assertEquals(220, c.gauntCarryMaxDistance());
-		assertEquals(3, c.gauntCarryTurnBackFactor());
-		assertEquals(9, c.gauntDropHeight());
-		assertEquals(10.0, c.gauntReleaseDamage());
-		assertEquals(30, c.gauntPatienceSeconds());
-		assertEquals(0, c.gauntHideMin());
-		assertEquals(2, c.gauntHideMax());
-		assertEquals(12, c.gauntLanternRadius());
-		assertEquals(8, c.gauntApproachHeight());
-		assertEquals(16, c.gauntSwoopDistance());
-		assertEquals(12, c.gauntCircleHeight());
-		assertEquals(10, c.gauntCircleRadius());
-		assertEquals(64, c.gauntLeaveDistance());
-		assertEquals(10, c.gauntLeaveSeconds());
-		assertEquals(96, c.gauntCapRadius());
-		assertEquals(8, c.gauntLandingSearch());
-		assertEquals(30, c.gauntGraceSeconds());
-		assertEquals(2, c.deepOneFromStage());
-		assertEquals(4, c.deepOneRaidFromStage());
-		assertEquals(300, c.deepOneMinSeconds());
-		assertEquals(900, c.deepOneMaxSeconds());
-		assertEquals(3, c.deepOneGroupMin());
-		assertEquals(4, c.deepOneGroupMax());
-		assertEquals(6, c.deepOneRaidMin());
-		assertEquals(8, c.deepOneRaidMax());
-		assertEquals(12, c.deepOneMaxNearPlayer());
-		assertEquals(64, c.deepOneCapRadius());
-		assertEquals(20, c.deepOneShoreDistance());
-		assertEquals(20, c.deepOneSpawnMinDistance());
-		assertEquals(40, c.deepOneSpawnMaxDistance());
-		assertEquals(200, c.deepOneMinWaterSize());
-		assertEquals(5, c.deepOneMinWaterWidth());
-		assertEquals(24, c.deepOneLandRange());
-		assertEquals(24.0, c.deepOneHealth());
-		assertEquals(5.0, c.deepOneDamage());
-		assertEquals(0.23, c.deepOneLandSpeed());
-		assertEquals(1.6, c.deepOneSwimSpeed());
-		assertEquals(32, c.deepOneFollowRange());
-		assertEquals(0.5, c.deepOnePull());
-		assertEquals(4, c.deepOneAirDrainSeconds());
-		assertEquals(0, c.deepOneScaleMin());
-		assertEquals(2, c.deepOneScaleMax());
-		assertEquals(0.05, c.deepOneIdolChance());
-		assertEquals(1, c.deepOneGrudgePerKill());
-		assertEquals(4, c.deepOneGrudgeMax());
-		assertEquals(0.15, c.deepOneGrudgeHaste());
-		assertEquals(16, c.deepOneHorrorDistance());
-		assertEquals(30, c.deepOnePatienceSeconds());
-		assertEquals(10, c.deepOneRetrySeconds());
-		assertEquals(240, c.krakenMinSeconds());
-		assertEquals(900, c.krakenMaxSeconds());
-		assertEquals(20, c.krakenMinDepth());
-		assertEquals(8, c.krakenStirSeconds());
-		assertEquals(0.4, c.krakenSlowFactor());
-		assertEquals(4, c.krakenTentacles());
-		assertEquals(4.0, c.krakenRingRadius());
-		assertEquals(2, c.krakenRiseSeconds());
-		assertEquals(3, c.krakenGripSeconds());
-		assertEquals(6.0, c.krakenReach());
-		assertEquals(16.0, c.krakenTentacleHealth());
-		assertEquals(14, c.krakenCrushSeconds());
-		assertEquals(24, c.krakenEscapeDistance());
-		assertEquals(900, c.krakenGraceSeconds());
-		assertEquals(8, c.krakenShadowDepth());
-		assertEquals(0, c.krakenTendonMin());
-		assertEquals(1, c.krakenTendonMax());
-		assertEquals(24, c.krakenHorrorDistance());
-		assertEquals(64, c.krakenSeparation());
-		assertEquals(10, c.krakenLoseSeconds());
-		assertEquals(20, c.krakenSwimMinSeconds());
-		assertEquals(60, c.krakenSwimMaxSeconds());
-		assertEquals(0.25, c.krakenPullSpeed());
-		assertEquals(14, c.krakenBeakDepth());
-		assertEquals(1.5, c.krakenBiteReach());
-		assertEquals(1.0, c.krakenBiteSeconds());
-		assertEquals(6.0, c.krakenBiteDamage());
-		assertEquals(28.0, c.krakenSwimTentacleHealth());
-		assertEquals(0.1, c.krakenDeepSwimRate());
-		assertEquals(24, c.krakenSilhouetteDepth());
-		assertEquals(6, c.wardingFloatRadius());
-		assertEquals(20, c.wardingFloatMinutes());
-		assertEquals(430, c.krakenHealth());
-		assertEquals(0.15, c.krakenGuardedFactor());
-		assertEquals(20, c.krakenExposedSeconds());
-		assertEquals(2, c.krakenInkMin());
-		assertEquals(4, c.krakenInkMax());
-		assertEquals(4, c.krakenKillTendonMin());
-		assertEquals(8, c.krakenKillTendonMax());
-		assertEquals(100, c.krakenKillExperience());
-		assertEquals(64, c.krakenKillRadius());
-		assertEquals(5, c.krakenKillQuietDays());
+		assertEquals(List.of(5, 10, 20, 35, 50, 75), c.nights().stageThresholds());
+		assertEquals(0.25, c.nights().undergroundWeight());
+		assertEquals(0.25, c.nights().otherDimensionWeight());
+		assertEquals(128, c.nights().groupRadius());
+		assertEquals(32, c.nights().omenRadius());
+		assertEquals(100, c.sanity().sanityMax());
+		assertEquals(70, c.sanity().tier1Below());
+		assertEquals(40, c.sanity().tier2Below());
+		assertEquals(20, c.sanity().tier3Below());
+		assertEquals(1.5, c.sanity().drainNightOutdoors());
+		assertEquals(1.0, c.sanity().drainDarkUnderground());
+		assertEquals(6.0, c.sanity().drainSeeingHorror());
+		assertEquals(0.6, c.sanity().restoreDaylight());
+		assertEquals(0.5, c.sanity().restoreFirelight());
+		assertEquals(35, c.sanity().restoreSleep());
+		assertEquals(7, c.sanity().darkLightLevel());
+		assertEquals(12, c.sanity().fireLightLevel());
+		assertEquals(60, c.falseSenses().falseSoundMinSeconds());
+		assertEquals(180, c.falseSenses().falseSoundMaxSeconds());
+		assertEquals(8, c.falseSenses().falseSoundDistance());
+		assertEquals(240, c.falseSenses().falseScreechMinSeconds());
+		assertEquals(600, c.falseSenses().falseScreechMaxSeconds());
+		assertEquals(48, c.falseSenses().falseScreechDistance());
+		assertEquals(180, c.falseSenses().phantomMinSeconds());
+		assertEquals(480, c.falseSenses().phantomMaxSeconds());
+		assertEquals(16, c.falseSenses().phantomMinDistance());
+		assertEquals(32, c.falseSenses().phantomMaxDistance());
+		assertEquals(6, c.falseSenses().phantomVanishDistance());
+		assertEquals(2, c.falseSenses().phantomStareSeconds());
+		assertEquals(400, c.falseSenses().phantomLifetimeTicks());
+		assertEquals(1, c.screecher().firstVisitMinNights());
+		assertEquals(3, c.screecher().firstVisitMaxNights());
+		assertEquals(8, c.screecher().minNights());
+		assertEquals(15, c.screecher().maxNights());
+		assertEquals(0.5, c.screecher().dodgedFactor());
+		assertEquals(3, c.screecher().minNightsFloor());
+		assertEquals(0, c.screecher().firstScreechSeconds());
+		assertEquals(75, c.screecher().secondScreechSeconds());
+		assertEquals(150, c.screecher().arrivalSeconds());
+		assertEquals(48, c.screecher().spawnDistance());
+		assertEquals(16, c.screecher().spawnSearchRadius());
+		assertEquals(5, c.screecher().spawnRetries());
+		assertEquals(2, c.screecher().spawnRetrySeconds());
+		assertEquals(64, c.screecher().sleepBlockRadius());
+		assertEquals(150, c.screecher().driveOffDamage());
+		assertEquals(0.5, c.screecher().adaptResist());
+		assertEquals(4, c.screecher().maxAdaptations());
+		assertEquals(0.05, c.screecher().speedPerReturn());
+		assertEquals(0.3, c.screecher().maxSpeedBonus());
+		assertEquals(48, c.screecher().sightRange());
+		assertEquals(4.5, c.screecher().reach());
+		assertEquals(9.0, c.screecher().attackDamage());
+		assertEquals(0.5, c.screecher().armourPiercingShare());
+		assertEquals(5, c.screecher().shieldDisableSeconds());
+		assertEquals(1.0, c.screecher().attackSeconds());
+		assertEquals(0.36, c.screecher().baseSpeed());
+		assertEquals(10, c.screecher().leaveSeconds());
+		assertEquals(1, c.screecher().sinewMin());
+		assertEquals(2, c.screecher().sinewMax());
+		assertEquals(20, c.stranger().minMinutes());
+		assertEquals(45, c.stranger().maxMinutes());
+		assertEquals(30, c.stranger().retrySeconds());
+		assertEquals(24, c.stranger().minDistance());
+		assertEquals(48, c.stranger().maxDistance());
+		assertEquals(18, c.stranger().slipDistance());
+		assertEquals(8, c.stranger().vanishDistance());
+		assertEquals(30, c.stranger().slipTicks());
+		assertEquals(90, c.stranger().lifetimeSeconds());
+		assertEquals(70, c.stranger().viewAngle());
+		assertEquals(24, c.stranger().searchTries());
+		assertEquals(2, c.stranger().lowSanityTier());
+		assertEquals(1200, c.stranger().duskTicks());
+		assertEquals(48, c.stranger().villageDistance());
+		assertEquals(0.5, c.stranger().windowChance());
+		assertEquals(10, c.stranger().windowReach());
+		assertEquals(3, c.stranger().windowVanishDistance());
+		assertEquals(40, c.stranger().windowLifetimeSeconds());
+		assertEquals(15, c.stranger().seenAngle());
+		assertEquals(0.25, c.stranger().leaveChance());
+		assertEquals(3, c.gaunt().fromStage());
+		assertEquals(240, c.gaunt().minSeconds());
+		assertEquals(600, c.gaunt().maxSeconds());
+		assertEquals(5, c.gaunt().pairFromStage());
+		assertEquals(2, c.gaunt().maxNearPlayer());
+		assertEquals(48, c.gaunt().spawnDistance());
+		assertEquals(24, c.gaunt().spawnHeight());
+		assertEquals(30.0, c.gaunt().health());
+		assertEquals(0.5, c.gaunt().flySpeed());
+		assertEquals(0.9, c.gaunt().carrySpeed());
+		assertEquals(1.5, c.gaunt().grabReach());
+		assertEquals(18, c.gaunt().carryHeight());
+		assertEquals(120, c.gaunt().carryMinDistance());
+		assertEquals(220, c.gaunt().carryMaxDistance());
+		assertEquals(3, c.gaunt().carryTurnBackFactor());
+		assertEquals(9, c.gaunt().dropHeight());
+		assertEquals(10.0, c.gaunt().releaseDamage());
+		assertEquals(30, c.gaunt().patienceSeconds());
+		assertEquals(0, c.gaunt().hideMin());
+		assertEquals(2, c.gaunt().hideMax());
+		assertEquals(12, c.gaunt().lanternRadius());
+		assertEquals(8, c.gaunt().approachHeight());
+		assertEquals(16, c.gaunt().swoopDistance());
+		assertEquals(12, c.gaunt().circleHeight());
+		assertEquals(10, c.gaunt().circleRadius());
+		assertEquals(64, c.gaunt().leaveDistance());
+		assertEquals(10, c.gaunt().leaveSeconds());
+		assertEquals(96, c.gaunt().capRadius());
+		assertEquals(8, c.gaunt().landingSearch());
+		assertEquals(30, c.gaunt().graceSeconds());
+		assertEquals(2, c.deepOne().fromStage());
+		assertEquals(4, c.deepOne().raidFromStage());
+		assertEquals(300, c.deepOne().minSeconds());
+		assertEquals(900, c.deepOne().maxSeconds());
+		assertEquals(3, c.deepOne().groupMin());
+		assertEquals(4, c.deepOne().groupMax());
+		assertEquals(6, c.deepOne().raidMin());
+		assertEquals(8, c.deepOne().raidMax());
+		assertEquals(12, c.deepOne().maxNearPlayer());
+		assertEquals(64, c.deepOne().capRadius());
+		assertEquals(20, c.deepOne().shoreDistance());
+		assertEquals(20, c.deepOne().spawnMinDistance());
+		assertEquals(40, c.deepOne().spawnMaxDistance());
+		assertEquals(200, c.deepOne().minWaterSize());
+		assertEquals(5, c.deepOne().minWaterWidth());
+		assertEquals(24, c.deepOne().landRange());
+		assertEquals(24.0, c.deepOne().health());
+		assertEquals(5.0, c.deepOne().damage());
+		assertEquals(0.23, c.deepOne().landSpeed());
+		assertEquals(1.6, c.deepOne().swimSpeed());
+		assertEquals(32, c.deepOne().followRange());
+		assertEquals(0.5, c.deepOne().pull());
+		assertEquals(4, c.deepOne().airDrainSeconds());
+		assertEquals(0, c.deepOne().scaleMin());
+		assertEquals(2, c.deepOne().scaleMax());
+		assertEquals(0.05, c.deepOne().idolChance());
+		assertEquals(1, c.deepOne().grudgePerKill());
+		assertEquals(4, c.deepOne().grudgeMax());
+		assertEquals(0.15, c.deepOne().grudgeHaste());
+		assertEquals(16, c.deepOne().horrorDistance());
+		assertEquals(30, c.deepOne().patienceSeconds());
+		assertEquals(10, c.deepOne().retrySeconds());
+		assertEquals(240, c.kraken().minSeconds());
+		assertEquals(900, c.kraken().maxSeconds());
+		assertEquals(20, c.kraken().minDepth());
+		assertEquals(8, c.kraken().stirSeconds());
+		assertEquals(0.4, c.kraken().slowFactor());
+		assertEquals(4, c.kraken().tentacles());
+		assertEquals(4.0, c.kraken().ringRadius());
+		assertEquals(2, c.kraken().riseSeconds());
+		assertEquals(3, c.kraken().gripSeconds());
+		assertEquals(6.0, c.kraken().reach());
+		assertEquals(16.0, c.kraken().tentacleHealth());
+		assertEquals(14, c.kraken().crushSeconds());
+		assertEquals(24, c.kraken().escapeDistance());
+		assertEquals(900, c.kraken().graceSeconds());
+		assertEquals(8, c.kraken().shadowDepth());
+		assertEquals(0, c.kraken().tendonMin());
+		assertEquals(1, c.kraken().tendonMax());
+		assertEquals(24, c.kraken().horrorDistance());
+		assertEquals(64, c.kraken().separation());
+		assertEquals(10, c.kraken().loseSeconds());
+		assertEquals(20, c.kraken().swimMinSeconds());
+		assertEquals(60, c.kraken().swimMaxSeconds());
+		assertEquals(0.25, c.kraken().pullSpeed());
+		assertEquals(14, c.kraken().beakDepth());
+		assertEquals(1.5, c.kraken().biteReach());
+		assertEquals(1.0, c.kraken().biteSeconds());
+		assertEquals(6.0, c.kraken().biteDamage());
+		assertEquals(28.0, c.kraken().swimTentacleHealth());
+		assertEquals(0.1, c.kraken().deepSwimRate());
+		assertEquals(24, c.kraken().silhouetteDepth());
+		assertEquals(6, c.wardingFloat().radius());
+		assertEquals(20, c.wardingFloat().minutes());
+		assertEquals(430, c.krakenFight().health());
+		assertEquals(0.15, c.krakenFight().guardedFactor());
+		assertEquals(20, c.krakenFight().exposedSeconds());
+		assertEquals(2, c.krakenFight().inkMin());
+		assertEquals(4, c.krakenFight().inkMax());
+		assertEquals(4, c.krakenFight().killTendonMin());
+		assertEquals(8, c.krakenFight().killTendonMax());
+		assertEquals(100, c.krakenFight().killExperience());
+		assertEquals(64, c.krakenFight().killRadius());
+		assertEquals(5, c.krakenFight().killQuietDays());
 	}
 
 	@Test
@@ -217,42 +217,42 @@ class HorrorConfigTest {
 	@Test
 	void sanitizedKeepsGoodValues() {
 		HorrorConfig c = sanitizedWith("{\"groupRadius\": 64, \"restoreSleep\": 0, \"stageThresholds\": [1,2,3,4,5,6]}");
-		assertEquals(64, c.groupRadius());
-		assertEquals(0, c.restoreSleep());
-		assertEquals(List.of(1, 2, 3, 4, 5, 6), c.stageThresholds());
+		assertEquals(64, c.nights().groupRadius());
+		assertEquals(0, c.sanity().restoreSleep());
+		assertEquals(List.of(1, 2, 3, 4, 5, 6), c.nights().stageThresholds());
 	}
 
 	@Test
 	void sanitizedReplacesBadValues() {
-		assertEquals(128, sanitizedWith("{\"groupRadius\": -5}").groupRadius());
-		assertEquals(32, sanitizedWith("{\"omenRadius\": 0}").omenRadius());
-		assertEquals(100, sanitizedWith("{\"sanityMax\": 0}").sanityMax());
-		assertEquals(1.5, sanitizedWith("{\"drainNightOutdoors\": -1}").drainNightOutdoors());
-		assertEquals(7, sanitizedWith("{\"darkLightLevel\": 16}").darkLightLevel());
-		assertEquals(60, sanitizedWith("{\"falseSoundMinSeconds\": 0}").falseSoundMinSeconds());
-		assertEquals(8, sanitizedWith("{\"falseSoundDistance\": 0}").falseSoundDistance());
-		assertEquals(600, sanitizedWith("{\"falseScreechMaxSeconds\": -1}").falseScreechMaxSeconds());
-		assertEquals(48, sanitizedWith("{\"falseScreechDistance\": -48}").falseScreechDistance());
-		assertEquals(2, sanitizedWith("{\"phantomStareSeconds\": 0}").phantomStareSeconds());
-		assertEquals(400, sanitizedWith("{\"phantomLifetimeTicks\": -1}").phantomLifetimeTicks());
-		assertEquals(0.5, sanitizedWith("{\"screecherAdaptResist\": 1.5}").screecherAdaptResist());
-		assertEquals(0.5, sanitizedWith("{\"screecherDodgedFactor\": 0}").screecherDodgedFactor());
-		assertEquals(150, sanitizedWith("{\"screecherDriveOffDamage\": 1e999}").screecherDriveOffDamage());
-		assertEquals(5, sanitizedWith("{\"screecherSpawnRetries\": -1}").screecherSpawnRetries());
-		assertEquals(2, sanitizedWith("{\"screecherSpawnRetrySeconds\": 0}").screecherSpawnRetrySeconds());
-		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 0}").screecherReach());
-		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 16.5}").screecherReach());
-		assertEquals(16, sanitizedWith("{\"screecherReach\": 16}").screecherReach());
-		assertEquals(9.0, sanitizedWith("{\"screecherAttackDamage\": -1}").screecherAttackDamage());
-		assertEquals(0.5, sanitizedWith("{\"screecherArmourPiercingShare\": 1.1}").screecherArmourPiercingShare());
-		assertEquals(0.5, sanitizedWith("{\"screecherArmourPiercingShare\": -0.1}").screecherArmourPiercingShare());
-		assertEquals(0, sanitizedWith("{\"screecherArmourPiercingShare\": 0}").screecherArmourPiercingShare());
-		assertEquals(1, sanitizedWith("{\"screecherArmourPiercingShare\": 1}").screecherArmourPiercingShare());
-		assertEquals(5, sanitizedWith("{\"screecherShieldDisableSeconds\": -1}").screecherShieldDisableSeconds());
-		assertEquals(0, sanitizedWith("{\"screecherShieldDisableSeconds\": 0}").screecherShieldDisableSeconds());
-		assertEquals(1.0, sanitizedWith("{\"screecherAttackSeconds\": 0}").screecherAttackSeconds());
-		assertEquals(0.36, sanitizedWith("{\"screecherBaseSpeed\": 1e999}").screecherBaseSpeed());
-		assertEquals(10, sanitizedWith("{\"screecherLeaveSeconds\": 0}").screecherLeaveSeconds());
+		assertEquals(128, sanitizedWith("{\"groupRadius\": -5}").nights().groupRadius());
+		assertEquals(32, sanitizedWith("{\"omenRadius\": 0}").nights().omenRadius());
+		assertEquals(100, sanitizedWith("{\"sanityMax\": 0}").sanity().sanityMax());
+		assertEquals(1.5, sanitizedWith("{\"drainNightOutdoors\": -1}").sanity().drainNightOutdoors());
+		assertEquals(7, sanitizedWith("{\"darkLightLevel\": 16}").sanity().darkLightLevel());
+		assertEquals(60, sanitizedWith("{\"falseSoundMinSeconds\": 0}").falseSenses().falseSoundMinSeconds());
+		assertEquals(8, sanitizedWith("{\"falseSoundDistance\": 0}").falseSenses().falseSoundDistance());
+		assertEquals(600, sanitizedWith("{\"falseScreechMaxSeconds\": -1}").falseSenses().falseScreechMaxSeconds());
+		assertEquals(48, sanitizedWith("{\"falseScreechDistance\": -48}").falseSenses().falseScreechDistance());
+		assertEquals(2, sanitizedWith("{\"phantomStareSeconds\": 0}").falseSenses().phantomStareSeconds());
+		assertEquals(400, sanitizedWith("{\"phantomLifetimeTicks\": -1}").falseSenses().phantomLifetimeTicks());
+		assertEquals(0.5, sanitizedWith("{\"screecherAdaptResist\": 1.5}").screecher().adaptResist());
+		assertEquals(0.5, sanitizedWith("{\"screecherDodgedFactor\": 0}").screecher().dodgedFactor());
+		assertEquals(150, sanitizedWith("{\"screecherDriveOffDamage\": 1e999}").screecher().driveOffDamage());
+		assertEquals(5, sanitizedWith("{\"screecherSpawnRetries\": -1}").screecher().spawnRetries());
+		assertEquals(2, sanitizedWith("{\"screecherSpawnRetrySeconds\": 0}").screecher().spawnRetrySeconds());
+		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 0}").screecher().reach());
+		assertEquals(4.5, sanitizedWith("{\"screecherReach\": 16.5}").screecher().reach());
+		assertEquals(16, sanitizedWith("{\"screecherReach\": 16}").screecher().reach());
+		assertEquals(9.0, sanitizedWith("{\"screecherAttackDamage\": -1}").screecher().attackDamage());
+		assertEquals(0.5, sanitizedWith("{\"screecherArmourPiercingShare\": 1.1}").screecher().armourPiercingShare());
+		assertEquals(0.5, sanitizedWith("{\"screecherArmourPiercingShare\": -0.1}").screecher().armourPiercingShare());
+		assertEquals(0, sanitizedWith("{\"screecherArmourPiercingShare\": 0}").screecher().armourPiercingShare());
+		assertEquals(1, sanitizedWith("{\"screecherArmourPiercingShare\": 1}").screecher().armourPiercingShare());
+		assertEquals(5, sanitizedWith("{\"screecherShieldDisableSeconds\": -1}").screecher().shieldDisableSeconds());
+		assertEquals(0, sanitizedWith("{\"screecherShieldDisableSeconds\": 0}").screecher().shieldDisableSeconds());
+		assertEquals(1.0, sanitizedWith("{\"screecherAttackSeconds\": 0}").screecher().attackSeconds());
+		assertEquals(0.36, sanitizedWith("{\"screecherBaseSpeed\": 1e999}").screecher().baseSpeed());
+		assertEquals(10, sanitizedWith("{\"screecherLeaveSeconds\": 0}").screecher().leaveSeconds());
 	}
 
 	/** The smaller of each pair needs no limit of its own, as it may not be above the larger. */
@@ -304,19 +304,19 @@ class HorrorConfigTest {
 
 	@Test
 	void sanitizedReplacesBadStageThresholds() {
-		List<Integer> defaults = HorrorConfig.defaults().stageThresholds();
+		List<Integer> defaults = HorrorConfig.defaults().nights().stageThresholds();
 		for (String bad : List.of("[5,10,10,35,50,75]", "[10,5,20,35,50,75]", "[0,10,20,35,50,75]",
 				"[5,10,20]", "[5,null,20,35,50,75]", "null")) {
-			assertEquals(defaults, sanitizedWith("{\"stageThresholds\": " + bad + "}").stageThresholds(), bad);
+			assertEquals(defaults, sanitizedWith("{\"stageThresholds\": " + bad + "}").nights().stageThresholds(), bad);
 		}
 	}
 
 	@Test
 	void sanitizedResetsBothNightLimitsWhenCrossed() {
 		HorrorConfig c = sanitizedWith("{\"screecherMinNights\": 20, \"screecherMaxNights\": 12, \"groupRadius\": 64}");
-		assertEquals(8, c.screecherMinNights());
-		assertEquals(15, c.screecherMaxNights());
-		assertEquals(64, c.groupRadius());
+		assertEquals(8, c.screecher().minNights());
+		assertEquals(15, c.screecher().maxNights());
+		assertEquals(64, c.nights().groupRadius());
 	}
 
 	@Test
@@ -327,8 +327,8 @@ class HorrorConfigTest {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		HorrorConfig late = sanitizedWith("{\"screecherFirstVisitMinNights\": 20, \"screecherFirstVisitMaxNights\": 20}");
-		assertEquals(20, late.screecherFirstVisitMinNights());
-		assertEquals(20, late.screecherFirstVisitMaxNights());
+		assertEquals(20, late.screecher().firstVisitMinNights());
+		assertEquals(20, late.screecher().firstVisitMaxNights());
 	}
 
 	@Test
@@ -338,8 +338,8 @@ class HorrorConfigTest {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		HorrorConfig together = sanitizedWith("{\"falseSoundMinSeconds\": 90, \"falseSoundMaxSeconds\": 90}");
-		assertEquals(90, together.falseSoundMinSeconds());
-		assertEquals(90, together.falseSoundMaxSeconds());
+		assertEquals(90, together.falseSenses().falseSoundMinSeconds());
+		assertEquals(90, together.falseSenses().falseSoundMaxSeconds());
 	}
 
 	@Test
@@ -349,8 +349,8 @@ class HorrorConfigTest {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		HorrorConfig together = sanitizedWith("{\"phantomMinSeconds\": 200, \"phantomMaxSeconds\": 200}");
-		assertEquals(200, together.phantomMinSeconds());
-		assertEquals(200, together.phantomMaxSeconds());
+		assertEquals(200, together.falseSenses().phantomMinSeconds());
+		assertEquals(200, together.falseSenses().phantomMaxSeconds());
 	}
 
 	@Test
@@ -362,9 +362,9 @@ class HorrorConfigTest {
 		}
 		HorrorConfig close = sanitizedWith(
 				"{\"phantomVanishDistance\": 1, \"phantomMinDistance\": 2, \"phantomMaxDistance\": 3}");
-		assertEquals(1, close.phantomVanishDistance());
-		assertEquals(2, close.phantomMinDistance());
-		assertEquals(3, close.phantomMaxDistance());
+		assertEquals(1, close.falseSenses().phantomVanishDistance());
+		assertEquals(2, close.falseSenses().phantomMinDistance());
+		assertEquals(3, close.falseSenses().phantomMaxDistance());
 	}
 
 	@Test
@@ -383,7 +383,7 @@ class HorrorConfigTest {
 		}
 		HorrorConfig together = sanitizedWith("{\"screecherFirstScreechSeconds\": 10, "
 				+ "\"screecherSecondScreechSeconds\": 10, \"screecherArrivalSeconds\": 10}");
-		assertEquals(10, together.screecherArrivalSeconds());
+		assertEquals(10, together.screecher().arrivalSeconds());
 	}
 
 	@Test
@@ -393,7 +393,7 @@ class HorrorConfigTest {
 				"{\"screecherMinNightsFloor\": 10, \"screecherMinNights\": 20, \"screecherMaxNights\": 12}")) {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
-		assertEquals(8, sanitizedWith("{\"screecherMinNightsFloor\": 8}").screecherMinNightsFloor());
+		assertEquals(8, sanitizedWith("{\"screecherMinNightsFloor\": 8}").screecher().minNightsFloor());
 	}
 
 	@Test
@@ -403,8 +403,8 @@ class HorrorConfigTest {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		HorrorConfig exact = sanitizedWith("{\"screecherSpawnDistance\": 1, \"screecherSpawnSearchRadius\": 0}");
-		assertEquals(1, exact.screecherSpawnDistance());
-		assertEquals(0, exact.screecherSpawnSearchRadius());
+		assertEquals(1, exact.screecher().spawnDistance());
+		assertEquals(0, exact.screecher().spawnSearchRadius());
 	}
 
 	@Test
@@ -414,8 +414,8 @@ class HorrorConfigTest {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		HorrorConfig none = sanitizedWith("{\"screecherSinewMin\": 0, \"screecherSinewMax\": 0}");
-		assertEquals(0, none.screecherSinewMin());
-		assertEquals(0, none.screecherSinewMax());
+		assertEquals(0, none.screecher().sinewMin());
+		assertEquals(0, none.screecher().sinewMax());
 	}
 
 	@ParameterizedTest
@@ -443,16 +443,16 @@ class HorrorConfigTest {
 	@Test
 	void sanitizedLimitsTheStrangersSmallerValues() {
 		assertEquals(600, sanitizedWith("{\"strangerMinMinutes\": 600, \"strangerMaxMinutes\": 600}")
-				.strangerMinMinutes());
+				.stranger().minMinutes());
 		assertEquals(HorrorConfig.defaults(),
 				sanitizedWith("{\"strangerMinMinutes\": 601, \"strangerMaxMinutes\": 601}"));
 		assertEquals(96, sanitizedWith("{\"strangerMinDistance\": 96, \"strangerMaxDistance\": 98}")
-				.strangerMinDistance());
+				.stranger().minDistance());
 		assertEquals(24, sanitizedWith("{\"strangerMinDistance\": 97, \"strangerMaxDistance\": 128}")
-				.strangerMinDistance());
-		assertEquals(24, sanitizedWith("{\"strangerSlipDistance\": 24}").strangerSlipDistance());
-		assertEquals(18, sanitizedWith("{\"strangerVanishDistance\": 18}").strangerVanishDistance());
-		assertEquals(10, sanitizedWith("{\"strangerWindowVanishDistance\": 10}").strangerWindowVanishDistance());
+				.stranger().minDistance());
+		assertEquals(24, sanitizedWith("{\"strangerSlipDistance\": 24}").stranger().slipDistance());
+		assertEquals(18, sanitizedWith("{\"strangerVanishDistance\": 18}").stranger().vanishDistance());
+		assertEquals(10, sanitizedWith("{\"strangerWindowVanishDistance\": 10}").stranger().windowVanishDistance());
 	}
 
 	@Test
@@ -468,8 +468,8 @@ class HorrorConfigTest {
 		}
 		// With less than two blocks between them there is no room for a place to stand.
 		HorrorConfig narrow = sanitizedWith("{\"strangerMaxDistance\": 26}");
-		assertEquals(24, narrow.strangerMinDistance());
-		assertEquals(26, narrow.strangerMaxDistance());
+		assertEquals(24, narrow.stranger().minDistance());
+		assertEquals(26, narrow.stranger().maxDistance());
 	}
 
 	@ParameterizedTest
@@ -499,19 +499,19 @@ class HorrorConfigTest {
 	/** These may not be above the other half of their pair either, so that has to be raised to test their limit. */
 	@Test
 	void sanitizedLimitsTheGauntsSmallerValues() {
-		assertEquals(7200, sanitizedWith("{\"gauntMinSeconds\": 7200, \"gauntMaxSeconds\": 7200}").gauntMinSeconds());
+		assertEquals(7200, sanitizedWith("{\"gauntMinSeconds\": 7200, \"gauntMaxSeconds\": 7200}").gaunt().minSeconds());
 		assertEquals(HorrorConfig.defaults(),
 				sanitizedWith("{\"gauntMinSeconds\": 7201, \"gauntMaxSeconds\": 7201}"));
 		assertEquals(1000, sanitizedWith("{\"gauntCarryMinDistance\": 1000, \"gauntCarryMaxDistance\": 1000}")
-				.gauntCarryMinDistance());
+				.gaunt().carryMinDistance());
 		assertEquals(HorrorConfig.defaults(),
 				sanitizedWith("{\"gauntCarryMinDistance\": 1001, \"gauntCarryMaxDistance\": 1001}"));
-		assertEquals(64, sanitizedWith("{\"gauntHideMin\": 64, \"gauntHideMax\": 64}").gauntHideMin());
+		assertEquals(64, sanitizedWith("{\"gauntHideMin\": 64, \"gauntHideMax\": 64}").gaunt().hideMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"gauntHideMin\": 65, \"gauntHideMax\": 65}"));
-		assertEquals(19, sanitizedWith("{\"gauntDropHeight\": 19, \"gauntCarryHeight\": 20}").gauntDropHeight());
+		assertEquals(19, sanitizedWith("{\"gauntDropHeight\": 19, \"gauntCarryHeight\": 20}").gaunt().dropHeight());
 		HorrorConfig tooHigh = sanitizedWith("{\"gauntDropHeight\": 20, \"gauntCarryHeight\": 20}");
-		assertEquals(9, tooHigh.gauntDropHeight());
-		assertEquals(20, tooHigh.gauntCarryHeight());
+		assertEquals(9, tooHigh.gaunt().dropHeight());
+		assertEquals(20, tooHigh.gaunt().carryHeight());
 	}
 
 	@Test
@@ -522,8 +522,8 @@ class HorrorConfigTest {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
 		HorrorConfig close = sanitizedWith("{\"gauntDropHeight\": 5, \"gauntCarryHeight\": 6}");
-		assertEquals(5, close.gauntDropHeight());
-		assertEquals(6, close.gauntCarryHeight());
+		assertEquals(5, close.gaunt().dropHeight());
+		assertEquals(6, close.gaunt().carryHeight());
 	}
 
 	@ParameterizedTest
@@ -556,31 +556,31 @@ class HorrorConfigTest {
 	@Test
 	void sanitizedLimitsTheDeepOnesSmallerValues() {
 		assertEquals(7200, sanitizedWith("{\"deepOneMinSeconds\": 7200, \"deepOneMaxSeconds\": 7200}")
-				.deepOneMinSeconds());
+				.deepOne().minSeconds());
 		assertEquals(HorrorConfig.defaults(),
 				sanitizedWith("{\"deepOneMinSeconds\": 7201, \"deepOneMaxSeconds\": 7201}"));
-		assertEquals(12, sanitizedWith("{\"deepOneGroupMin\": 12, \"deepOneGroupMax\": 12}").deepOneGroupMin());
+		assertEquals(12, sanitizedWith("{\"deepOneGroupMin\": 12, \"deepOneGroupMax\": 12}").deepOne().groupMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"deepOneGroupMin\": 13, \"deepOneGroupMax\": 13}"));
-		assertEquals(16, sanitizedWith("{\"deepOneRaidMin\": 16, \"deepOneRaidMax\": 16}").deepOneRaidMin());
+		assertEquals(16, sanitizedWith("{\"deepOneRaidMin\": 16, \"deepOneRaidMax\": 16}").deepOne().raidMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"deepOneRaidMin\": 17, \"deepOneRaidMax\": 17}"));
 		assertEquals(64, sanitizedWith("{\"deepOneSpawnMinDistance\": 64, \"deepOneSpawnMaxDistance\": 68, "
 				+ "\"deepOneCapRadius\": 68}")
-				.deepOneSpawnMinDistance());
+				.deepOne().spawnMinDistance());
 		assertEquals(20, sanitizedWith("{\"deepOneSpawnMinDistance\": 65, \"deepOneSpawnMaxDistance\": 96, "
-				+ "\"deepOneCapRadius\": 96}").deepOneSpawnMinDistance());
+				+ "\"deepOneCapRadius\": 96}").deepOne().spawnMinDistance());
 		assertEquals(96, sanitizedWith("{\"deepOneSpawnMaxDistance\": 96, \"deepOneCapRadius\": 96}")
-				.deepOneSpawnMaxDistance());
+				.deepOne().spawnMaxDistance());
 		assertEquals(40, sanitizedWith("{\"deepOneSpawnMaxDistance\": 97, \"deepOneCapRadius\": 97}")
-				.deepOneSpawnMaxDistance());
+				.deepOne().spawnMaxDistance());
 		assertEquals(96, sanitizedWith("{\"deepOneShoreDistance\": 96, \"deepOneLandRange\": 96}")
-				.deepOneShoreDistance());
+				.deepOne().shoreDistance());
 		assertEquals(20, sanitizedWith("{\"deepOneShoreDistance\": 97, \"deepOneLandRange\": 96}")
-				.deepOneShoreDistance());
-		assertEquals(8, sanitizedWith("{\"deepOneScaleMin\": 8, \"deepOneScaleMax\": 8}").deepOneScaleMin());
+				.deepOne().shoreDistance());
+		assertEquals(8, sanitizedWith("{\"deepOneScaleMin\": 8, \"deepOneScaleMax\": 8}").deepOne().scaleMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"deepOneScaleMin\": 9, \"deepOneScaleMax\": 9}"));
 		// The share of the wait is the only limit that is not a whole number.
-		assertEquals(0.2, sanitizedWith("{\"deepOneGrudgeHaste\": 0.2}").deepOneGrudgeHaste());
-		assertEquals(0.15, sanitizedWith("{\"deepOneGrudgeHaste\": 0.21}").deepOneGrudgeHaste());
+		assertEquals(0.2, sanitizedWith("{\"deepOneGrudgeHaste\": 0.2}").deepOne().grudgeHaste());
+		assertEquals(0.15, sanitizedWith("{\"deepOneGrudgeHaste\": 0.21}").deepOne().grudgeHaste());
 	}
 
 	/** Or those that have just come out would not count towards how many there can be. */
@@ -590,8 +590,8 @@ class HorrorConfigTest {
 				"{\"deepOneCapRadius\": 50, \"deepOneSpawnMinDistance\": 30, \"deepOneSpawnMaxDistance\": 51}")) {
 			assertEquals(HorrorConfig.defaults(), sanitizedWith(bad), bad);
 		}
-		assertEquals(40, sanitizedWith("{\"deepOneCapRadius\": 40}").deepOneCapRadius());
-		assertEquals(64, sanitizedWith("{\"deepOneSpawnMaxDistance\": 64}").deepOneSpawnMaxDistance());
+		assertEquals(40, sanitizedWith("{\"deepOneCapRadius\": 40}").deepOne().capRadius());
+		assertEquals(64, sanitizedWith("{\"deepOneSpawnMaxDistance\": 64}").deepOne().spawnMaxDistance());
 	}
 
 	@Test
@@ -605,19 +605,19 @@ class HorrorConfigTest {
 		}
 		HorrorConfig close = sanitizedWith("{\"deepOneSpawnMinDistance\": 36, \"deepOneSpawnMaxDistance\": 40, "
 				+ "\"deepOneGroupMin\": 4, \"deepOneRaidMin\": 8}");
-		assertEquals(36, close.deepOneSpawnMinDistance());
-		assertEquals(40, close.deepOneSpawnMaxDistance());
-		assertEquals(4, close.deepOneGroupMin());
-		assertEquals(8, close.deepOneRaidMin());
+		assertEquals(36, close.deepOne().spawnMinDistance());
+		assertEquals(40, close.deepOne().spawnMaxDistance());
+		assertEquals(4, close.deepOne().groupMin());
+		assertEquals(8, close.deepOne().raidMin());
 		// Just as far inland as the farthest player who is raided.
-		assertEquals(24, sanitizedWith("{\"deepOneShoreDistance\": 24}").deepOneShoreDistance());
-		assertEquals(20, sanitizedWith("{\"deepOneLandRange\": 20}").deepOneLandRange());
+		assertEquals(24, sanitizedWith("{\"deepOneShoreDistance\": 24}").deepOne().shoreDistance());
+		assertEquals(20, sanitizedWith("{\"deepOneLandRange\": 20}").deepOne().landRange());
 	}
 
 	@Test
 	void stageThresholdsCannotBeChanged() {
 		assertThrows(UnsupportedOperationException.class,
-				() -> HorrorConfig.defaults().stageThresholds().add(1));
+				() -> HorrorConfig.defaults().nights().stageThresholds().add(1));
 	}
 
 	@ParameterizedTest
@@ -649,19 +649,19 @@ class HorrorConfigTest {
 	@Test
 	void sanitizedLimitsTheKrakensSmallerValues() {
 		assertEquals(7200, sanitizedWith("{\"krakenMinSeconds\": 7200, \"krakenMaxSeconds\": 7200}")
-				.krakenMinSeconds());
+				.kraken().minSeconds());
 		assertEquals(HorrorConfig.defaults(),
 				sanitizedWith("{\"krakenMinSeconds\": 7201, \"krakenMaxSeconds\": 7201}"));
 		assertEquals(600, sanitizedWith("{\"krakenSwimMinSeconds\": 600, \"krakenSwimMaxSeconds\": 600}")
-				.krakenSwimMinSeconds());
+				.kraken().swimMinSeconds());
 		assertEquals(HorrorConfig.defaults(),
 				sanitizedWith("{\"krakenSwimMinSeconds\": 601, \"krakenSwimMaxSeconds\": 601}"));
 		// Farther out, those in the back seat of a boat could not strike every tentacle.
-		assertEquals(4.25, sanitizedWith("{\"krakenRingRadius\": 4.25}").krakenRingRadius());
-		assertEquals(4, sanitizedWith("{\"krakenRingRadius\": 4.26}").krakenRingRadius());
-		assertEquals(16, sanitizedWith("{\"krakenReach\": 16}").krakenReach());
-		assertEquals(6, sanitizedWith("{\"krakenReach\": 16.1}").krakenReach());
-		assertEquals(4, sanitizedWith("{\"krakenTendonMin\": 4, \"krakenTendonMax\": 4}").krakenTendonMin());
+		assertEquals(4.25, sanitizedWith("{\"krakenRingRadius\": 4.25}").kraken().ringRadius());
+		assertEquals(4, sanitizedWith("{\"krakenRingRadius\": 4.26}").kraken().ringRadius());
+		assertEquals(16, sanitizedWith("{\"krakenReach\": 16}").kraken().reach());
+		assertEquals(6, sanitizedWith("{\"krakenReach\": 16.1}").kraken().reach());
+		assertEquals(4, sanitizedWith("{\"krakenTendonMin\": 4, \"krakenTendonMax\": 4}").kraken().tendonMin());
 		assertEquals(HorrorConfig.defaults(), sanitizedWith("{\"krakenTendonMin\": 5, \"krakenTendonMax\": 5}"));
 		for (String pair : List.of("krakenInk", "krakenKillTendon")) {
 			String both = "{\"" + pair + "Min\": %1$s, \"" + pair + "Max\": %1$s}";
@@ -683,8 +683,8 @@ class HorrorConfigTest {
 		}
 		HorrorConfig close = sanitizedWith("{\"krakenRingRadius\": 4.25, \"krakenReach\": 5, "
 				+ "\"krakenEscapeDistance\": 7, \"krakenTendonMin\": 1}");
-		assertEquals(5, close.krakenReach());
-		assertEquals(7, close.krakenEscapeDistance());
-		assertEquals(1, close.krakenTendonMin());
+		assertEquals(5, close.kraken().reach());
+		assertEquals(7, close.kraken().escapeDistance());
+		assertEquals(1, close.kraken().tendonMin());
 	}
 }

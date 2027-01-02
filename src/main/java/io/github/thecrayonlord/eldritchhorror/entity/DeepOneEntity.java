@@ -140,10 +140,10 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 
 	public static AttributeSupplier.Builder createAttributes(HorrorConfig c) {
 		return Monster.createMonsterAttributes()
-				.add(Attributes.MAX_HEALTH, c.deepOneHealth())
-				.add(Attributes.ATTACK_DAMAGE, c.deepOneDamage())
-				.add(Attributes.MOVEMENT_SPEED, c.deepOneLandSpeed())
-				.add(Attributes.FOLLOW_RANGE, c.deepOneFollowRange())
+				.add(Attributes.MAX_HEALTH, c.deepOne().health())
+				.add(Attributes.ATTACK_DAMAGE, c.deepOne().damage())
+				.add(Attributes.MOVEMENT_SPEED, c.deepOne().landSpeed())
+				.add(Attributes.FOLLOW_RANGE, c.deepOne().followRange())
 				.add(Attributes.STEP_HEIGHT, 1);
 	}
 
@@ -192,12 +192,12 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 		forgetLostTarget(c);
 		ticksWithoutTarget = getTarget() == null ? ticksWithoutTarget + 1 : 0;
 		boolean dawn = !NightTracker.isNight(level);
-		if (isUnderWater() && (dawn || ticksWithoutTarget > c.deepOnePatienceSeconds() * TICKS_PER_SECOND)) {
+		if (isUnderWater() && (dawn || ticksWithoutTarget > c.deepOne().patienceSeconds() * TICKS_PER_SECOND)) {
 			discard();
 			return;
 		}
 		ticksStranded = dawn && isWithoutWater(level) ? ticksStranded + 1 : 0;
-		if (ticksStranded > c.deepOnePatienceSeconds() * TICKS_PER_SECOND) {
+		if (ticksStranded > c.deepOne().patienceSeconds() * TICKS_PER_SECOND) {
 			discard();
 			return;
 		}
@@ -241,7 +241,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	/** A target that it was given, rather than picked itself, is not otherwise let go of. */
 	private void forgetLostTarget(HorrorConfig c) {
 		LivingEntity target = getTarget();
-		double reach = Math.max(c.deepOneFollowRange(), c.deepOneSpawnMaxDistance());
+		double reach = Math.max(c.deepOne().followRange(), c.deepOne().spawnMaxDistance());
 		if (target != null && (target.isRemoved() || target.level() != level() || !canAttack(target)
 				|| !target.closerThan(this, reach))) {
 			setTarget(null);
@@ -258,7 +258,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 
 	private void markThoseWhoSeeIt(ServerLevel level, HorrorConfig c) {
 		for (ServerPlayer player : level.players()) {
-			if (!player.isSpectator() && player.closerThan(this, c.deepOneHorrorDistance()) && player.hasLineOfSight(this)) {
+			if (!player.isSpectator() && player.closerThan(this, c.deepOne().horrorDistance()) && player.hasLineOfSight(this)) {
 				SanityTicker.markSeeingHorror(player);
 			}
 		}
@@ -279,9 +279,9 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 		boolean hurt = super.doHurtTarget(level, target);
 		if (hurt && target instanceof LivingEntity victim) {
 			HorrorConfig c = EldritchHorror.config();
-			drag(victim, c.deepOnePull());
+			drag(victim, c.deepOne().pull());
 			int air = victim.getAirSupply();
-			victim.setAirSupply(Math.min(air, Math.max(LEAST_AIR, air - c.deepOneAirDrainSeconds() * TICKS_PER_SECOND)));
+			victim.setAirSupply(Math.min(air, Math.max(LEAST_AIR, air - c.deepOne().airDrainSeconds() * TICKS_PER_SECOND)));
 		}
 		return hurt;
 	}
@@ -327,11 +327,11 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 	protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean killedByPlayer) {
 		super.dropCustomDeathLoot(level, source, killedByPlayer);
 		HorrorConfig c = EldritchHorror.config();
-		int scales = getRandom().nextIntBetweenInclusive(c.deepOneScaleMin(), c.deepOneScaleMax());
+		int scales = getRandom().nextIntBetweenInclusive(c.deepOne().scaleMin(), c.deepOne().scaleMax());
 		if (scales > 0) {
 			spawnAtLocation(level, new ItemStack(ModItems.DEEP_SCALE, scales));
 		}
-		if (getRandom().nextDouble() < c.deepOneIdolChance()) {
+		if (getRandom().nextDouble() < c.deepOne().idolChance()) {
 			spawnAtLocation(level, ModItems.seaIdol(getRandom().nextIntBetweenInclusive(1, ModItems.SEA_IDOLS)));
 		}
 	}
@@ -346,7 +346,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 			super(DeepOneEntity.this, Player.class, false, (player, level) -> {
 				HorrorConfig c = EldritchHorror.config();
 				return attackers.contains(player.getUUID())
-						|| GroupStage.effectiveStage(level, player.position(), c) >= c.deepOneFromStage();
+						|| GroupStage.effectiveStage(level, player.position(), c) >= c.deepOne().fromStage();
 			});
 			targetConditions.ignoreLineOfSight();
 		}
@@ -468,7 +468,7 @@ public class DeepOneEntity extends Monster implements GeoEntity {
 				return;
 			}
 			double landSpeed = mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
-			double pace = LAND_PACE * landSpeed * landSpeed * EldritchHorror.config().deepOneSwimSpeed();
+			double pace = LAND_PACE * landSpeed * landSpeed * EldritchHorror.config().deepOne().swimSpeed();
 			Vec3 way = operation == Operation.WAIT ? Vec3.ZERO
 					: new Vec3(wantedX, wantedY, wantedZ).subtract(mob.position());
 			operation = Operation.WAIT;

@@ -20,6 +20,6 @@ public final class WardingFloatRules {
 	}
 
 	private static int ticks(HorrorConfig c) {
-		return c.wardingFloatMinutes() * TICKS_PER_MINUTE;
+		return c.wardingFloat().minutes() * TICKS_PER_MINUTE;
 	}
 }

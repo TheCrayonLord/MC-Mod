@@ -33,8 +33,8 @@ public final class ScreecherSpawnPoint {
 	 */
 	public static boolean moveTo(ScreecherEntity screecher, ServerPlayer target, Vec3 direction) {
 		HorrorConfig c = EldritchHorror.config();
-		int distance = c.screecherSpawnDistance();
-		int radius = c.screecherSpawnSearchRadius();
+		int distance = c.screecher().spawnDistance();
+		int radius = c.screecher().spawnSearchRadius();
 		Optional<Vec3> feet = places(screecher, target, direction, distance, radius)
 				.filter(place -> !isInView(screecher, place, target))
 				.findFirst()

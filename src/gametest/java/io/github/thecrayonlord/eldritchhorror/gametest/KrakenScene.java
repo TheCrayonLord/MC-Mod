@@ -224,7 +224,7 @@ final class KrakenScene {
 	SwimmerAttack pull(HorrorConfig c) {
 		SwimmerAttack grab = riseForSwimmer(c);
 		client = swimBy(player, Vec3.ZERO, true, 0);
-		helper.assertTrue(passUntil(c.krakenStirSeconds() + c.krakenRiseSeconds() + 1,
+		helper.assertTrue(passUntil(c.kraken().stirSeconds() + c.kraken().riseSeconds() + 1,
 				() -> grab.state().phase() == Phase.GRIPPING), "it should pull");
 		return grab;
 	}
@@ -244,7 +244,7 @@ final class KrakenScene {
 	/** As {@link #rise}, and lets time pass until the tentacles start to rise. */
 	KrakenAttack riseToTheSurface(HorrorConfig c) {
 		KrakenAttack attack = rise(c);
-		helper.assertTrue(passUntil(c.krakenStirSeconds() + 1, () -> !tentacles().isEmpty()), "tentacles should rise");
+		helper.assertTrue(passUntil(c.kraken().stirSeconds() + 1, () -> !tentacles().isEmpty()), "tentacles should rise");
 		return attack;
 	}
 
@@ -304,7 +304,7 @@ final class KrakenScene {
 
 	/** Lets time pass until the kraken no longer lies there with its beak exposed. */
 	void sitOut() {
-		helper.assertTrue(passUntil(EldritchHorror.config().krakenExposedSeconds() + 1,
+		helper.assertTrue(passUntil(EldritchHorror.config().krakenFight().exposedSeconds() + 1,
 				() -> KrakenDirector.visits(level).isEmpty()), "it should go away in the end");
 	}
 

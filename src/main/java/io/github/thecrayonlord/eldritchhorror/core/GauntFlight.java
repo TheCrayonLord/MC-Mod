@@ -21,8 +21,8 @@ public final class GauntFlight {
 	/** A course chosen by two random numbers from 0 to 1. */
 	public static Plan plan(double random01ForAngle, double random01ForDistance, HorrorConfig c) {
 		double angle = random01ForAngle * 2 * Math.PI;
-		double distance = c.gauntCarryMinDistance()
-				+ random01ForDistance * (c.gauntCarryMaxDistance() - c.gauntCarryMinDistance());
+		double distance = c.gaunt().carryMinDistance()
+				+ random01ForDistance * (c.gaunt().carryMaxDistance() - c.gaunt().carryMinDistance());
 		return new Plan(Math.cos(angle), Math.sin(angle), distance);
 	}
 
@@ -32,7 +32,7 @@ public final class GauntFlight {
 	 * @param outward how far it has flown, level, since it was last there
 	 */
 	public static boolean turnsBack(double outward, Plan plan, HorrorConfig c) {
-		return outward > c.gauntCarryTurnBackFactor() * plan.distance();
+		return outward > c.gaunt().carryTurnBackFactor() * plan.distance();
 	}
 
 	/**
@@ -45,17 +45,17 @@ public final class GauntFlight {
 	 */
 	public static Phase next(Phase now, double heightAboveGround, double travelled, Plan plan, boolean safeBelow,
 			double damageTaken, HorrorConfig c) {
-		if (damageTaken >= c.gauntReleaseDamage()) {
+		if (damageTaken >= c.gaunt().releaseDamage()) {
 			return Phase.DROP;
 		}
 		return switch (now) {
-			case CLIMB -> heightAboveGround >= c.gauntCarryHeight() ? Phase.CRUISE : Phase.CLIMB;
+			case CLIMB -> heightAboveGround >= c.gaunt().carryHeight() ? Phase.CRUISE : Phase.CLIMB;
 			case CRUISE -> travelled >= plan.distance() && safeBelow ? Phase.DESCEND : Phase.CRUISE;
 			case DESCEND -> {
 				if (!safeBelow) {
 					yield Phase.CRUISE;
 				}
-				yield heightAboveGround <= c.gauntDropHeight() ? Phase.DROP : Phase.DESCEND;
+				yield heightAboveGround <= c.gaunt().dropHeight() ? Phase.DROP : Phase.DESCEND;
 			}
 			case DROP -> Phase.DROP;
 		};

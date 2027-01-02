@@ -75,7 +75,7 @@ public final class KrakenGrab {
 			if (aside > TICKS_ASIDE) {
 				return ended(End.SHALLOWS);
 			}
-			int warning = c.krakenStirSeconds() * TICKS_PER_SECOND;
+			int warning = c.kraken().stirSeconds() * TICKS_PER_SECOND;
 			if (waters == Waters.COVERED && ticks >= warning + TICKS_ASIDE) {
 				return ended(End.LET_GO);
 			}
@@ -87,7 +87,7 @@ public final class KrakenGrab {
 			return ended(End.CUT);
 		}
 		if (s.phase() == Phase.RISING) {
-			return ticks >= c.krakenRiseSeconds() * TICKS_PER_SECOND
+			return ticks >= c.kraken().riseSeconds() * TICKS_PER_SECOND
 					? at(Phase.GRIPPING) : new State(Phase.RISING, ticks, 0, 0, false, End.NONE);
 		}
 		int ticksAtBeak = s.ticksAtBeak() + (atBeak ? 1 : 0);
@@ -96,6 +96,6 @@ public final class KrakenGrab {
 
 	/** Ticks from one bite to the next. */
 	public static int biteTicks(HorrorConfig c) {
-		return Math.max(1, (int) Math.round(c.krakenBiteSeconds() * TICKS_PER_SECOND));
+		return Math.max(1, (int) Math.round(c.kraken().biteSeconds() * TICKS_PER_SECOND));
 	}
 }

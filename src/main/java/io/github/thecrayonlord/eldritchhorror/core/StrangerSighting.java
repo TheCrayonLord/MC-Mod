@@ -20,14 +20,14 @@ public final class StrangerSighting {
 	 */
 	public static Phase next(Phase now, int ticksInPhase, double distance, boolean coverStands,
 			boolean bodyExposed, boolean hideSpotInView, boolean viewerGone, int age, HorrorConfig c) {
-		if (viewerGone || !coverStands || distance <= c.strangerVanishDistance()
-				|| age >= c.strangerLifetimeSeconds() * TICKS_PER_SECOND) {
+		if (viewerGone || !coverStands || distance <= c.stranger().vanishDistance()
+				|| age >= c.stranger().lifetimeSeconds() * TICKS_PER_SECOND) {
 			return Phase.GONE;
 		}
 		return switch (now) {
-			case PEEKING -> bodyExposed || distance <= c.strangerSlipDistance() ? Phase.SLIPPING : Phase.PEEKING;
+			case PEEKING -> bodyExposed || distance <= c.stranger().slipDistance() ? Phase.SLIPPING : Phase.PEEKING;
 			// A player who can see where it is going would see it standing in the open.
-			case SLIPPING -> hideSpotInView || ticksInPhase >= c.strangerSlipTicks() ? Phase.GONE : Phase.SLIPPING;
+			case SLIPPING -> hideSpotInView || ticksInPhase >= c.stranger().slipTicks() ? Phase.GONE : Phase.SLIPPING;
 			case GONE -> Phase.GONE;
 		};
 	}
@@ -40,9 +40,9 @@ public final class StrangerSighting {
 			boolean wasSeen, boolean viewerGone, HorrorConfig c) {
 		boolean gone = viewerGone
 				|| !windowStands
-				|| distance <= c.strangerWindowVanishDistance()
+				|| distance <= c.stranger().windowVanishDistance()
 				|| wasSeen && !inView
-				|| age >= c.strangerWindowLifetimeSeconds() * TICKS_PER_SECOND;
+				|| age >= c.stranger().windowLifetimeSeconds() * TICKS_PER_SECOND;
 		return gone ? Phase.GONE : Phase.PEEKING;
 	}
 }

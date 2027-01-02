@@ -118,7 +118,7 @@ public final class DeepOneDirector {
 		boolean full = roomNear(p, c) <= 0;
 		if (raid(p, stage, c) == 0 && !full) {
 			// A grudge shortens this like any other wait.
-			setTicksUntilNext(p, c.deepOneRetrySeconds() * TICKS_PER_SECOND);
+			setTicksUntilNext(p, c.deepOne().retrySeconds() * TICKS_PER_SECOND);
 		} else {
 			p.setAttached(COUNTDOWN, draw(p, c));
 		}
@@ -144,8 +144,8 @@ public final class DeepOneDirector {
 	}
 
 	private static Countdown draw(ServerPlayer p, HorrorConfig c) {
-		return new Countdown(p.getRandom().nextIntBetweenInclusive(c.deepOneMinSeconds() * TICKS_PER_SECOND,
-				c.deepOneMaxSeconds() * TICKS_PER_SECOND), 0);
+		return new Countdown(p.getRandom().nextIntBetweenInclusive(c.deepOne().minSeconds() * TICKS_PER_SECOND,
+				c.deepOne().maxSeconds() * TICKS_PER_SECOND), 0);
 	}
 
 	/* Whom they come for */
@@ -235,13 +235,13 @@ public final class DeepOneDirector {
 
 	/** How many more there can be near the player. */
 	private static int roomNear(ServerPlayer p, HorrorConfig c) {
-		return c.deepOneMaxNearPlayer() - p.level().getEntities(ModEntities.DEEP_ONE,
+		return c.deepOne().maxNearPlayer() - p.level().getEntities(ModEntities.DEEP_ONE,
 				deepOne -> deepOne.isAlive() && countsNear(p, deepOne.position(), c)).size();
 	}
 
 	/** Over the land, so that whoever comes up no farther off than this by any measure counts, however deep they begin. */
 	private static boolean countsNear(ServerPlayer p, Vec3 pos, HorrorConfig c) {
-		return pos.subtract(p.position()).horizontalDistance() <= c.deepOneCapRadius();
+		return pos.subtract(p.position()).horizontalDistance() <= c.deepOne().capRadius();
 	}
 
 	/**
@@ -294,7 +294,7 @@ public final class DeepOneDirector {
 	 * the limit, if that was higher once.
 	 */
 	public static int grudge(ServerPlayer p, HorrorConfig c) {
-		return Math.clamp(p.getAttachedOrElse(GRUDGE, 0), 0, c.deepOneGrudgeMax());
+		return Math.clamp(p.getAttachedOrElse(GRUDGE, 0), 0, c.deepOne().grudgeMax());
 	}
 
 	public static void setGrudge(ServerPlayer p, int grudge) {

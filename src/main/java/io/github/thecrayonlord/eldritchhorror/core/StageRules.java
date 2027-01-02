@@ -12,7 +12,7 @@ public final class StageRules {
 	/** The stage, counted from 1, that a night count has reached. */
 	public static int stageFor(double count, HorrorConfig c) {
 		int stage = 1;
-		for (int threshold : c.stageThresholds()) {
+		for (int threshold : c.nights().stageThresholds()) {
 			if (count >= threshold) {
 				stage++;
 			}

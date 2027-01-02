@@ -167,7 +167,7 @@ public class ShorelineGameTest {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
 			Vec3 start = scene.scene.start;
-			int reach = CONFIG.deepOneShoreDistance();
+			int reach = CONFIG.deepOne().shoreDistance();
 			helper.assertValueEqual(Shoreline.findNearest(scene.level, start, CONFIG), Optional.of(scene.at(0, GROUND, 8)),
 					"the nearest water");
 			helper.assertTrue(Shoreline.isNear(scene.level, start.add(0, 0, 8 - reach + 1), CONFIG), "just within");
@@ -188,7 +188,8 @@ public class ShorelineGameTest {
 				helper.assertTrue(entry.isPresent(), "there should be a way in");
 				helper.assertTrue(Shoreline.isShoreWater(level, entry.get(), CONFIG), "from shore water");
 				double distance = Vec3.atCenterOf(entry.get()).distanceTo(near);
-				helper.assertTrue(distance >= CONFIG.deepOneSpawnMinDistance() && distance <= CONFIG.deepOneSpawnMaxDistance(),
+				helper.assertTrue(distance >= CONFIG.deepOne().spawnMinDistance()
+				&& distance <= CONFIG.deepOne().spawnMaxDistance(),
 						"distance: " + distance);
 				BlockPos offset = entry.get().subtract(scene.at(0, 0, 0));
 				for (BlockPos round : BlockPos.betweenClosed(entry.get().offset(-2, 0, -2), entry.get().offset(2, 0, 2))) {

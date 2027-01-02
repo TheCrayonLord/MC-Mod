@@ -63,7 +63,7 @@ public class DeepOneGameTest {
 	private static final HorrorConfig CONFIG = EldritchHorror.config();
 	private static final int LIVE_LAND = 21;
 	private static final long NIGHT_TIME = 15000;
-	private static final int DRAIN = CONFIG.deepOneAirDrainSeconds() * TICKS_PER_SECOND;
+	private static final int DRAIN = CONFIG.deepOne().airDrainSeconds() * TICKS_PER_SECOND;
 
 	/* The hunt */
 
@@ -110,7 +110,7 @@ public class DeepOneGameTest {
 						boolean wet = Math.abs(in.getX()) < 6 && in.getZ() > -3 && in.getZ() < 9 && in.getY() > -3;
 						level.setBlock(pos, (wet ? Blocks.WATER : Blocks.STONE).defaultBlockState(), Block.UPDATE_CLIENTS);
 					}
-					player.set(GauntScene.joinAnywhere(helper, start, CONFIG.deepOneFromStage()));
+					player.set(GauntScene.joinAnywhere(helper, start, CONFIG.deepOne().fromStage()));
 					DeepOneEntity spawned = ModEntities.DEEP_ONE.create(level, EntitySpawnReason.EVENT);
 					spawned.snapTo(Vec3.atBottomCenterOf(water.below(2)));
 					spawned.setHomeWater(water);
@@ -181,7 +181,7 @@ public class DeepOneGameTest {
 		DeepOneScene.run(helper, scene -> {
 			scene.pool(-4, 2, 4, 40, 3);
 			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 1));
-			for (double landSpeed : new double[] {CONFIG.deepOneLandSpeed(), 0.15, 0.3}) {
+			for (double landSpeed : new double[] {CONFIG.deepOne().landSpeed(), 0.15, 0.3}) {
 				DeepOneEntity swimmer = scene.spawn(scene.spot(0, GROUND - 1, 30));
 				swimmer.setHomeWater(scene.at(0, GROUND, 20));
 				swimmer.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(landSpeed);
@@ -192,7 +192,7 @@ public class DeepOneGameTest {
 				walker.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(landSpeed);
 				double walked = topPace(scene, walker);
 				walker.discard();
-				helper.assertTrue(walked > 0.03 && Math.abs(swum / walked / CONFIG.deepOneSwimSpeed() - 1) < 0.05,
+				helper.assertTrue(walked > 0.03 && Math.abs(swum / walked / CONFIG.deepOne().swimSpeed() - 1) < 0.05,
 						"at " + landSpeed + ", in a tick it swam " + swum + " and walked " + walked);
 			}
 		});
@@ -224,7 +224,7 @@ public class DeepOneGameTest {
 			helper.assertValueEqual(scene.player.getAirSupply(), full - DRAIN, "air after a blow");
 			helper.assertTrue(scene.player.getHealth() < health, "it should hurt them too");
 			Vec3 thrown = scene.player.getDeltaMovement();
-			helper.assertTrue(Math.abs(thrown.z - CONFIG.deepOnePull()) < 1e-6 && Math.abs(thrown.x) < 1e-6,
+			helper.assertTrue(Math.abs(thrown.z - CONFIG.deepOne().pull()) < 1e-6 && Math.abs(thrown.x) < 1e-6,
 					"they should be thrown straight towards the water: " + thrown);
 			scene.player.setAirSupply(10);
 			strike(scene, deepOne, scene.player);
@@ -243,7 +243,7 @@ public class DeepOneGameTest {
 			scene.scene.tick();
 			helper.assertTrue(scene.player.isInWater(), "the player should be swimming");
 			strike(scene, scene.inLake(), scene.player);
-			helper.assertValueEqual(scene.player.getDeltaMovement(), new Vec3(0, -CONFIG.deepOnePull(), 0), "speed");
+			helper.assertValueEqual(scene.player.getDeltaMovement(), new Vec3(0, -CONFIG.deepOne().pull(), 0), "speed");
 		});
 	}
 
@@ -261,7 +261,7 @@ public class DeepOneGameTest {
 				strike(scene, deepOne, scene.player);
 				deepOne.discard();
 				Vec3 thrown = scene.player.getDeltaMovement();
-				helper.assertTrue(thrown.closerThan(new Vec3(0, 0, CONFIG.deepOnePull()), 1e-6),
+				helper.assertTrue(thrown.closerThan(new Vec3(0, 0, CONFIG.deepOne().pull()), 1e-6),
 						"they should be pulled level towards its water: " + thrown);
 			}
 		});
@@ -302,12 +302,12 @@ public class DeepOneGameTest {
 					// Away from the Deep One, which is on the side of the water, is where a blow would send them.
 					Vec3 speed = told.get();
 					// The test area may be turned any way round.
-					Vec3 pull = Vec3.atCenterOf(water).subtract(start).horizontal().normalize().scale(CONFIG.deepOnePull());
+					Vec3 pull = Vec3.atCenterOf(water).subtract(start).horizontal().normalize().scale(CONFIG.deepOne().pull());
 					helper.assertTrue(speed.horizontal().closerThan(pull, 0.01), "speed: " + speed + ", not " + pull);
 					Vec3 next = player.position().add(speed);
 					player.connection.handleMovePlayer(new ServerboundMovePlayerPacket.Pos(next.x, next.y, next.z, false, false));
 					double nearer = start.distanceTo(Vec3.atCenterOf(water)) - player.position().distanceTo(Vec3.atCenterOf(water));
-					helper.assertTrue(nearer > CONFIG.deepOnePull() * 0.9, "blocks nearer to the water: " + nearer);
+					helper.assertTrue(nearer > CONFIG.deepOne().pull() * 0.9, "blocks nearer to the water: " + nearer);
 					deepOne.discard();
 					TestPlayers.leave(player);
 				}, player))
@@ -320,7 +320,7 @@ public class DeepOneGameTest {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
 			ServerPlayer bare = scene.player;
-			ServerPlayer armoured = scene.scene.join(scene.spot(8, GROUND - 2, 15), CONFIG.deepOneFromStage());
+			ServerPlayer armoured = scene.scene.join(scene.spot(8, GROUND - 2, 15), CONFIG.deepOne().fromStage());
 			TestPlayers.moveTo(bare, scene.spot(-8, GROUND - 2, 15));
 			Holder<Enchantment> respiration = scene.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
 					.getOrThrow(Enchantments.RESPIRATION);
@@ -386,7 +386,7 @@ public class DeepOneGameTest {
 	public void goesNoFartherInlandThanItsRange(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
-			int range = CONFIG.deepOneLandRange();
+			int range = CONFIG.deepOne().landRange();
 			DeepOneEntity deepOne = scene.inLake();
 			// Measured from where it comes out, at 8 blocks.
 			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - range - 4));
@@ -419,7 +419,7 @@ public class DeepOneGameTest {
 	private static DeepOneEntity ledTooFar(DeepOneScene scene) {
 		scene.lake();
 		DeepOneEntity deepOne = scene.inLake();
-		TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - CONFIG.deepOneLandRange() - 4));
+		TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - CONFIG.deepOne().landRange() - 4));
 		scene.helper.assertTrue(scene.passUntil(40, () -> deepOne.getTarget() != null && deepOne.isReturning()),
 				"it should turn back");
 		scene.pass(1);
@@ -439,7 +439,7 @@ public class DeepOneGameTest {
 			DeepOneEntity deepOne = ledTooFar(scene);
 			hit(scene, deepOne, scene.player);
 			helper.assertTrue(deepOne.isReturning(), "one who is out of its range should not stop it");
-			ServerPlayer other = scene.scene.join(scene.spot(0, 0, 8 - CONFIG.deepOneLandRange() + 6), 1);
+			ServerPlayer other = scene.scene.join(scene.spot(0, 0, 8 - CONFIG.deepOne().landRange() + 6), 1);
 			scene.pass(1);
 			helper.assertTrue(deepOne.isReturning(), "nor one who leaves it alone");
 			hit(scene, deepOne, other);
@@ -453,7 +453,7 @@ public class DeepOneGameTest {
 	public void fightsBackFromBeyondItsRange(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
-			int range = CONFIG.deepOneLandRange();
+			int range = CONFIG.deepOne().landRange();
 			DeepOneEntity deepOne = scene.spawn(scene.spot(0, 0, 8 - range - 2));
 			deepOne.setHomeWater(scene.at(0, GROUND, 8));
 			TestPlayers.moveTo(scene.player, scene.spot(0, 0, 8 - range + 5));
@@ -474,7 +474,7 @@ public class DeepOneGameTest {
 	public void leavesANewcomerAloneUntilTheyStrikeIt(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
-			GauntScene.setStage(scene.player, CONFIG.deepOneFromStage() - 1);
+			GauntScene.setStage(scene.player, CONFIG.deepOne().fromStage() - 1);
 			DeepOneEntity deepOne = scene.spawn(scene.spot(0, 0, 5));
 			deepOne.setHomeWater(scene.lakeWater());
 			float health = scene.player.getHealth();
@@ -496,7 +496,7 @@ public class DeepOneGameTest {
 	public void turnsOnWhoeverStrikesIt(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
 			scene.lake();
-			ServerPlayer newcomer = scene.scene.join(scene.spot(3, 0, 0), CONFIG.deepOneFromStage() - 1);
+			ServerPlayer newcomer = scene.scene.join(scene.spot(3, 0, 0), CONFIG.deepOne().fromStage() - 1);
 			DeepOneEntity deepOne = scene.inLake();
 			deepOne.setTarget(scene.player);
 			hit(scene, deepOne, newcomer);
@@ -511,7 +511,7 @@ public class DeepOneGameTest {
 			hit(scene, deepOne, newcomer);
 			helper.assertTrue(deepOne.getTarget() == scene.player, "but not on one whom it cannot hurt");
 			newcomer.setGameMode(GameType.SURVIVAL);
-			TestPlayers.moveTo(newcomer, scene.spot(0, 0, 8 - CONFIG.deepOneLandRange() - 8));
+			TestPlayers.moveTo(newcomer, scene.spot(0, 0, 8 - CONFIG.deepOne().landRange() - 8));
 			scene.pass(1);
 			hit(scene, deepOne, newcomer);
 			helper.assertTrue(deepOne.getTarget() == scene.player, "nor on one who shoots from farther inland than it goes");
@@ -571,7 +571,7 @@ public class DeepOneGameTest {
 				deepOne.setHomeWater(scene.lakeWater());
 				scene.fill(-10, GROUND - 2, 8, 10, GROUND, 21, instead);
 				scene.player.setGameMode(GameType.CREATIVE);
-				int patience = CONFIG.deepOnePatienceSeconds();
+				int patience = CONFIG.deepOne().patienceSeconds();
 				helper.assertFalse(scene.passUntil(patience + 5, deepOne::isRemoved), "by night it should stay");
 				helper.setTime(DAWN);
 				helper.assertFalse(scene.passUntil(patience - 1, deepOne::isRemoved), "it should look for its water for a while");
@@ -587,7 +587,7 @@ public class DeepOneGameTest {
 			DeepOneEntity deepOne = scene.inLake();
 			helper.assertTrue(scene.passUntil(20, () -> fromWater(scene, deepOne) > 8), "it should come ashore");
 			scene.player.setGameMode(GameType.CREATIVE);
-			int patience = CONFIG.deepOnePatienceSeconds();
+			int patience = CONFIG.deepOne().patienceSeconds();
 			helper.assertFalse(scene.passUntil(patience - 1, deepOne::isRemoved), "it should wait for a while");
 			helper.assertTrue(deepOne.isUnderWater(), "under water");
 			helper.assertTrue(scene.passUntil(3, deepOne::isRemoved), "and then be gone");
@@ -676,7 +676,7 @@ public class DeepOneGameTest {
 				counts.add(scales);
 			}
 			Set<Integer> expected = new HashSet<>();
-			for (int count = CONFIG.deepOneScaleMin(); count <= CONFIG.deepOneScaleMax(); count++) {
+			for (int count = CONFIG.deepOne().scaleMin(); count <= CONFIG.deepOne().scaleMax(); count++) {
 				expected.add(count);
 			}
 			helper.assertValueEqual(counts, expected, "numbers of scales dropped");
@@ -686,7 +686,7 @@ public class DeepOneGameTest {
 	@GameTest(environment = NIGHT, maxTicks = TIMEOUT)
 	public void seeingItWearsOnTheMind(GameTestHelper helper) {
 		DeepOneScene.run(helper, scene -> {
-			int range = CONFIG.deepOneHorrorDistance();
+			int range = CONFIG.deepOne().horrorDistance();
 			ServerPlayer behindAWall = scene.scene.join(scene.spot(-6, 0, 0), 1);
 			scene.fill(-4, 0, -5, -4, 5, 5, Blocks.STONE);
 			ServerPlayer farOff = scene.scene.join(scene.spot(0, 0, -range - 2), 1);
@@ -706,9 +706,9 @@ public class DeepOneGameTest {
 	}
 
 	private static double sanityLostInASecond(ServerPlayer player) {
-		PlayerHorror.set(player, PlayerHorror.get(player).withSanity(CONFIG.sanityMax()));
+		PlayerHorror.set(player, PlayerHorror.get(player).withSanity(CONFIG.sanity().sanityMax()));
 		SanityTicker.tick(player);
-		return CONFIG.sanityMax() - PlayerHorror.get(player).sanity();
+		return CONFIG.sanity().sanityMax() - PlayerHorror.get(player).sanity();
 	}
 
 	/* The game's own rules */

@@ -43,7 +43,7 @@ final class KrakenDeath {
 			leaveRemains(level, beak, c);
 		}
 		List<ServerPlayer> there = level.players().stream().filter(p -> !p.isSpectator()
-				&& p.position().closerThan(beak, c.krakenKillRadius())).toList();
+				&& p.position().closerThan(beak, c.krakenFight().killRadius())).toList();
 		there.forEach(p -> KrakenDirector.setQuiet(p, KrakenKill.quietTicks(c)));
 		Set<ServerPlayer> killers = new LinkedHashSet<>(there);
 		killers.add(life.killer());
@@ -63,10 +63,11 @@ final class KrakenDeath {
 		Vec3 above = new Vec3(beak.x, DeepWater.openSurfaceOver(level, beak).orElse(beak.y) - UNDER_THE_SURFACE, beak.z);
 		leave(level, above, ModItems.KRAKEN_BEAK, 1);
 		leave(level, above, ModItems.KRAKEN_INK,
-				level.getRandom().nextIntBetweenInclusive(c.krakenInkMin(), c.krakenInkMax()));
+				level.getRandom().nextIntBetweenInclusive(c.krakenFight().inkMin(), c.krakenFight().inkMax()));
 		leave(level, above, ModItems.KRAKEN_TENDON,
-				level.getRandom().nextIntBetweenInclusive(c.krakenKillTendonMin(), c.krakenKillTendonMax()));
-		for (int left = c.krakenKillExperience(); left > 0; ) {
+				level.getRandom().nextIntBetweenInclusive(c.krakenFight().killTendonMin(),
+						c.krakenFight().killTendonMax()));
+		for (int left = c.krakenFight().killExperience(); left > 0; ) {
 			int value = ExperienceOrb.getExperienceValue(left);
 			left -= value;
 			release(level, new ExperienceOrb(level, above.x, above.y, above.z, value));

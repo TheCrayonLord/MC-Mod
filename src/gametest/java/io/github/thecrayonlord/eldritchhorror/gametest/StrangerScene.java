@@ -167,7 +167,7 @@ record StrangerScene(GameTestHelper helper, ServerLevel level, ServerPlayer play
 	static void assertFreshCountdown(GameTestHelper helper, ServerPlayer player) {
 		HorrorConfig c = EldritchHorror.config();
 		int ticks = StrangerDirector.ticksUntilNext(player);
-		helper.assertTrue(ticks >= c.strangerMinMinutes() * TICKS_PER_MINUTE
-				&& ticks <= c.strangerMaxMinutes() * TICKS_PER_MINUTE, "ticks until the next: " + ticks);
+		helper.assertTrue(ticks >= c.stranger().minMinutes() * TICKS_PER_MINUTE
+				&& ticks <= c.stranger().maxMinutes() * TICKS_PER_MINUTE, "ticks until the next: " + ticks);
 	}
 }

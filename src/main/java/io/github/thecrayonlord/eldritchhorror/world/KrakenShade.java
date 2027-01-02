@@ -66,7 +66,7 @@ final class KrakenShade {
 	/** To be called every tick with where the prey is. It comes, and is heard, in the first phase only. */
 	void passUnder(Vec3 prey, Phase phase, int ticksInPhase) {
 		surface = DeepWater.openSurfaceOver(level, prey).orElse(beak == null ? prey.y : surface);
-		double stir = c.krakenStirSeconds() * TICKS_PER_SECOND;
+		double stir = c.kraken().stirSeconds() * TICKS_PER_SECOND;
 		double passing = PASSING * stir;
 		double passed = ticksInPhase / passing;
 		if (phase == Phase.STIRRING && passed <= 1) {
@@ -170,7 +170,7 @@ final class KrakenShade {
 
 	/** Whether no part of its prey is over a reef or a ledge, which its body would be in. */
 	boolean isOverDeepWater(Vec3 prey) {
-		return Mth.floor(surface - 0.01) - bedUnder(prey) >= Math.min(c.krakenMinDepth(), lookedAt());
+		return Mth.floor(surface - 0.01) - bedUnder(prey) >= Math.min(c.kraken().minDepth(), lookedAt());
 	}
 
 	/**
@@ -181,7 +181,8 @@ final class KrakenShade {
 		int top = Mth.floor(surface - 0.01);
 		int under = Mth.floor(feet.y);
 		return under <= top && DeepWater.isOcean(level, BlockPos.containing(feet.x, top, feet.z))
-				&& top - under + DeepWater.depthBelow(level, feet.x, feet.y, feet.z, c.krakenMinDepth()) >= c.krakenMinDepth();
+				&& top - under + DeepWater.depthBelow(level, feet.x, feet.y, feet.z, c.kraken().minDepth())
+					>= c.kraken().minDepth();
 	}
 
 	/* The sea bed */
@@ -238,14 +239,14 @@ final class KrakenShade {
 
 	/** How far down it is looked at how deep the water is: so far that it makes no difference how deep it is below. */
 	private int lookedAt() {
-		return Mth.ceil(Math.max(c.krakenBeakDepth(), c.krakenShadowDepth()) + KrakenBody.BELOW) + 2;
+		return Mth.ceil(Math.max(c.kraken().beakDepth(), c.kraken().shadowDepth()) + KrakenBody.BELOW) + 2;
 	}
 
 	/** The way to lie with the most room that is the nearest to the way that it comes back. Null if that is this. */
 	private @Nullable Float wayToLie(Vec3 prey) {
 		Float best = null;
 		double lowest = bedAlong(prey, back());
-		double enough = surface - c.krakenBeakDepth() - KrakenBody.lowestOver(0, KrakenBody.BELOW);
+		double enough = surface - c.kraken().beakDepth() - KrakenBody.lowestOver(0, KrakenBody.BELOW);
 		for (int i = 1; i < 360 / WAYS_APART && lowest > enough; i++) {
 			// To one side and the other in turn, and ever farther.
 			float way = Mth.wrapDegrees(back() + (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * WAYS_APART);

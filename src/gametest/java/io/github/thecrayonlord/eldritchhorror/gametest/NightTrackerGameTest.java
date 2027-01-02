@@ -250,7 +250,7 @@ public class NightTrackerGameTest {
 	@GameTest
 	public void stageStopsAtTheLast(GameTestHelper helper) {
 		withPlayer(helper, player -> {
-			int last = EldritchHorror.config().stageThresholds().size() + 1;
+			int last = EldritchHorror.config().nights().stageThresholds().size() + 1;
 			PlayerHorror.set(player, state(1000, last, true, 100));
 			at(helper, player, DUSK);
 			assertStage(helper, last, false, player);
@@ -488,7 +488,7 @@ public class NightTrackerGameTest {
 			PlayerHorror.set(low, state(0, 1, false, 100));
 			helper.assertValueEqual(stageAt(helper, spot), 1, "stage with both");
 
-			TestPlayers.moveTo(low, spot.add(EldritchHorror.config().groupRadius() + 1, 0, 0));
+			TestPlayers.moveTo(low, spot.add(EldritchHorror.config().nights().groupRadius() + 1, 0, 0));
 			helper.assertValueEqual(stageAt(helper, spot), 4, "stage with the other out of range");
 
 			TestPlayers.moveTo(low, spot);

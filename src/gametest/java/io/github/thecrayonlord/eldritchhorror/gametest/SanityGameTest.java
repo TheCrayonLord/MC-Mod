@@ -114,11 +114,13 @@ public class SanityGameTest {
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
 		try {
 			atTime(helper, MIDNIGHT, () -> {
-				helper.assertValueEqual(soundsOver(c.falseSoundMaxSeconds(), player, 80), List.of(), "sounds when sane");
+				helper.assertValueEqual(soundsOver(c.falseSenses().falseSoundMaxSeconds(), player, 80), List.of(),
+				"sounds when sane");
 
-				helper.assertValueEqual(soundsOver(c.falseSoundMinSeconds() - 1, player, 60), List.of(), "sounds too early");
-				List<String> heard = soundsOver(20 * c.falseSoundMaxSeconds(), player, 60);
-				int most = 20 * c.falseSoundMaxSeconds() / c.falseSoundMinSeconds() + 1;
+				helper.assertValueEqual(soundsOver(c.falseSenses().falseSoundMinSeconds() - 1, player, 60), List.of(),
+				"sounds too early");
+				List<String> heard = soundsOver(20 * c.falseSenses().falseSoundMaxSeconds(), player, 60);
+				int most = 20 * c.falseSenses().falseSoundMaxSeconds() / c.falseSenses().falseSoundMinSeconds() + 1;
 				helper.assertTrue(heard.size() >= 20 && heard.size() <= most, "wrong number of sounds: " + heard.size());
 				helper.assertTrue(FALSE_SOUNDS.containsAll(heard), "only small sounds in the first tier: " + heard);
 				helper.assertTrue(heard.containsAll(FALSE_SOUNDS), "both small sounds should be heard: " + heard);
@@ -135,12 +137,12 @@ public class SanityGameTest {
 		ServerPlayer player = TestPlayers.joinOnSurface(helper);
 		try {
 			atTime(helper, NOON, () -> {
-				helper.assertFalse(soundsOver(2 * c.falseScreechMaxSeconds(), player, 30).contains("screech_far"),
+				helper.assertFalse(soundsOver(2 * c.falseSenses().falseScreechMaxSeconds(), player, 30).contains("screech_far"),
 						"no false screech by day");
 				helper.setTime(MIDNIGHT);
-				helper.assertFalse(soundsOver(c.falseScreechMinSeconds() - 1, player, 30).contains("screech_far"),
+				helper.assertFalse(soundsOver(c.falseSenses().falseScreechMinSeconds() - 1, player, 30).contains("screech_far"),
 						"no false screech too early in the night");
-				long screeches = soundsOver(4 * c.falseScreechMaxSeconds(), player, 30).stream()
+				long screeches = soundsOver(4 * c.falseSenses().falseScreechMaxSeconds(), player, 30).stream()
 						.filter("screech_far"::equals).count();
 				helper.assertTrue(screeches >= 4 && screeches <= 11, "wrong number of screeches: " + screeches);
 			});
@@ -172,7 +174,8 @@ public class SanityGameTest {
 				boolean screech = sound.location().getPath().equals("screech_far");
 				double distance = new Vec3(packet.getX(), packet.getY(), packet.getZ()).distanceTo(player.getEyePosition());
 				// The packet rounds positions, and more coarsely far from the middle of the world.
-				helper.assertTrue(distance <= (screech ? c.falseScreechDistance() : c.falseSoundDistance()) + 1,
+				helper.assertTrue(distance <= (screech ? c.falseSenses().falseScreechDistance()
+				: c.falseSenses().falseSoundDistance()) + 1,
 						sound.location() + " is too far away: " + distance);
 				helper.assertTrue(distance < sound.getRange(packet.getVolume()),
 						sound.location() + " cannot be heard from " + distance);
@@ -247,10 +250,10 @@ public class SanityGameTest {
 			atTime(helper, MIDNIGHT, () -> {
 				takeModSounds(player);
 				player.setGameMode(GameType.SPECTATOR);
-				assertUntouched(helper, player, c.falseScreechMaxSeconds(), "a spectator");
+				assertUntouched(helper, player, c.falseSenses().falseScreechMaxSeconds(), "a spectator");
 				player.setGameMode(GameType.SURVIVAL);
 				player.setHealth(0);
-				assertUntouched(helper, player, c.falseScreechMaxSeconds(), "a dead player");
+				assertUntouched(helper, player, c.falseSenses().falseScreechMaxSeconds(), "a dead player");
 				player.setHealth(player.getMaxHealth());
 				SanityTicker.tick(player);
 				helper.assertTrue(sanity(player) < 10, "the night should tell on them once they are back");

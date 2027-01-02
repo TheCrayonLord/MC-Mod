@@ -37,11 +37,11 @@ final class KrakenLife {
 	KrakenLife(ServerLevel level, HorrorConfig c) {
 		this.level = level;
 		this.c = c;
-		this.health = c.krakenHealth();
+		this.health = c.krakenFight().health();
 	}
 
 	KrakenDirector.Health health() {
-		return new KrakenDirector.Health(Mth.ceil(health), c.krakenHealth());
+		return new KrakenDirector.Health(Mth.ceil(health), c.krakenFight().health());
 	}
 
 	boolean isDead() {
@@ -94,7 +94,7 @@ final class KrakenLife {
 	void guard(KrakenShadowEntity body, Predicate<ServerPlayer> held) {
 		for (ServerPlayer p : level.players()) {
 			Integer struck = strikers.computeIfPresent(p.getUUID(), (id, left) -> left > 0 ? left - 1 : null);
-			double reach = c.krakenBiteReach();
+			double reach = c.kraken().biteReach();
 			boolean near = struck != null
 					|| p.getBoundingBox().distanceToSqr(body.getBoundingBox()) <= reach * reach;
 			// Where there is less water it may lie right below the boat. Its riders it leaves to the tentacles, until they strike it.
@@ -105,7 +105,7 @@ final class KrakenLife {
 			}
 			if (ticksInReach.merge(p.getUUID(), 1, Integer::sum) % KrakenGrab.biteTicks(c) == 0) {
 				body.bite();
-				p.hurtServer(level, level.damageSources().source(SwimmerAttack.BEAK, body), (float) c.krakenBiteDamage());
+				p.hurtServer(level, level.damageSources().source(SwimmerAttack.BEAK, body), (float) c.kraken().biteDamage());
 			}
 		}
 	}

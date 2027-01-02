@@ -80,13 +80,13 @@ class SanityModelTest {
 		// The dark part of Minecraft's 20 minute day, and the rest of it.
 		double night = (23460 - 12542) / 1200.0;
 		double day = 20 - night;
-		double sanity = C.sanityMax();
+		double sanity = C.sanity().sanityMax();
 		List<Integer> tiers = new ArrayList<>();
 		for (int i = 0; i < nights; i++) {
 			sanity = SanityModel.step(sanity, DAY_OUTDOORS, day, C);
 			sanity = SanityModel.step(sanity, NIGHT_OUTDOORS, sleeps ? 1 : night, C);
 			if (sleeps) {
-				sanity = Math.min(C.sanityMax(), sanity + C.restoreSleep());
+				sanity = Math.min(C.sanity().sanityMax(), sanity + C.sanity().restoreSleep());
 			}
 			tiers.add(SanityModel.tier(sanity, C));
 		}
