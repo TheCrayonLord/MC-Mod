@@ -1,7 +1,9 @@
 package io.github.thecrayonlord.eldritchhorror.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -85,6 +87,11 @@ class HorrorConfigTest {
 		assertEquals(1, c.screecher().sinewMin());
 		assertEquals(2, c.screecher().sinewMax());
 		assertEquals(0.25, c.screecher().fireFactor());
+		assertEquals(1, c.screecher().lowestGap());
+		assertEquals(0.45, c.screecher().crawlSpeed());
+		assertEquals(0.2, c.screecher().climbSpeed());
+		assertEquals(64, c.screecher().climbHeight());
+		assertFalse(c.screecher().shunsFire());
 		assertEquals(20, c.stranger().minMinutes());
 		assertEquals(45, c.stranger().maxMinutes());
 		assertEquals(30, c.stranger().retrySeconds());
@@ -712,5 +719,33 @@ class HorrorConfigTest {
 		assertEquals(5, close.kraken().reach());
 		assertEquals(7, close.kraken().escapeDistance());
 		assertEquals(1, close.kraken().tendonMin());
+	}
+
+	@Test
+	void theScreechersWaysOfMovingAreLimited() {
+		for (int gap : new int[] {1, 2, 5}) {
+			assertEquals(gap, sanitizedWith("{\"screecherLowestGap\": " + gap + "}").screecher().lowestGap());
+		}
+		for (int gap : new int[] {0, 6, -1}) {
+			assertEquals(1, sanitizedWith("{\"screecherLowestGap\": " + gap + "}").screecher().lowestGap(), "gap " + gap);
+		}
+		for (double speed : new double[] {0.1, 1}) {
+			assertEquals(speed, sanitizedWith("{\"screecherCrawlSpeed\": " + speed + "}").screecher().crawlSpeed());
+		}
+		for (String speed : List.of("0.09", "1.1", "-1", "1e999")) {
+			assertEquals(0.45, sanitizedWith("{\"screecherCrawlSpeed\": " + speed + "}").screecher().crawlSpeed(), speed);
+			assertEquals(0.2, sanitizedWith("{\"screecherClimbSpeed\": " + speed.replace("0.09", "0.04") + "}")
+					.screecher().climbSpeed(), speed);
+		}
+		for (double speed : new double[] {0.05, 1}) {
+			assertEquals(speed, sanitizedWith("{\"screecherClimbSpeed\": " + speed + "}").screecher().climbSpeed());
+		}
+		for (int height : new int[] {0, 384}) {
+			assertEquals(height, sanitizedWith("{\"screecherClimbHeight\": " + height + "}").screecher().climbHeight());
+		}
+		for (int height : new int[] {-1, 385}) {
+			assertEquals(64, sanitizedWith("{\"screecherClimbHeight\": " + height + "}").screecher().climbHeight());
+		}
+		assertTrue(sanitizedWith("{\"screecherShunsFire\": true}").screecher().shunsFire());
 	}
 }

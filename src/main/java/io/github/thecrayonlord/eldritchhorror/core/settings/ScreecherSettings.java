@@ -5,8 +5,11 @@ import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_RA
 import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_SEARCH_RADIUS;
 import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_SECONDS;
 import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.MAX_STACK;
+import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.between;
 import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.notNegative;
 import static io.github.thecrayonlord.eldritchhorror.core.settings.Limits.positive;
+
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
 
 /** When the screecher comes, what it can do, and what drives it off. */
 public record ScreecherSettings(
@@ -50,16 +53,30 @@ public record ScreecherSettings(
 		int sinewMin,
 		int sinewMax,
 		/* The share of the damage done by fire, whoever lit it, that counts towards driving it off. */
-		double fireFactor) {
+		double fireFactor,
+		/* The lowest gap that it enters, in blocks. 5 means that it never stoops. */
+		int lowestGap,
+		/* Its speed stooped or crawling, as a share of its own. */
+		double crawlSpeed,
+		/* How fast it climbs, in blocks a tick, and how far above where it began. 0 means never. */
+		double climbSpeed,
+		int climbHeight,
+		/* Whether fire, lava and magma keep it off a way to its prey. */
+		boolean shunsFire) {
 
 	/* The screecher searches every block in reach for an opening, so the work grows with the cube of this. */
 	private static final double MAX_REACH = 16;
 	private static final int MAX_ADAPTATIONS = 32;
+	private static final double MIN_CRAWL_SPEED = 0.1;
+	private static final double MIN_CLIMB_SPEED = 0.05;
+	private static final double MAX_CLIMB_SPEED = 1;
+	/* The whole height of the Overworld. */
+	private static final int MAX_CLIMB_HEIGHT = 384;
 
 	public static ScreecherSettings defaults() {
 		return new ScreecherSettings(
 				1, 3, 8, 15, 0.5, 3, 0, 75, 150, 48, 16, 5, 2, 64, 150, 0.5, 5, 0.05, 0.3, 48, 4.5, 9.0, 0.5, 5,
-				1.0, 0.36, 10, 1, 2, 0.25);
+				1.0, 0.36, 10, 1, 2, 0.25, 1, 0.45, 0.2, 64, false);
 	}
 
 	/** These settings with every unusable value replaced by its default. */
@@ -139,6 +156,11 @@ public record ScreecherSettings(
 				positive(leaveSeconds, MAX_SECONDS, d.leaveSeconds),
 				sinewMin,
 				sinewMax,
-				notNegative(fireFactor, 1, d.fireFactor));
+				notNegative(fireFactor, 1, d.fireFactor),
+				between(lowestGap, 1, ScreecherPosture.STANDING_GAP, d.lowestGap),
+				between(crawlSpeed, MIN_CRAWL_SPEED, 1, d.crawlSpeed),
+				between(climbSpeed, MIN_CLIMB_SPEED, MAX_CLIMB_SPEED, d.climbSpeed),
+				notNegative(climbHeight, MAX_CLIMB_HEIGHT, d.climbHeight),
+				shunsFire);
 	}
 }

@@ -1,6 +1,7 @@
 package io.github.thecrayonlord.eldritchhorror.entity;
 
 import io.github.thecrayonlord.eldritchhorror.EldritchHorror;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,13 +25,13 @@ public final class ModEntities {
 			EldritchHorror.id("kraken_shadow"));
 
 	/**
-	 * Just under 5 blocks tall, as pathfinding rounds its height up to whole blocks. It is never
-	 * saved, so a server that stops during a visit cannot leave one behind.
+	 * Its size is that in which it stands and appears. It is never saved, so a server that stops during a visit cannot
+	 * leave one behind.
 	 */
 	public static final EntityType<ScreecherEntity> SCREECHER = Registry.register(BuiltInRegistries.ENTITY_TYPE,
 			SCREECHER_KEY, EntityType.Builder.of(ScreecherEntity::new, MobCategory.MONSTER)
-					.sized(1.2F, 4.9F)
-					.eyeHeight(4.5F)
+					.sized((float) ScreecherPosture.STANDING.width(), (float) ScreecherPosture.STANDING.height())
+					.eyeHeight((float) ScreecherPosture.STANDING.eyeHeight())
 					.clientTrackingRange(10)
 					.noSave()
 					.noLootTable()

@@ -218,4 +218,16 @@ class ConfigIOTest {
 			assertTrue(warnings.get(0).contains(field), field);
 		}
 	}
+
+	@Test
+	void loadReadsYesAndNo() throws IOException {
+		assertTrue(load("{\"screecherShunsFire\": true}").screecher().shunsFire());
+		assertEquals(List.of(), warnings);
+		for (String bad : List.of("1", "\"true\"", "null", "[true]")) {
+			warnings.clear();
+			assertEquals(HorrorConfig.defaults(), load("{\"screecherShunsFire\": " + bad + "}"), bad);
+			assertEquals(1, warnings.size(), bad);
+			assertTrue(warnings.get(0).contains("screecherShunsFire"), bad);
+		}
+	}
 }

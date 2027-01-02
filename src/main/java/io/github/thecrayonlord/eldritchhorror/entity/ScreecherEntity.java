@@ -12,6 +12,12 @@ import io.github.thecrayonlord.eldritchhorror.core.Adaptations;
 import io.github.thecrayonlord.eldritchhorror.core.DamageKind;
 import io.github.thecrayonlord.eldritchhorror.core.HorrorConfig;
 import io.github.thecrayonlord.eldritchhorror.core.ScreecherColour;
+import io.github.thecrayonlord.eldritchhorror.core.ScreecherPosture;
+import io.github.thecrayonlord.eldritchhorror.core.settings.ScreecherSettings;
+import io.github.thecrayonlord.eldritchhorror.entity.ai.ScreecherClimb;
+import io.github.thecrayonlord.eldritchhorror.entity.ai.ScreecherHunt;
+import io.github.thecrayonlord.eldritchhorror.entity.ai.ScreecherNavigation;
+import io.github.thecrayonlord.eldritchhorror.entity.ai.ScreecherRoom;
 import io.github.thecrayonlord.eldritchhorror.item.ModItems;
 import io.github.thecrayonlord.eldritchhorror.sound.ModSounds;
 import io.github.thecrayonlord.eldritchhorror.world.Lands;
@@ -19,9 +25,7 @@ import io.github.thecrayonlord.eldritchhorror.world.NightTracker;
 import io.github.thecrayonlord.eldritchhorror.world.SanityTicker;
 import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.core.BlockPos;
@@ -38,13 +42,16 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -53,7 +60,6 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -86,9 +92,12 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	private static final EntityDataAccessor<Integer> COLOUR_ID = SynchedEntityData.defineId(ScreecherEntity.class,
 			EntityDataSerializers.INT);
 
+	private static final EntityDataAccessor<Integer> POSTURE_ID = SynchedEntityData.defineId(ScreecherEntity.class,
+			EntityDataSerializers.INT);
+	private static final EntityDataAccessor<Boolean> CLIMBING = SynchedEntityData.defineId(ScreecherEntity.class,
+			EntityDataSerializers.BOOLEAN);
+
 	private static final int TICKS_PER_SECOND = 20;
-	/** How often it thinks again about where to go. */
-	private static final int REPATH_TICKS = 10;
 	/** How far ahead it picks each place to flee to. */
 	private static final int FLEE_STEP = 16;
 	private static final int FLEE_STEP_UP = 7;
@@ -116,6 +125,10 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	private final Map<DamageKind, Double> damageThisVisit = new EnumMap<>(DamageKind.class);
+	private final ScreecherRoom room = new ScreecherRoom(this);
+	/** Made with its goals, which the game does before any field here is set. */
+	private ScreecherClimb climb;
+	private @Nullable ScreecherSettings movementSettings;
 	private Adaptations adaptations = Adaptations.none();
 	/** The player it is here for. Null until its visit begins. */
 	private @Nullable ServerPlayer quarry;
@@ -132,6 +145,10 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	public ScreecherEntity(EntityType<? extends ScreecherEntity> type, Level level) {
 		super(type, level);
+		if (climb == null) {
+			// On a client the game gives it no goals.
+			climb = new ScreecherClimb(this);
+		}
 		this.xpReward = 0;
 		this.setPathfindingMalus(PathType.WATER, 0);
 		this.setPathfindingMalus(PathType.WATER_BORDER, 0);
@@ -176,7 +193,9 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		this.drivenOff = drivenOff;
 		entityData.set(LEAVING, true);
 		setAggressive(false);
+		climb.stop();
 		getNavigation().stop();
+		getNavigation().shunFire();
 	}
 
 	public boolean isLeaving() {
@@ -234,6 +253,21 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		} else {
 			noticeQuarry(c);
 		}
+	}
+
+	/** Whether it is after its quarry, and they are still there. */
+	public boolean isHunting() {
+		return !isLeaving() && isQuarryHere();
+	}
+
+	/** The player it is here for. Null until its visit begins. */
+	public @Nullable ServerPlayer quarry() {
+		return quarry;
+	}
+
+	/** Where it last saw or heard its quarry. */
+	public Vec3 quarryLastNoticed() {
+		return quarryLastNoticed;
 	}
 
 	/** False once they have died, logged out or gone to another dimension. */
@@ -417,11 +451,109 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	/* Moving and striking */
 
+	/** How it holds itself, which gives its size. Clients know it too. */
+	public ScreecherPosture posture() {
+		return ScreecherPosture.byId(entityData.get(POSTURE_ID));
+	}
+
+	/** There must be room for it here. */
+	public void setPosture(ScreecherPosture posture) {
+		entityData.set(POSTURE_ID, posture.ordinal());
+	}
+
+	/** Whether it hangs on a wall, which it then faces, or is going over its edge. Clients know it too. */
+	public boolean isClimbing() {
+		return entityData.get(CLIMBING);
+	}
+
+	/** For {@link ScreecherClimb}, which moves it while it climbs. */
+	public void setClimbing(boolean climbing) {
+		entityData.set(CLIMBING, climbing);
+	}
+
+	@Override
+	protected EntityDimensions getDefaultDimensions(Pose pose) {
+		ScreecherPosture posture = posture();
+		return EntityDimensions.scalable((float) posture.width(), (float) posture.height())
+				.withEyeHeight((float) posture.eyeHeight());
+	}
+
+	@Override
+	public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
+		super.onSyncedDataUpdated(accessor);
+		if (POSTURE_ID.equals(accessor)) {
+			refreshDimensions();
+		}
+	}
+
+	/** The game would push it about to make room as it grows. It only grows where there is room. */
+	@Override
+	public boolean fudgePositionAfterSizeChange(EntityDimensions before) {
+		return false;
+	}
+
+	/** Where its body fits. */
+	public ScreecherRoom room() {
+		return room;
+	}
+
+	/** The settings that it moves and strikes by. */
+	public ScreecherSettings movementSettings() {
+		return movementSettings != null ? movementSettings : EldritchHorror.config().screecher();
+	}
+
+	/** Has this one move by other settings than the rest, for tests. */
+	public void setMovementSettings(ScreecherSettings settings) {
+		movementSettings = settings;
+	}
+
+	@Override
+	protected PathNavigation createNavigation(Level level) {
+		return new ScreecherNavigation(this, level);
+	}
+
+	@Override
+	public ScreecherNavigation getNavigation() {
+		return (ScreecherNavigation) super.getNavigation();
+	}
+
+	/** Bent low it is slower. What the game calls speed counts twice over in how fast a creature walks. */
+	@Override
+	public void setSpeed(float speed) {
+		super.setSpeed(posture().isLow() ? speed * (float) Math.sqrt(movementSettings().crawlSpeed()) : speed);
+	}
+
+	/** Falls do it no harm, so it drops from as high up as it climbs. */
+	@Override
+	public int getMaxFallDistance() {
+		return Math.max(super.getMaxFallDistance(), movementSettings().climbHeight());
+	}
+
+	@Override
+	public void travel(Vec3 input) {
+		if (climb.isOnWall()) {
+			climb.move();
+		} else {
+			super.travel(input);
+		}
+	}
+
+	/** On a wall its body keeps facing the wall, wherever it looks. */
+	@Override
+	protected void tickHeadTurn(float bodyYaw) {
+		if (isClimbing()) {
+			yBodyRot = getYRot();
+		} else {
+			super.tickHeadTurn(bodyYaw);
+		}
+	}
+
 	@Override
 	protected void registerGoals() {
+		climb = new ScreecherClimb(this);
 		goalSelector.addGoal(0, new FloatGoal(this));
 		goalSelector.addGoal(1, new FleeGoal());
-		goalSelector.addGoal(1, new HuntGoal());
+		goalSelector.addGoal(1, new ScreecherHunt(this, climb));
 	}
 
 	/** Afloat it would be slowed even with full water efficiency, so it always swims as if wading. */
@@ -433,25 +565,26 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 
 	/** Whether it can hit this target from where it stands: in reach, with an opening to reach through. */
 	public boolean canStrike(LivingEntity target) {
-		return target.level() == level() && canAttack(target) && canReach(position(), target.getBoundingBox());
+		return target.level() == level() && canAttack(target)
+				&& canReach(position(), posture(), target.getBoundingBox());
 	}
 
-	/** Whether it could reach this body if it stood here. */
-	private boolean canReach(Vec3 feet, AABB body) {
-		double arm = Math.clamp(body.getCenter().y, feet.y, feet.y + getBbHeight());
-		double reach = EldritchHorror.config().screecher().reach();
+	/** Whether it could reach this body if its feet were here and it held itself like this. */
+	public boolean canReach(Vec3 feet, ScreecherPosture posture, AABB body) {
+		double arm = Math.clamp(body.getCenter().y, feet.y, feet.y + posture.height());
+		double reach = movementSettings().reach();
 		if (body.distanceToSqr(new Vec3(feet.x, arm, feet.z)) > reach * reach) {
 			return false;
 		}
 		// What it can move through, it can strike through.
 		CollisionContext own = CollisionContext.of(this);
-		if (isAnyPartClear(feet.add(0, getEyeHeight(), 0), body, own)) {
+		if (isAnyPartClear(feet.add(0, posture.eyeHeight(), 0), body, own)) {
 			return true;
 		}
 		// It can also bend down to an opening at any height of its own body.
 		for (double share : BODY_HEIGHTS) {
 			Vec3 part = partOf(body, share);
-			double level = Math.clamp(part.y, feet.y, feet.y + getBbHeight());
+			double level = Math.clamp(part.y, feet.y, feet.y + posture.height());
 			if (isClear(new Vec3(feet.x, level, feet.z), part, own)) {
 				return true;
 			}
@@ -479,6 +612,12 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 				.getType() == HitResult.Type.MISS;
 	}
 
+	/** One strike, and the movement that goes with it. */
+	public void strike(ServerLevel level, LivingEntity target) {
+		triggerAnim(ACTION_CONTROLLER, ATTACK_ANIMATION);
+		doHurtTarget(level, target);
+	}
+
 	/**
 	 * One strike in two parts: an ordinary blow, then a part that goes through armour. A shield that
 	 * stops the blow stops both. The game lets no shield stop what ignores armour, so this sees to it.
@@ -504,92 +643,6 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 	@Override
 	public float getSecondsToDisableBlocking() {
 		return (float) EldritchHorror.config().screecher().shieldDisableSeconds();
-	}
-
-	/** Goes to its quarry, or to where it can reach in at them, or as near as it can get, and waits there. */
-	private final class HuntGoal extends Goal {
-		private int untilRepath;
-		private int untilStrike;
-		/** The exact place to stand to reach in, as following a path only brings it near. */
-		private @Nullable Vec3 opening;
-
-		private HuntGoal() {
-			setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
-		}
-
-		@Override
-		public boolean canUse() {
-			return !isLeaving() && isQuarryHere();
-		}
-
-		@Override
-		public boolean requiresUpdateEveryTick() {
-			return true;
-		}
-
-		@Override
-		public void tick() {
-			// Goals are only chosen afresh every second tick, so the hunt may already be over.
-			if (!canUse()) {
-				return;
-			}
-			untilStrike--;
-			untilRepath--;
-			getLookControl().setLookAt(quarryLastNoticed.add(0, quarry.getEyeHeight(), 0));
-			if (canStrike(quarry)) {
-				getNavigation().stop();
-				untilRepath = 0;
-				if (untilStrike <= 0) {
-					untilStrike = Mth.ceil(EldritchHorror.config().screecher().attackSeconds() * TICKS_PER_SECOND);
-					triggerAnim(ACTION_CONTROLLER, ATTACK_ANIMATION);
-					doHurtTarget((ServerLevel) level(), quarry);
-				}
-			} else if (untilRepath <= 0) {
-				untilRepath = REPATH_TICKS;
-				approach();
-			} else if (opening != null && getNavigation().isDone()) {
-				getMoveControl().setWantedPosition(opening.x, opening.y, opening.z, 1);
-			}
-		}
-
-		private void approach() {
-			opening = null;
-			Path direct = getNavigation().createPath(BlockPos.containing(quarryLastNoticed), 0);
-			if (direct == null || !direct.canReach()) {
-				Path toOpening = getNavigation().createPath(placesToReachFrom(), 0);
-				if (toOpening != null && toOpening.canReach()) {
-					opening = standingAt(toOpening.getTarget());
-					getNavigation().moveTo(toOpening, 1);
-					return;
-				}
-			}
-			getNavigation().moveTo(direct, 1);
-		}
-
-		/** The places it would fit from which it could reach a quarry where it last noticed them. */
-		private Set<BlockPos> placesToReachFrom() {
-			Set<BlockPos> places = new HashSet<>();
-			AABB body = quarry.getDimensions(quarry.getPose()).makeBoundingBox(quarryLastNoticed);
-			int reach = Mth.ceil(EldritchHorror.config().screecher().reach());
-			BlockPos center = BlockPos.containing(quarryLastNoticed);
-			CollisionContext own = CollisionContext.of(ScreecherEntity.this);
-			for (BlockPos pos : BlockPos.betweenClosed(center.offset(-reach - 1, -reach - Mth.ceil(getBbHeight()), -reach - 1),
-					center.offset(reach, reach + 1, reach))) {
-				Vec3 feet = standingAt(pos);
-				if (!level().getBlockState(pos.below()).getCollisionShape(level(), pos.below(), own).isEmpty()
-						&& canReach(feet, body)
-						&& level().noCollision(ScreecherEntity.this, getDimensions(getPose()).makeBoundingBox(feet))) {
-					places.add(pos.immutable());
-				}
-			}
-			return places;
-		}
-
-		/** Where its feet are when it has followed a path to this block. */
-		private Vec3 standingAt(BlockPos pos) {
-			double offset = Mth.floor(getBbWidth() + 1) * 0.5;
-			return new Vec3(pos.getX() + offset, pos.getY(), pos.getZ() + offset);
-		}
 	}
 
 	/** Runs from the nearest player. */
@@ -628,6 +681,8 @@ public class ScreecherEntity extends Monster implements GeoEntity {
 		super.defineSynchedData(data);
 		data.define(LEAVING, false);
 		data.define(COLOUR_ID, ScreecherColour.BONE_GREY.ordinal());
+		data.define(POSTURE_ID, ScreecherPosture.STANDING.ordinal());
+		data.define(CLIMBING, false);
 	}
 
 	@Override

@@ -97,6 +97,9 @@ public final class ConfigIO {
 			// 1e999 reads as infinity, which Gson cannot write back out.
 			return isNumber(value) && Double.isFinite(value.getAsDouble());
 		}
+		if (type == boolean.class) {
+			return value instanceof JsonPrimitive primitive && primitive.isBoolean();
+		}
 		// The only other type is the list of stage thresholds.
 		return value.isJsonArray() && value.getAsJsonArray().asList().stream().allMatch(ConfigIO::isWholeNumber);
 	}

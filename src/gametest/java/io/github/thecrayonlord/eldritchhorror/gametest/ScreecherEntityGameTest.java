@@ -645,17 +645,17 @@ public class ScreecherEntityGameTest {
 			helper.assertTrue(screecher.canStrike(player), "nothing is in the way");
 			box(helper);
 			helper.assertFalse(screecher.canStrike(player), "the wall should be in the way");
-			helper.setBlock(new BlockPos(4, FLOOR + 2, 3), Blocks.AIR);
+			helper.setBlock(new BlockPos(4, FLOOR + 2, 3), Blocks.STONE_SLAB);
 			helper.assertTrue(screecher.canStrike(player), "the gap should let it through");
 		});
 	}
 
-	/** It starts on the far side of the box from the gap, so it has to find it. */
+	/** The gap is half a block high, too low to crawl through. It starts on the far side of the box, so it has to find it. */
 	@GameTest(environment = NIGHT, maxTicks = 400)
 	public void reachesThroughGap(GameTestHelper helper) {
 		ServerPlayer player = joinPrey(helper);
 		box(helper);
-		helper.setBlock(new BlockPos(5, FLOOR + 2, 4), Blocks.AIR);
+		helper.setBlock(new BlockPos(5, FLOOR + 2, 4), Blocks.STONE_SLAB);
 		ScreecherEntity screecher = hunt(helper, player, SCREECHER_SPOT, Adaptations.none());
 		helper.startSequence()
 				.thenWaitUntil(() -> helper.assertTrue(player.getHealth() < player.getMaxHealth(), "the player should be hurt"))

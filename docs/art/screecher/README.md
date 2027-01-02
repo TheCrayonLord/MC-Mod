@@ -25,6 +25,10 @@
 `phantom-in-game.png` is a hallucination: a screecher 21 blocks away that only this client has, with none on the
 server. The view is zoomed in and has night vision.
 
+`in-game-doorway.jpg`, `in-game-doorway-inside.jpg` and `in-game-climbing.jpg` show it going through a doorway two blocks
+high and up a wall. Its body bends low for the doorway, but the figure is still drawn upright and so goes through the
+roof: the movements for stooping, crawling and climbing are not made yet.
+
 Seen in the game: `idle`, `screech`, `attack`, `run` and `flee`.
 Not verified on a client: `walk`, sound (that machine has no sound device), how smoothly the movements run
 into each other, and any real graphics card.
