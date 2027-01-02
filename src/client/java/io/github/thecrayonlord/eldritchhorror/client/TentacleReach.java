@@ -15,7 +15,7 @@ record TentacleReach(double[] turns, double lift) {
 	 * The first segment that can bend, counted from 0. Its foot is always right under where the tentacle stands. Those
 	 * below it are always under water, and come from the middle, where the body is.
 	 */
-	private static final int FIRST_BENT = 3;
+	static final int FIRST_BENT = 3;
 	/** The segment whose far end lies on the boat. What comes after it keeps its curl. */
 	static final int HOLDING = 16;
 	private static final int STEPS = 20;

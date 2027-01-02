@@ -11,7 +11,6 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import io.github.thecrayonlord.eldritchhorror.entity.KrakenTentacleEntity;
 import io.github.thecrayonlord.eldritchhorror.entity.ModEntities;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.Optional;
 import java.util.stream.IntStream;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
@@ -22,10 +21,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,29 +33,20 @@ public class KrakenTentacleRenderer extends GeoEntityRenderer<KrakenTentacleEnti
 	/** How far it can be from its hitbox, in blocks: over the boat, and below the water. */
 	private static final double REACH_OUTSIDE_HITBOX = 9;
 	private static final double UNITS_PER_BLOCK = 16;
-	/**
-	 * Where it lies on the boat: on the side nearest to it, this far from the boat's middle and this high above the
-	 * boat's own place. Any nearer, and its tip would be in the rider.
-	 */
-	static final double BOAT_SIDE = 0.95;
-	static final double BOAT_RIM = 0.8;
-	/**
-	 * Where it lies on a swimmer: this far to one side of them, and this high above their feet. It would be all that
-	 * they saw if it came down in front of them, and would go through their head if it came down behind.
-	 */
-	private static final double BESIDE_SWIMMER = 0.6;
-	private static final double SWIMMER_WAIST = 0.8;
 
 	private static final DataTicket<Grip> GRIP = DataTickets.create("eldritchhorror_kraken_grip", Grip.class);
-	/** How far its own place is below the surface that it is seen to reach, in blocks. */
-	private static final DataTicket<Double> DRAWN_OUT = DataTickets.create("eldritchhorror_kraken_drawn_out", Double.class);
+	private static final DataTicket<DrawnOut> DRAWN_OUT = DataTickets.create("eldritchhorror_kraken_drawn_out",
+			DrawnOut.class);
+
+	/** @param share how much it has closed on what it holds, from 0 to 1 */
+	private record Grip(double share, TentacleGrip at) {
+	}
 
 	/**
-	 * Where it has to lie on the boat.
-	 *
-	 * @param share how much it has closed on it, from 0 to 1
+	 * @param deep how far its own place is below the surface that it is seen to reach, in blocks
+	 * @param rootless how much of its root is drawn in, from 0 to 1
 	 */
-	private record Grip(double share, double forward, double height) {
+	private record DrawnOut(double deep, double rootless) {
 	}
 
 	public KrakenTentacleRenderer(EntityRendererProvider.Context context) {
@@ -79,11 +66,7 @@ public class KrakenTentacleRenderer extends GeoEntityRenderer<KrakenTentacleEnti
 		// The game lets a body lag behind the way it is turned. This always faces the boat.
 		state.bodyRot = entity.getYRot(partialTick);
 		if (entity instanceof KrakenTentacleEntity tentacle) {
-			Vec3 toSwimmer = toSwimmer(tentacle, partialTick);
-			if (toSwimmer != null) {
-				state.bodyRot += tentacle.closing(partialTick)
-						* (float) Math.toDegrees(Math.atan2(BESIDE_SWIMMER, toSwimmer.horizontalDistance()));
-			}
+			state.bodyRot += tentacle.closing(partialTick) * (float) grip(tentacle, partialTick).aside();
 		}
 		state.yRot = 0;
 	}
@@ -103,37 +86,12 @@ public class KrakenTentacleRenderer extends GeoEntityRenderer<KrakenTentacleEnti
 	@Override
 	public void addRenderData(KrakenTentacleEntity tentacle, @Nullable Void related, LivingEntityRenderState state,
 			float partialTick) {
-		state.addGeckolibData(GRIP, grip(tentacle, partialTick));
-		state.addGeckolibData(DRAWN_OUT, tentacle.drawnOut(partialTick));
+		state.addGeckolibData(GRIP, new Grip(tentacle.closing(partialTick), grip(tentacle, partialTick)));
+		state.addGeckolibData(DRAWN_OUT, new DrawnOut(tentacle.drawnOut(partialTick), tentacle.rootless(partialTick)));
 	}
 
-	private static Grip grip(KrakenTentacleEntity tentacle, float partialTick) {
-		double closing = tentacle.closing(partialTick);
-		Vec3 toSwimmer = toSwimmer(tentacle, partialTick);
-		if (toSwimmer != null) {
-			return new Grip(closing, Math.hypot(toSwimmer.horizontalDistance(), BESIDE_SWIMMER),
-					toSwimmer.y + SWIMMER_WAIST);
-		}
-		Vec3 toBoat = tentacle.boatPosition().subtract(tentacle.position());
-		return new Grip(closing, toBoat.horizontalDistance() - BOAT_SIDE, toBoat.y + BOAT_RIM);
-	}
-
-	/**
-	 * Where the swimmer is that it holds, from where it stands, as this client sees them both: what it hears of where
-	 * the tentacle goes comes late. Null if it holds no swimmer.
-	 */
-	private static @Nullable Vec3 toSwimmer(KrakenTentacleEntity tentacle, float partialTick) {
-		if (tentacle.closing(partialTick) == 0) {
-			return null;
-		}
-		Vec3 held = tentacle.boatPosition();
-		AABB there = new AABB(held, held);
-		if (!tentacle.level().getEntitiesOfClass(AbstractBoat.class, there.inflate(1)).isEmpty()) {
-			return null;
-		}
-		return tentacle.level().getEntitiesOfClass(Player.class, there.inflate(1.5, 3, 1.5), player -> !player.isPassenger())
-				.stream().min(Comparator.comparingDouble(player -> player.distanceToSqr(held)))
-				.map(player -> player.getPosition(partialTick).subtract(tentacle.getPosition(partialTick))).orElse(null);
+	private static TentacleGrip grip(KrakenTentacleEntity tentacle, float partialTick) {
+		return TentacleGrip.on(tentacle.toBoat(), tentacle.toSwimmer(partialTick), tentacle.towardsSwimmer(partialTick));
 	}
 
 	/** Whoever is under water sees it before it breaks the surface, and after it has gone down. */
@@ -160,19 +118,19 @@ public class KrakenTentacleRenderer extends GeoEntityRenderer<KrakenTentacleEnti
 		if (grip == null || segments.length == 0) {
 			return;
 		}
-		double drawnOut = pass.getOrDefaultGeckolibData(DRAWN_OUT, 0.0);
+		DrawnOut drawnOut = pass.getGeckolibData(DRAWN_OUT);
 		if (grip.share > 0) {
 			reach(segments, bones, grip);
 		}
-		if (drawnOut > 0) {
-			drawOut(segments, bones, drawnOut * UNITS_PER_BLOCK);
+		if (drawnOut != null && (drawnOut.deep > 0 || drawnOut.rootless > 0)) {
+			drawOut(segments, bones, drawnOut);
 		}
 	}
 
 	private static void reach(GeoBone[] segments, BoneSnapshots bones, Grip grip) {
 		double[] joints = joints(segments);
-		TentacleReach reach = TentacleReach.towards(turns(segments, bones), joints, grip.forward * UNITS_PER_BLOCK,
-				grip.height * UNITS_PER_BLOCK);
+		TentacleReach reach = TentacleReach.towards(turns(segments, bones), joints, grip.at.forward() * UNITS_PER_BLOCK,
+				grip.at.height() * UNITS_PER_BLOCK);
 		for (int i = 0; i < segments.length; i++) {
 			turn(bones.get(segments[i]), grip.share * reach.turns()[i]);
 		}
@@ -180,13 +138,19 @@ public class KrakenTentacleRenderer extends GeoEntityRenderer<KrakenTentacleEnti
 				+ grip.share * (reach.lift() - arm.getTranslateY()))));
 	}
 
-	private static void drawOut(GeoBone[] segments, BoneSnapshots bones, double deep) {
+	private static void drawOut(GeoBone[] segments, BoneSnapshots bones, DrawnOut drawnOut) {
 		double[] joints = joints(segments);
-		TentacleStretch stretch = TentacleStretch.raising(turns(segments, bones), joints, deep);
+		double foot = joints[0] + bones.get("arm").map(BoneSnapshot::getTranslateY).orElse(0F);
+		TentacleStretch stretch = TentacleStretch.raising(turns(segments, bones), joints, foot,
+				drawnOut.deep * UNITS_PER_BLOCK, drawnOut.rootless);
+		// The front of a model is where its last axis goes down.
+		bones.ifPresent("arm", arm -> arm.setTranslateY((float) (arm.getTranslateY() + stretch.up()))
+				.setTranslateZ((float) (arm.getTranslateZ() - stretch.forward())));
 		for (int i = 0; i < segments.length; i++) {
 			float length = (float) stretch.lengths()[i];
+			float width = (float) stretch.widths()[i];
 			turn(bones.get(segments[i]), stretch.turns()[i]);
-			bones.ifPresent("skin_" + (i + 1), skin -> skin.setScaleY(length));
+			bones.ifPresent("skin_" + (i + 1), skin -> skin.setScale(width, length, width));
 			if (i + 1 < segments.length) {
 				BoneSnapshot next = bones.get(segments[i + 1]);
 				next.setTranslateY(next.getTranslateY() + (float) ((length - 1) * (joints[i + 1] - joints[i])));

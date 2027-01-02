@@ -45,7 +45,7 @@ public class KrakenShadowEntity extends Entity implements GeoEntity {
 	/** So near to its place, in blocks, it no longer turns towards that: it only comes to lie in line with its way there. */
 	private static final double NEAR = 0.5;
 	/** The most that it turns in a tick, in degrees. Anything so large is slow to come about. */
-	private static final float TURN_SPEED = 3;
+	private static final float TURN_SPEED = 4.5F;
 	private static final EntityDataAccessor<Boolean> SINKING = SynchedEntityData.defineId(KrakenShadowEntity.class,
 			EntityDataSerializers.BOOLEAN);
 	private static final RawAnimation SWIM = RawAnimation.begin().thenLoop("swim");

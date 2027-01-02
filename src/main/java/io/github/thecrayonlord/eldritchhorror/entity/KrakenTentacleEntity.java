@@ -61,14 +61,11 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	}
 
 	/** How long it takes to come out of the dark, and to go back into it. */
-	private static final int FADE_TICKS = 8;
-	/** How long it is seen to go down before it fades. Then it is under the surface, but not out of a swimmer's sight. */
-	private static final int SEEN_SINKING_TICKS = 20;
+	private static final int FADE_TICKS = 7;
+	/** How long one takes to go down and be gone. As another comes up only then, this is more than looks. */
+	public static final int SINK_TICKS = 20;
 	/** The same for one that is cut: it thrashes first. */
-	private static final int SEEN_CUT_TICKS = 29;
-	/** How long one takes to go down and be gone. A little longer than is needed, as clients may hear late of it. */
-	public static final int SINK_TICKS = SEEN_SINKING_TICKS + FADE_TICKS + 2;
-	public static final int CUT_TICKS = SEEN_CUT_TICKS + FADE_TICKS + 1;
+	public static final int CUT_TICKS = 30;
 	/** How long it waits to be tended again before it takes its encounter to be over. */
 	private static final int FORGOTTEN_TICKS = 20;
 	/**
@@ -102,6 +99,16 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	private static final EntityDataAccessor<Float> HEIGHT = SynchedEntityData.defineId(KrakenTentacleEntity.class,
 			EntityDataSerializers.FLOAT);
 
+	/** The entity id of the swimmer whom it holds, or has held, and 0 if it is there for a boat. */
+	private static final EntityDataAccessor<Integer> SWIMMER = SynchedEntityData.defineId(KrakenTentacleEntity.class,
+			EntityDataSerializers.INT);
+	private static final int NOBODY = 0;
+	/** One who is farther than this from where it holds them was taken elsewhere, and it has not heard of that yet. */
+	private static final double ELSEWHERE = 8;
+	/** How far off and how far down the body can be that it comes from. */
+	private static final double BODY_ASIDE = 13;
+	private static final double BODY_BELOW = 36;
+
 	private final AnimatableInstanceCache animations = GeckoLibUtil.createInstanceCache(this);
 	private int ticksAlone;
 	private int ticksSinking;
@@ -113,6 +120,15 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	/** How far its bend stands above its own place to reach the surface, in blocks, now and a tick ago. */
 	private double drawnOut;
 	private double drawnOutBefore;
+	/** How much of the way its end has come from a boat to a swimmer who jumped out of it, now and a tick ago. */
+	private float towardsSwimmer;
+	private float towardsSwimmerBefore;
+	/** How much of its root is drawn in, as there is no body below for it to come from, now and a tick ago. */
+	private float rootless;
+	private float rootlessBefore;
+	/** Where the boat was from here, and the swimmer, when it last went for them. */
+	private Vec3 lastToBoat = Vec3.ZERO;
+	private @Nullable Vec3 lastToSwimmer;
 	private final Fading clearness = new Fading();
 	private int ticksGoing;
 
@@ -142,12 +158,18 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		data.define(STATE, State.RISING.ordinal());
 		data.define(TO_BOAT, new Vector3f());
 		data.define(HEIGHT, 0F);
+		data.define(SWIMMER, NOBODY);
 	}
 
 	/* What it does */
 
 	public State state() {
 		return State.values()[entityData.get(STATE)];
+	}
+
+	/** Whether it is there for a swimmer, and not for a boat. That never changes back. */
+	public boolean isForSwimmer() {
+		return entityData.get(SWIMMER) != NOBODY;
 	}
 
 	/** Where the boat is that it goes for, or the swimmer. */
@@ -171,11 +193,12 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	}
 
 	/**
-	 * Has it stand with its usual height above this place, or more if the surface is higher than that. So one that holds
-	 * a swimmer far down can also be struck from a boat above, by someone who looks down at it.
+	 * Has it stand for this swimmer with its usual height above this place, or more if the surface is higher than that.
+	 * So one that holds them far down can also be struck from a boat above, by someone who looks down at it.
 	 */
-	public void stand(Vec3 place, double surface) {
+	public void stand(Entity swimmer, Vec3 place, double surface) {
 		setPos(place);
+		entityData.set(SWIMMER, swimmer.getId());
 		entityData.set(HEIGHT, (float) Math.max(0, surface - place.y));
 	}
 
@@ -213,11 +236,24 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 		super.tick();
 		closingBefore = closing;
 		boolean holds = state() == State.GRIPPING && !isDeadOrDying();
+		towardsSwimmerBefore = towardsSwimmer;
+		if (!isForSwimmer()) {
+			lastToBoat = new Vec3(entityData.get(TO_BOAT));
+		} else {
+			// One that holds nothing yet has no way to come from a boat.
+			towardsSwimmer = closing == 0 ? 1 : Mth.approach(towardsSwimmer, 1, 1F / BLEND_TICKS);
+			lastToSwimmer = toSwimmer(1);
+		}
+		rootlessBefore = rootless;
+		if (holds && isForSwimmer()) {
+			rootless = Mth.approach(rootless, isOverTheBody() ? 0 : 1, 1F / BLEND_TICKS);
+		}
 		closing = Mth.approach(closing, holds ? 1 : 0, 1F / blendTicks());
 		drawnOutBefore = drawnOut;
 		drawnOut = holds ? Math.min(entityData.get(HEIGHT), drawnOut + DRAW_OUT_SPEED) : drawnOut * DRAW_IN;
 		boolean goes = state() == State.SINKING || isDeadOrDying();
-		clearness.tick(!goes || ++ticksGoing <= (isDeadOrDying() ? SEEN_CUT_TICKS : SEEN_SINKING_TICKS), FADE_TICKS);
+		// Gone a tick before it is removed, as a client may hear of that a tick early.
+		clearness.tick(!goes || ++ticksGoing < (isDeadOrDying() ? CUT_TICKS : SINK_TICKS) - FADE_TICKS, FADE_TICKS);
 		// One that is cut is removed as the dead are.
 		if (level().isClientSide() || isDeadOrDying()) {
 			return;
@@ -376,6 +412,46 @@ public class KrakenTentacleEntity extends LivingEntity implements GeoEntity {
 	/** How much of the way it has come down on the boat, from 0 to 1, since it took hold of it. */
 	public float closing(float partialTick) {
 		return Mth.lerp(partialTick, closingBefore, closing);
+	}
+
+	/** How much of the way its end has come from a boat to a swimmer, from 0 to 1. Always 0 for one that only had a boat. */
+	public float towardsSwimmer(float partialTick) {
+		return Mth.lerp(partialTick, towardsSwimmerBefore, towardsSwimmer);
+	}
+
+	/** Where the boat is, from here, or where it was before it let go of it for a swimmer. */
+	public Vec3 toBoat() {
+		return isForSwimmer() ? lastToBoat : new Vec3(entityData.get(TO_BOAT));
+	}
+
+	/**
+	 * Where the swimmer is, from here. While it holds them this is where they are seen to be, as what clients hear of
+	 * where it goes comes late. Once it lets go, it is where they were then. Null if it is there for a boat.
+	 */
+	public @Nullable Vec3 toSwimmer(float partialTick) {
+		if (!isForSwimmer()) {
+			return null;
+		}
+		if (state() == State.GRIPPING && !isDeadOrDying() || lastToSwimmer == null) {
+			Entity swimmer = level().getEntity(entityData.get(SWIMMER));
+			if (swimmer != null && swimmer.position().closerThan(boatPosition(), ELSEWHERE)) {
+				return swimmer.getPosition(partialTick).subtract(getPosition(partialTick));
+			}
+		}
+		return lastToSwimmer != null ? lastToSwimmer : new Vec3(entityData.get(TO_BOAT));
+	}
+
+	/**
+	 * How much of its root is to be drawn in, from 0 to 1. One that took somebody from a boat can go down past the body,
+	 * which stays below the boat, and would trail its root in the open water below them.
+	 */
+	public float rootless(float partialTick) {
+		return Mth.lerp(partialTick, rootlessBefore, rootless);
+	}
+
+	private boolean isOverTheBody() {
+		AABB below = new AABB(getX(), getY() - BODY_BELOW, getZ(), getX(), getY() - 1, getZ()).inflate(BODY_ASIDE, 0, BODY_ASIDE);
+		return !level().getEntitiesOfClass(KrakenShadowEntity.class, below, shadow -> shadow.getY() < getY() - 1).isEmpty();
 	}
 
 	/** How far above its own place its bend stands, in blocks, so that it is seen from the surface to the swimmer. */

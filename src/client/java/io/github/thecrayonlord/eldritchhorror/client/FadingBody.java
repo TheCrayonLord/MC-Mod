@@ -4,6 +4,7 @@ import com.geckolib.renderer.base.RenderPassInfo;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.function.Function;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.OrderedSubmitNodeCollector;
 import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollection;
@@ -15,6 +16,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Util;
+import net.minecraft.world.level.material.FogType;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -42,8 +44,12 @@ final class FadingBody {
 		if (all == null || ARGB.alpha(pass.renderColor()) == 0) {
 			return;
 		}
-		// With what is solid, but after all of that, so that what is behind it is there to be seen through it.
-		all.solid.submit(new CustomFeatureRenderer.Submit(pass.poseStack().last().copy(), TYPE.apply(texture),
+		// After all that is behind it, so that this is there to be seen through it. From under water the surface is a part of
+		// that, and the game draws it last of all. From above it has to come first, or it would hide this.
+		// With improved transparency the game keeps what is drawn so late apart, and every box would show through the others.
+		boolean late = pass.cameraState().fogType == FogType.WATER
+				&& !Minecraft.getInstance().options.improvedTransparency().get();
+		(late ? all.afterTerrain : all.solid).submit(new CustomFeatureRenderer.Submit(pass.poseStack().last().copy(), TYPE.apply(texture),
 				(pose, vertices) -> {
 					// First it is drawn so that nothing of it is seen. That only leaves how near each spot of it is.
 					draw(pass, pose, vertices, ARGB.color(0, pass.renderColor()));

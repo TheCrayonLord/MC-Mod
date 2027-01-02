@@ -35,7 +35,7 @@ BLOCK = 16
 # ---------------------------------------------------------------------------------------------
 # The tentacle's shape.
 
-TENTACLE_TEXTURE = 512
+TENTACLE_TEXTURE = 640
 # Texture pixels to a model unit.
 DENSITY = 1.6
 
@@ -84,8 +84,6 @@ def segment(b, name, number, low, high):
         b.add(name, "hide", (0, middle, 0.02 * wide), (across * wide, tall, deep * wide * 0.94))
     under = -0.45 * wide
     b.add(name, "belly", (0, middle, under), (0.7 * wide, tall - 0.06 * wide, 0.14 * wide))
-    if number < FIRST_BENT - 1:
-        return
     # A fold of thick skin round it at each joint, and a broken keel down its back.
     fold = width_at(low) * (1.03 + 0.07 * float(lattice(np.array([[number, 0]]), 11)[0]))
     b.add(name, "fold", (0, low + 0.07 * wide, 0.1 * wide), (fold, 0.2 * wide, 0.74 * fold))
@@ -226,12 +224,16 @@ RING_RADIUS = 4 * BLOCK
 LOOMS_AT = -13
 # How low it has to go for nothing of it to be left above the water.
 UNDER = -150
+# How high the middle of the body is, which hides what is below that.
+BODY_AT = -8.5 * BLOCK
 
 
 class TentaclePose:
-    def __init__(self, leans, lift=0.0, sideways=None):
+    def __init__(self, leans, lift=0.0, sideways=None, hidden=False):
         self.leans = rooted(leans)
         self.lift = lift
+        # Whether its roots are not there while they are down in the body. They would be seen to come out below that.
+        self.hidden = hidden
         # How far each segment is bent to its left from the one before it.
         self.sideways = np.zeros(len(LENGTHS)) if sideways is None else sideways
 
@@ -239,6 +241,9 @@ class TentaclePose:
         bends = np.diff(self.leans, prepend=0)
         pose = {name: {"rotation": (bends[at], 0, self.sideways[at])} for at, name in enumerate(SEGMENTS)}
         pose["arm"] = {"position": (0, LOWERED + self.lift, -FOOT_NEARER)}
+        tops = joints(self.leans, self.lift)[1:, 1]
+        for at, skin in enumerate(ROOT_SKINS):
+            pose[skin] = {"scale": (0.0, 0.0, 0.0) if self.hidden and tops[at] < BODY_AT else (1.0, 1.0, 1.0)}
         return {bone: pose[bone] for bone in bones}
 
 
@@ -257,7 +262,7 @@ def rise(time, length):
     curl = keys(time, (0.3, 0), (length, 1))
     lift = keys(time, (0, UNDER), (0.95, LOOMS_AT - 12), (1.4, LOOMS_AT + 2), (length, settled.lift))
     shiver = np.array([2.2 * math.sin(9 * time - 5 * at) * at for at in ALONG]) * (1 - curl)
-    return TentaclePose(SPEAR + (settled.leans - SPEAR) * curl, lift, settled.sideways * curl + shiver)
+    return TentaclePose(SPEAR + (settled.leans - SPEAR) * curl, lift, settled.sideways * curl + shiver, hidden=True)
 
 
 def grip(time, length):
@@ -271,7 +276,7 @@ def grip(time, length):
 
 def sink(time, length):
     """It lets go and slides under, tip last."""
-    down = keys(time, (0, 0.35), (length, 1))
+    down = keys(time, (0, 0.35), (0.4, 1))
     return TentaclePose(LOOMING * (1 - 0.55 * down), UNDER * down)
 
 
@@ -285,8 +290,9 @@ def cut(time, length):
     return TentaclePose(leans, keys(time, (0, LOOMS_AT), (0.25, LOOMS_AT - 4), (0.55, LOOMS_AT - 14), (length, UNDER)), 7 * pain * lash)
 
 
+ROOT_SKINS = SKINS[:FIRST_BENT]
 TENTACLE_BONES = ("arm", *SEGMENTS)
-TENTACLE_CYCLES = {"rise": (rise, 2.0, False, TENTACLE_BONES), "sway": (sway, 4.0, True, TENTACLE_BONES),
+TENTACLE_CYCLES = {"rise": (rise, 2.0, False, (*TENTACLE_BONES, *ROOT_SKINS)), "sway": (sway, 4.0, True, TENTACLE_BONES),
                    "grip": (grip, 2.4, True, TENTACLE_BONES), "sink": (sink, 0.6, False, TENTACLE_BONES),
                    "cut": (cut, 1.35, False, TENTACLE_BONES)}
 
@@ -305,7 +311,7 @@ def write_tentacle():
 # that slide from side to side. Nothing of it overlaps, as what overlaps would be darker.
 
 SLICE = 0.5 * BLOCK
-FRONT, BACK = -11 * BLOCK, 15 * BLOCK
+FRONT, BACK = -11 * BLOCK, 16 * BLOCK
 SLICES = [f"slice_{number}" for number in range(1, round((BACK - FRONT) / SLICE) + 1)]
 SHADE_HALF = 8 * BLOCK
 SHADOW_TEXTURE = 256
@@ -337,25 +343,33 @@ def arms(z):
             for at in (-5, -3, -1, 1, 3, 5) if along < 7.5 - 0.5 * abs(at - 1.3)]
 
 
+def body_half_width(z):
+    """The same for the solid body. It narrows evenly into its arms, as a neck there would make those look like a tail."""
+    return np.interp(z / BLOCK, (-11, -10.7, -10, -9, -7, -4.5, -1, 1.5, 3.5, 5.5, 7, 8),
+                     (0, 1.1, 1.9, 2.5, 3.2, 3.9, 4.4, 4.1, 3.4, 2.5, 1.5, 0))
+
+
 def body_arms(z):
     """The place across and up, and the half width and height, of each arm of the solid body in a slice, in blocks.
 
     They come out all round its mouth and spread to all sides, each with a wave of its own, as the whole mass of them
-    is seen from the side and from below. The shade has fewer, as they would run together in it.
+    is seen from the side and from below. The longest are in the middle, or they would look like a forked tail. The
+    shade has fewer, as they would run together in it.
     """
     along = z / BLOCK - 4.5
     found = []
-    for at in range(10):
-        angle = math.radians(36 * at + 11 * math.sin(5 * at))
-        if 0 < along < 10.4 - 3.5 * abs(math.sin(2.3 * at)):
+    for at in range(14):
+        inner = at >= 9
+        angle = math.radians(72 * at + 20 if inner else 40 * at + 11 * math.sin(5 * at))
+        if 0 < along < (11.4 - 0.6 * (at - 9) if inner else 10.2 - 3 * abs(math.sin(2.3 * at))):
             ends = []
             for spot in (along - 0.25, along + 0.25):
-                out, curl = 1.25 + 0.24 * spot, 0.13 * spot
+                out, curl = (0.45 + 0.12 * spot, 0.11 * spot) if inner else (1.35 + 0.25 * spot, 0.13 * spot)
                 ends.append((1.35 * out * math.cos(angle) + curl * math.sin(0.8 * spot + 2.1 * at),
                              out * math.sin(angle) + curl * math.sin(0.7 * spot + 1.3 * at + 1)))
             (x, y), (next_x, next_y) = ends
             # Wide enough to touch the next piece, however far aside that is.
-            thick = max(0.17, 0.62 - 0.046 * along)
+            thick = max(0.15, 0.5 - 0.035 * along)
             found.append(((x + next_x) / 2, (y + next_y) / 2, thick + abs(next_x - x) / 2, thick + abs(next_y - y) / 2))
     return found
 
@@ -401,7 +415,7 @@ def body_cubes(at):
     middle = low + SLICE / 2
     # Everything that is on it is the same plain dark, from a corner of the texture that the shade does not reach.
     uv = {face: {"uv": [SHADOW_TEXTURE - 16, 0], "uv_size": [16, 16]} for face in ("north", "south", "east", "west", "up", "down")}
-    half = float(half_width(middle)) * BLOCK
+    half = float(body_half_width(middle)) * BLOCK
     boxes = [(0, 0, across * half, tall * half) for across, tall in ((1, 0.34), (0.82, 0.56), (0.5, 0.72))] if half > 0 else []
     boxes += [tuple(BLOCK * length for length in arm) for arm in body_arms(middle)]
     return [{"origin": [round(float(x - across), 3), round(float(y - tall), 3), low],

@@ -243,7 +243,7 @@ public final class SwimmerAttack implements KrakenVisit {
 		Vec3 away = swimmer.position().subtract(tentacle.position()).multiply(1, 0, 1).normalize();
 		Vec3 nearer = nearer(swimmer.position(), tentacle.position(), c);
 		nearer = nearer.scale(Math.min(1, c.krakenPullSpeed() / Math.max(nearer.length(), 1e-9)));
-		tentacle.stand(new Vec3(tentacle.getX() + nearer.x, line, tentacle.getZ() + nearer.z), surface);
+		tentacle.stand(swimmer, new Vec3(tentacle.getX() + nearer.x, line, tentacle.getZ() + nearer.z), surface);
 		tentacle.tend(swimmer.position().add(away.scale(NEARER_THAN_A_BOAT)), state.phase() == Phase.GRIPPING
 				? KrakenTentacleEntity.State.GRIPPING : KrakenTentacleEntity.State.RISING);
 	}

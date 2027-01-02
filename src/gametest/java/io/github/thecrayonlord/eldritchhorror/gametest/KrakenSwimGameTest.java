@@ -94,6 +94,9 @@ public class KrakenSwimGameTest {
 			sea.pass((int) ((TREADING - BOTTOM) / DEFAULTS.krakenPullSpeed()) + 14);
 			assertAt(sea, BOTTOM, "once pulled down");
 			helper.assertValueEqual(tentacle.state(), KrakenTentacleEntity.State.GRIPPING, "what it does");
+			helper.assertTrue(tentacle.toSwimmer(1).add(tentacle.position()).closerThan(sea.player.position(), 0.01),
+					"its end should be seen to go for them");
+			helper.assertValueEqual(tentacle.rootless(1), 0F, "how much of its root is drawn in over the body");
 			helper.assertTrue(tentacle.boatPosition().closerThan(sea.player.position(), 0.6), "it should bend towards them");
 			while (!grab.isOver()) {
 				assertAt(sea, BOTTOM, "while it holds them");
@@ -552,11 +555,14 @@ public class KrakenSwimGameTest {
 			helper.assertValueEqual(attack.swimmers().size(), 1, "those who are taken");
 			helper.assertValueEqual(KrakenDirector.visits(sea.level).size(), 1, "encounters");
 			helper.assertValueEqual(sea.tentacles().size(), C.krakenTentacles(), "tentacles, and none more");
+			List<KrakenTentacleEntity> theirs = sea.tentacles().stream().filter(KrakenTentacleEntity::isForSwimmer).toList();
+			helper.assertValueEqual(theirs.size(), 1, "tentacles that are for them");
+			assertComesOverFromTheBoat(sea, theirs.getFirst(), boat);
 			int left = (int) ((C.krakenCrushSeconds() - crushBefore) * TICKS_PER_SECOND / C.krakenTentacles());
-			sea.pass(left + 2);
+			sea.pass(left + 2 - COMES_OVER_TICKS);
 			helper.assertTrue(boat.isRemoved(), "the boat should be crushed no later than with them in it");
 			helper.assertFalse(sea.isOver(), "it should still hold them");
-			sea.pass(KrakenTentacleEntity.SINK_TICKS + 1);
+			sea.pass(20);
 			helper.assertValueEqual(sea.tentacles().size(), 1, "tentacles once the boat is gone");
 			assertAt(sea, SURFACE - POOL + 2, "pulled down");
 			helper.assertTrue(sea.passUntil(C.krakenHoldSeconds(), sea::isOver), "it should let go");
@@ -564,6 +570,24 @@ public class KrakenSwimGameTest {
 			assertGraceBegan(sea, sea.player);
 			sea.assertNothingLeft("once it let go of the one who jumped");
 		});
+	}
+
+	private static final int COMES_OVER_TICKS = 8;
+
+	/** What is seen of it does not leap from the boat to them. */
+	private static void assertComesOverFromTheBoat(KrakenScene sea, KrakenTentacleEntity tentacle, AbstractBoat boat) {
+		sea.helper.assertTrue(tentacle.closing(1) > 0.5, "it should have closed on the boat");
+		Vec3 toBoat = tentacle.toBoat();
+		float before = tentacle.towardsSwimmer(1);
+		sea.helper.assertTrue(before < 0.3, "it should only just begin to come over, and is at " + before);
+		for (int i = 0; i < COMES_OVER_TICKS; i++) {
+			sea.tick();
+			float now = tentacle.towardsSwimmer(1);
+			sea.helper.assertTrue(now - before < 0.13, "it went from " + before + " to " + now);
+			sea.helper.assertValueEqual(tentacle.toBoat(), toBoat, "where the boat was");
+			before = now;
+		}
+		sea.helper.assertValueEqual(before, 1F, "how far it has come over");
 	}
 
 	/** With only the one across the boat from them left, it comes near enough to be cut. */

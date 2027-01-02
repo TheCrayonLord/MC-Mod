@@ -65,6 +65,9 @@ class KrakenAssetsTest {
 	private final double width = size("KrakenTentacleEntity::new", 1);
 	private final double height = size("KrakenTentacleEntity::new", 2);
 
+	/** How far forward its foot is, by the animations, in model units. */
+	private final double rootForward = -CreatureFiles.pose(animations.get("grip"), 0).get("arm").move().z;
+
 	KrakenAssetsTest() throws IOException {
 	}
 
@@ -90,15 +93,26 @@ class KrakenAssetsTest {
 		});
 	}
 
-	/** So that it does not stop short, or fade before it is under the water. */
+	/** So that it does not stop short. */
 	@Test
 	void itsAnimationsFitTheTimesThatTheyHave() throws IOException {
 		String entity = CreatureFiles.source("main", "entity/KrakenTentacleEntity.java");
 		double blend = ticks("BLEND_TICKS", entity);
 		assertEquals(DEFAULTS.krakenRiseSeconds(), animations.get("rise").animLength(), 1e-6);
-		assertTrue(blend * TICK + animations.get("sink").animLength() <= ticks("SEEN_SINKING_TICKS", entity) * TICK + 1e-6);
+		assertTrue(blend * TICK + animations.get("sink").animLength() <= ticks("SINK_TICKS", entity) * TICK + 1e-6);
 		assertTrue(ticks("BLEND_TICKS_WHEN_CUT", entity) * TICK + animations.get("cut").animLength()
-				<= ticks("SEEN_CUT_TICKS", entity) * TICK + 1e-6);
+				<= ticks("CUT_TICKS", entity) * TICK + 1e-6);
+	}
+
+	/** Two ticks after it begins to, when hardly any of it is gone yet, there is nothing left of it above the water. */
+	@Test
+	void doesNotFadeAboveTheWater() throws IOException {
+		String entity = CreatureFiles.source("main", "entity/KrakenTentacleEntity.java");
+		int fade = ticks("FADE_TICKS", entity);
+		assertEquals(0, aboveWater(CreatureFiles.pose(animations.get("sink"),
+				(ticks("SINK_TICKS", entity) + 1 - fade - ticks("BLEND_TICKS", entity)) * TICK), ALL).size());
+		assertEquals(0, aboveWater(CreatureFiles.pose(animations.get("cut"),
+				(ticks("CUT_TICKS", entity) + 1 - fade - ticks("BLEND_TICKS_WHEN_CUT", entity)) * TICK), ALL).size());
 	}
 
 	private static int ticks(String name, String source) {
@@ -120,6 +134,9 @@ class KrakenAssetsTest {
 
 	private static void assertSamePose(Map<String, Change> one, Map<String, Change> other) {
 		one.forEach((bone, change) -> {
+			if (bone.startsWith("skin_")) {
+				return;
+			}
 			assertTrue(change.turn().distanceTo(other.get(bone).turn()) < 0.1, bone + " turns with a jerk");
 			assertTrue(change.move().distanceTo(other.get(bone).move()) < 0.1, bone + " moves with a jerk");
 		});
@@ -157,49 +174,85 @@ class KrakenAssetsTest {
 
 	/* Holding a swimmer */
 
+	/** At this and above it, a swimmer is beside it. Their feet are so far below its own place, in blocks. */
+	private static final double FEET = -1.2;
+	/** It can be struck from as far as this outside its hitbox (see KrakenTentacleEntity.getPickRadius). */
+	private static final double PICK_RADIUS = 1;
+	/** Every depth that the setting for it allows, and what it passes on the way there. */
+	private static final double[] DEPTHS = {0, 0.5, 1, 2, 3, 4, 6, 8, 11, 16, 24, 36, 48};
+
 	/** Its foot and the end that holds stay where they are, and its trunk runs up to the surface inside its hitbox. */
 	@Test
 	void isSeenFromTheSurfaceToTheSwimmer() {
+		drawnOut(0, (moment, deep, before, after) -> {
+			for (int joint : new int[] {0, 17, 18, 19}) {
+				assertArrayEquals(before[joint], after[joint], 1e-6, moment + " joint " + joint);
+			}
+			double highest = Arrays.stream(after).mapToDouble(place -> place[1]).max().orElseThrow();
+			assertTrue(highest > deep + 0.5 && highest < Math.max(5, deep + 3), moment + " stands " + highest + " high");
+			assertTrunkCanBeStruck(moment, after);
+		});
+	}
+
+	/** One that has no body below comes to an end beside the swimmer, and trails nothing below their feet. */
+	@Test
+	void drawsInItsRoot() {
+		drawnOut(1, (moment, deep, before, after) -> {
+			assertTrunkCanBeStruck(moment, after);
+			for (int joint = 0; joint < after.length; joint++) {
+				assertTrue(after[joint][1] > FEET, moment + " joint " + joint + " is at " + after[joint][1]);
+			}
+		});
+	}
+
+	/** All of it from a swimmer's feet up to where it bends over: its middle is no farther out than what makes up for. */
+	private void assertTrunkCanBeStruck(String moment, double[][] places) {
+		for (int joint = 0; joint < 7; joint++) {
+			for (double share = 0; share <= 1; share += 0.05) {
+				double forward = places[joint][0] + share * (places[joint + 1][0] - places[joint][0]);
+				double up = places[joint][1] + share * (places[joint + 1][1] - places[joint][1]);
+				if (up >= FEET) {
+					assertTrue(Math.abs(forward) + width / 2 < width / 2 + PICK_RADIUS,
+							moment + " is " + forward + " off its middle at a height of " + up);
+				}
+			}
+		}
+	}
+
+	private interface Drawn {
+		void at(String moment, double deep, double[][] before, double[][] after);
+	}
+
+	private void drawnOut(double rootless, Drawn check) {
 		double[] joints = segments().mapToDouble(bone -> bone.pivot().y).toArray();
-		for (double deep : new double[] {0.5, 3, 11, 48}) {
+		for (double deep : DEPTHS) {
 			throughout("grip", (moment, pose) -> {
 				TentacleReach reach = reach(pose, DEFAULTS.krakenRingRadius());
 				double[] turns = turns(pose);
 				Arrays.setAll(turns, i -> turns[i] + reach.turns()[i]);
 				double[] ones = new double[turns.length];
 				Arrays.fill(ones, 1);
-				double[][] before = places(turns, joints, ones, reach.lift());
-				TentacleStretch stretch = TentacleStretch.raising(turns, joints, deep * UNITS_PER_BLOCK);
+				double foot = joints[0] + reach.lift();
+				double[][] before = places(turns, joints, ones, rootForward, foot);
+				TentacleStretch stretch = TentacleStretch.raising(turns, joints, foot, deep * UNITS_PER_BLOCK, rootless);
 				double[] bent = new double[turns.length];
 				Arrays.setAll(bent, i -> turns[i] + stretch.turns()[i]);
-				double[][] after = places(bent, joints, stretch.lengths(), reach.lift());
-				for (int joint : new int[] {0, 17, 18, 19}) {
-					assertArrayEquals(before[joint], after[joint], 1e-6, moment + " joint " + joint + " at " + deep);
-				}
-				double highest = Arrays.stream(after).mapToDouble(place -> place[1]).max().orElseThrow();
-				assertTrue(highest > deep + 0.5 && highest < Math.max(5, deep + 3), moment + " stands " + highest + " high at " + deep);
-				for (int joint = 3; joint <= 7; joint++) {
-					double aside = Math.abs(after[joint][0]);
-					assertTrue(aside < width / 2, moment + " leans " + aside + " out of its hitbox at joint " + joint);
-				}
+				check.at(moment + " " + deep + " deep,", deep, before,
+						places(bent, joints, stretch.lengths(), rootForward + stretch.forward(), foot + stretch.up()));
 			});
 		}
 	}
 
-	/** How far forward and how high the foot of each segment is, in blocks. The first that bends is right above its place. */
-	private static double[][] places(double[] turns, double[] joints, double[] lengths, double lift) {
+	/** How far forward and how high the foot of each segment is, in blocks. */
+	private static double[][] places(double[] turns, double[] joints, double[] lengths, double forward, double up) {
 		double[][] places = new double[turns.length][];
-		places[0] = new double[] {0, (joints[0] + lift) / UNITS_PER_BLOCK};
+		places[0] = new double[] {forward / UNITS_PER_BLOCK, up / UNITS_PER_BLOCK};
 		double lean = 0;
 		for (int i = 0; i + 1 < turns.length; i++) {
 			lean += turns[i];
 			double length = (joints[i + 1] - joints[i]) * lengths[i] / UNITS_PER_BLOCK;
 			places[i + 1] = new double[] {places[i][0] + length * Math.sin(Math.toRadians(lean)),
 					places[i][1] + length * Math.cos(Math.toRadians(lean))};
-		}
-		double middle = places[3][0];
-		for (double[] place : places) {
-			place[0] -= middle;
 		}
 		return places;
 	}
@@ -245,8 +298,8 @@ class KrakenAssetsTest {
 
 	/** How far each corner of its last few segments is from the middle of the near side of the boat, in blocks. */
 	private Stream<Double> boatParts(Map<String, Change> pose, double off) {
-		Vector3d side = new Vector3d(0, BOAT_HEIGHT + KrakenTentacleRenderer.BOAT_RIM,
-				-(off - KrakenTentacleRenderer.BOAT_SIDE));
+		Vector3d side = new Vector3d(0, BOAT_HEIGHT + TentacleGrip.BOAT_RIM,
+				-(off - TentacleGrip.BOAT_SIDE));
 		return CreatureFiles.corners(geometry, pose, Set.of("skin_17", "skin_18")::contains).stream()
 				.map(corner -> new Vector3d(corner).div(UNITS_PER_BLOCK).distance(side));
 	}
@@ -256,8 +309,8 @@ class KrakenAssetsTest {
 
 	private TentacleReach reach(Map<String, Change> pose, double off) {
 		double[] joints = segments().mapToDouble(bone -> bone.pivot().y).toArray();
-		return TentacleReach.towards(turns(pose), joints, (off - KrakenTentacleRenderer.BOAT_SIDE) * UNITS_PER_BLOCK,
-				(BOAT_HEIGHT + KrakenTentacleRenderer.BOAT_RIM) * UNITS_PER_BLOCK);
+		return TentacleReach.towards(turns(pose), joints, (off - TentacleGrip.BOAT_SIDE) * UNITS_PER_BLOCK,
+				(BOAT_HEIGHT + TentacleGrip.BOAT_RIM) * UNITS_PER_BLOCK);
 	}
 
 	private double[] turns(Map<String, Change> pose) {

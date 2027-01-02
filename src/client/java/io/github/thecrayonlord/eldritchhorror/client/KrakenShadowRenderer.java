@@ -35,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  */
 public class KrakenShadowRenderer extends GeoEntityRenderer<KrakenShadowEntity, EntityRenderState> {
 	/** How far it can be from its hitbox, in blocks: it is far longer than that is. */
-	private static final double REACH_OUTSIDE_HITBOX = 14;
+	private static final double REACH_OUTSIDE_HITBOX = 16;
 	/** How far above it the surface is looked for, in blocks: farther than it ever swims below a boat. */
 	private static final int DEEPEST = 40;
 	/** How far above the water the shade lies, in blocks. */
