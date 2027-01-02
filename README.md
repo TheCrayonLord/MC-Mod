@@ -10,7 +10,7 @@ The mod is in early development. Three steps of it are built:
 2. The stranger, who watches from behind cover and at windows; night-gaunts, which carry players off
    from under the open night sky; and the warding lantern, which holds them back.
 3. Deep Ones, who come ashore in groups at night and remember who killed them; and the kraken, which crushes
-   boats and eats swimmers on deep ocean.
+   boats and eats swimmers on deep ocean, can be killed with much effort, and is kept off by a warding float.
 
 - Playtest notes, on how to install it and try it: [step 1](docs/playtest-step-1.md),
   [step 2](docs/playtest-step-2.md) and [step 3](docs/playtest-step-3.md)

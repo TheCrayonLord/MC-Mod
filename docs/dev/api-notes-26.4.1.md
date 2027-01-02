@@ -345,7 +345,7 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 
 ## Settings
 
-- `HorrorConfig` has 171 settings, and its constructor takes 219 of the 255 slots that Java allows (a double takes two). **Split it into nested records, with the same settings file, before adding many more.**
+- `HorrorConfig` has 183 settings, and its constructor takes 232 of the 255 slots that Java allows (a double takes two). **Split it into nested records, with the same settings file, before adding many more.**
 - Do not trust a settings file in `build/run` to have the new defaults: `runGameTest` deletes the one of the game tests, and nothing deletes that of the client.
 
 ## Deep Ones
@@ -364,7 +364,16 @@ By subject, from all of its tasks. Names of the mod's own classes are as they st
 - `TentacleShape` in the client is the whole line of a tentacle from the crown to its tip, for a boat, for a swimmer and in between. The renderer only lays the bones along it.
 - `SwimmerAttack.BEAK` is the damage of a bite. `KrakenRules` has the rate at which a diver is found.
 - `TentacleReach` in the client and `reach` in `tools/make_kraken_assets.py` must stay the same sum. So must `BOAT_SIDE` and `BOAT_RIM`.
-- In tests: `KrakenScene` is a pool of ocean within one tick. Its `Rower` and `Swimmer` play clients with a delay, obedient or not. `aimAndStrike` aims as a client does.
+- **Its life:** `KrakenLife` belongs to the `KrakenShade`, and so to one encounter. `KrakenShadowEntity` only says where it can be struck (`isStrikable`) and passes each blow on (`whenStruck`). `KrakenDirector.tickAttacks` hands a visit whose kraken is dead to `KrakenDeath`. `KrakenExposed` is a visit too, for no player. So `visits(level)` is not empty while one lies exposed.
+- `KrakenDirector.health(player)`, `quietLeft`, `setQuiet`. The quiet is a game time, and not a countdown.
+- **Aiming at two things in one place:** `KrakenShadowEntity.aimedAt` leaves out either the beak or the tentacles, as the game's pick radius makes a tentacle be hit from beside it wherever one looks.
+- `WardingFloats` keeps what is left of a float as an attachment of the boat, and syncs only how brightly it shines. `isGuarded(player, c)` is the question to ask before sending anything from the deep. `WardingFloatRenderer` is a `GeoObjectRenderer` that is drawn from a mixin in `AbstractBoatRenderer`.
+- **What is dropped under water sinks.** A new `ItemEntity` or `ExperienceOrb` leaps up at 0.2 blocks a tick or more, falls back in and
+  plunges for many blocks, and water lifts it again only slowly. Set its movement to zero if it is to stay at the surface.
+- **A new animation begins only when the blend before it is over**, and not during it. What must start at once needs a short blend
+  (`setTransitionTicks` in the handler), and what ends with the entity must count the blend in.
+- **Impaling** counts only against what is in `#minecraft:sensitive_to_impaling`. The body is in it, and the tentacles are not.
+- In tests: `KrakenScene` is a pool of ocean within one tick. Its `Rower` and `Swimmer` play clients with a delay, obedient or not. `aimAndStrike` aims as a client does. `isOver` is true while it lies exposed, and `sitOut` waits for the end of that.
 
 ## Entities
 

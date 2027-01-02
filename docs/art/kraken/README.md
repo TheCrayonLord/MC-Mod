@@ -24,8 +24,19 @@ spread out once it has come. The beak cannot be seen from there.
 Nothing of it pops up or vanishes. The shadow and the body fade in over a second and a half, and fade out as long. The
 tentacles grow out of the crown and go back into it, and fade in and out in about a third of a second.
 
+**Once all its tentacles are cut** it lies there for 15 seconds with its arms fallen apart and its beak wide open. That is
+the time to strike it. At each blow the two halves of the beak jerk back and nearly shut, for a third of a second.
+**When it dies** it starts up, draws its arms together, rolls over and goes down with its arms trailing, and fades. That
+takes four and a half seconds. Its beak, ink and tendons float up at the surface above it.
+
+**The warding float** is a small lantern under a bent frame, hung at the stern of the boat. Its light is bright while it is
+new, duller once a third of it is used, and nearly out in the last third. That is the only sign of how much is left.
+
+Like the rest, all of this is a proposal. The pictures of the float, the beak and the ink as items are placeholders.
+
 To change it, edit `tools/make_kraken_assets.py` and run it, then `python3 tools/render_creature.py kraken`. The first
-script writes the files that the game loads, and the second draws the pictures below. The written files are ordinary
+script writes the files that the game loads, and the second draws the pictures below. The float has a script of its own,
+`tools/make_warding_float_assets.py`. The written files are ordinary
 GeckoLib files and pictures. All can be edited by hand, but running the script again overwrites what was changed by
 hand.
 
@@ -41,6 +52,10 @@ from any side. The coil round the swimmer cannot. The hitbox is 1.8 blocks wide 
 waist, and never less than 3 blocks. It can be struck from up to half a block outside that, and no more, so that a friend
 who aims past the swimmer hits the tentacle and one who aims at the swimmer does not. `TentacleShapeTest` checks that
 whatever is drawn farther than 0.8 blocks from the swimmer lies within that, while it sways.
+
+**Of the body only the beak can be hit**, and only once the tentacles have begun to rise. The box for that is 2.6 blocks
+wide and goes from 0.6 blocks behind the ring of the mouth to 1.8 in front of it. `KrakenAssetsTest` checks that the beak,
+open or shut, is never more than 0.3 blocks outside it. While it flinches it may be.
 
 `KrakenAssetsTest` checks how far what is above the water stands out from its hitbox, in blocks at most:
 
@@ -94,6 +109,9 @@ that as much of it shows as of someone seated.
 | `ring.png` | Four of them round a boat |
 | `body.png` | The body swimming, and come for a swimmer: from the side, from above and from below |
 | `beak.png` | The beak in the middle of its crown, closed and open. The tentacles are left out |
+| `exposed.png` | The body while it still has tentacles, and exposed once they are cut. The tentacles are left out |
+| `throe.png` | Dying, at six moments |
+| `warding-float.png` | The float, new, a third used and nearly used up |
 | `shadow.png` | The shadow as it is laid on the water, while it swims and once it has come |
 
 ## Taken in the game
@@ -123,6 +141,11 @@ day is noon and the night is midnight, at the default brightness.
 | `in-game-eaten.png` | Eaten, with the game's message |
 | `in-game-diver.png` | A diver taken from the sea bed, and dragged up to the beak |
 | `in-game-swimmer-jumped.png` | One who jumped out of a gripped boat, dragged down between the other tentacles |
+| `in-game-float.png` | The float on a boat, new, a third used and nearly used up: by day, from behind, and at night |
+| `in-game-exposed.png` | The beak of an exposed kraken, as a diver from the boat sees it on the way down and beside it |
+| `in-game-strike.png` | A player who strikes that beak: from behind, and two blows as they see them |
+| `in-game-throe.png` | The kraken dying, from just after the last blow, each picture a third of a second after the one before |
+| `in-game-drops.png` | What it leaves, at the surface: from above and from under it |
 | `in-game-fading.png` | Fading in and out: two rows from above the water, and two from under it |
 | `in-game-no-kraken.png` | Two views with no kraken, and the same with its shadow of an earlier build: the dark squares are in both |
 
@@ -140,6 +163,20 @@ What was seen in this client:
 - **A diver on the sea bed**, 24 blocks down, was taken from there and dragged up to the beak.
 - **One who jumped** out of a gripped boat was taken at once and dragged to the beak. One who only got up and stood on the
   boat was not taken, as they were not in the water, and fell in when it broke.
+
+- **A warding float** was hung from inside the boat with the use key. In 5 seconds without it the time until the kraken
+  comes ran from 20 to 15 seconds. In 15 seconds of rowing with it, it stayed at 15, and nothing came. Beside the boat the
+  time of a swimmer stood still as well, and it ran on once they had swum 10 blocks away. When the float was used up it was
+  gone. To see its steps, the time used was set by the test and not waited for.
+- **A kraken that had hold of a boat** was cut free of it and lay exposed. The rider got out and dived to its beak in 4
+  seconds. Their Sharpness V netherite sword took 11 of its 350 health at each blow, as `/eldritch kraken health` showed.
+  They got in 18 blows, and then it sank away with about 152 left. They were not bitten.
+- **A kraken killed**, in the same way, but with a Sharpness 32 sword, which no player can make: one alone is meant to fall
+  short otherwise. Its health went down from 350 by 24 at a time, and the fifteenth blow killed it. The advancement came up,
+  and the status said that no kraken comes for 5 more days. Its beak, 3 ink and 5 tendons floated at the surface, and the
+  player picked up such things in the run before. To take the pictures the boat was removed, as some of them come to lie
+  in it otherwise.
+- In both of these fights the four tentacles were cut by a command, and not by hand.
 
 The client did not crash.
 

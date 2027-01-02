@@ -11,7 +11,10 @@ waiting for you, are in [the step 3 decisions](step-3-decisions.md).
 - **The kraken.** On deep ocean, by day and by night and from the first day, it comes for your boat: the boat slows,
   something huge passes underneath, and four tentacles rise and crush it unless you cut them. **It comes for swimmers
   and divers too, drags them to its beak and eats them** unless they cut themselves free.
-- **Deep scales**, **kraken tendons** and, rarely, a **sea idol** with a line of writing. They have no use yet.
+- **The warding float**, which hangs on a boat and keeps the kraken away from it and from swimmers close by.
+- **The kraken can be killed.** It is tough, and only its beak can be hurt. It leaves that, and **ink**.
+- **Deep scales**, **kraken tendons** and, rarely, a **sea idol** with a line of writing. The first two go into the
+  warding float. The idol, the beak and the ink have no use yet.
 - New `/eldritch deepone` and `/eldritch kraken` commands, and two new lines in `/eldritch status`.
 - **The kraken sounds that you picked**, in place of the made-up ones. Nobody has heard them in the game yet: this
   machine has no sound.
@@ -22,8 +25,7 @@ are the changes to the screecher, and the new colours of the night-gaunt.
 
 **Of what you asked for on 2027-01-02, this is in:** the tentacles come up out of the kraken's crown of arms, right
 below its prey. It has a beak. Swimmers are bitten until they break free or die, divers are fair game, and the deeper
-one is the longer it takes to find them. **Not in yet:** the item that wards off krakens, and a kraken that can be
-killed.
+one is the longer it takes to find them. There is an item that wards off krakens, and the kraken can be killed.
 
 ## What you need
 
@@ -128,6 +130,16 @@ its old length, and only the next one is short. Take the lines out again before 
 | `krakenSilhouetteDepth` | 24 | 2 to 128 | From this far under the surface on, a diver is as hard to find as can be |
 | `krakenDeepSwimRate` | 0.1 | 0 to 1 | How fast the time until it comes runs there, compared with the surface. 0 means that it never finds you there |
 | `krakenTendonMin`, `krakenTendonMax` | 0, 1 | 0 to 4 | How many tendons a cut tentacle drops |
+| `wardingFloatRadius` | 6 | 1 to 32 | How near to a boat with a warding float one is guarded, in blocks |
+| `wardingFloatMinutes` | 20 | 1 to 600 | How long a float lasts. Only the time in which it guards somebody on deep ocean counts |
+| `krakenHealth` | 350 | 20 to 5000 | The kraken's health. It has all of it each time it comes |
+| `krakenGuardedFactor` | 0.25 | 0 to 1 | The share of a blow on its beak that counts while it has a tentacle left. 0 means none |
+| `krakenExposedSeconds` | 15 | 0 to 120 | How long it lies defenceless once all its tentacles are cut. 0 means not at all |
+| `krakenInkMin`, `krakenInkMax` | 2, 4 | 0 to 64 | How much ink a dead one leaves |
+| `krakenKillTendonMin`, `krakenKillTendonMax` | 4, 8 | 0 to 64 | How many tendons a dead one leaves |
+| `krakenKillExperience` | 100 | 0 to 10000 | How much experience it gives |
+| `krakenKillRadius` | 64 | 8 to 512 | Who is this near when it dies is left alone for some days, in blocks |
+| `krakenKillQuietDays` | 5 | 0 to 100 | For how many days of the game |
 | `krakenHorrorDistance` | 24 | 0 to 64 | How near a tentacle must be, in view, to wear on your mind |
 
 ### Settings that must be changed together
@@ -233,7 +245,7 @@ They do not come for anyone in creative, which is why the last line is there.
 
 ```
 ...: grudge of the Deep Ones 0, next raid in 512 seconds
-...: next kraken after 604 more seconds afloat or 41 more swimming on deep water, left alone for another 0 seconds
+...: next kraken after 604 more seconds afloat or 41 more swimming at the surface of deep water, left alone for another 0 seconds, no kraken for 0 more days after a kill
 ```
 
 **1. A raid**
@@ -430,7 +442,49 @@ you at once. The boat is still crushed.
 
 Last, dive to the sea bed and call it. It should come over you, reach down and take you from there.
 
-**13. Both by themselves**
+**13. The warding float**
+
+In survival, in a boat on deep ocean:
+
+```
+/give @s eldritchhorror:warding_float 2
+/eldritch status @s
+```
+
+Use the float while you sit in the boat, or on the boat from outside. It should hang at the stern and shine. Row about,
+and ask for the status again: the seconds afloat should stand still. `/eldritch kraken rise @s` should answer `A warding
+float keeps the kraken from ...`. Get out and swim more than 6 blocks away: now the seconds of swimming should run.
+
+It lasts 20 minutes at sea and goes dim after a third and after two thirds of that. To see it sooner, set
+`wardingFloatMinutes` to 1. Break the boat: you get the float back only if it was never used at sea.
+
+**14. Killing it**
+
+Take a friend, or the best there is, and something to breathe under water:
+
+```
+/give @s netherite_sword[enchantments={sharpness:5}]
+/effect give @s minecraft:water_breathing 600
+/eldritch kraken rise @s
+```
+
+Cut every tentacle. The arms should go slack and the beak stay open. **Dive at once** and strike the beak: you have 15
+seconds. It should flinch at each blow and not bite. Ask for its health at any time:
+
+```
+/eldritch kraken health @s
+```
+
+Then it sinks away, and the next one is as healthy as ever. To see it die alone, set `krakenHealth` to 100 or use
+`sharpness:20`. It should roll over, sink and fade, and a beak, ink and tendons should float up above it. The status
+should then say `no kraken for 5 more days after a kill`.
+
+While it has tentacles you can strike the beak too, but a blow counts for a quarter, and it bites you once a second.
+
+Is it too tough, or not tough enough? The numbers to judge are `krakenHealth`, `krakenGuardedFactor` and
+`krakenExposedSeconds`. [How long each weapon takes](step-3-decisions.md#killing-the-kraken) was measured.
+
+**15. Both by themselves**
 
 With the quick-look settings above, in survival: take a boat out on deep ocean and wait, then spend a night at stage 2
 near the shore.
@@ -452,24 +506,27 @@ near the shore.
 | --- | --- | --- |
 | `/eldritch deepone raid <player>` | `4 Deep Ones come for ...` | `No shore near ...`, or `No Deep Ones can come for ... now` |
 | `/eldritch deepone grudge <player> <0 to 4>` | `Set the grudge of the Deep Ones against ... to ...` | |
-| `/eldritch kraken rise <player>` | `The kraken rises under ...` | `... is not on deep water`, or `The kraken cannot rise for ... now` |
-| `/eldritch kraken end <player>` | `The kraken sinks away` | `There is no kraken near ...` |
+| `/eldritch kraken rise <player>` | `The kraken rises under ...` | `... is not on deep water`, `A warding float keeps the kraken from ...`, or `The kraken cannot rise for ... now` |
+| `/eldritch kraken end <player>` | `The kraken sinks away`, and leaves nothing | `There is no kraken near ...` |
+| `/eldritch kraken health <player>` | `The kraken near ... has 240 of 350 health` | `There is no kraken near ...` |
 
 `No Deep Ones can come` means that it is day or Peaceful, that you are in creative, a spectator, dead or outside the
 Overworld, or that there are 12 of them near you already. `The kraken cannot rise` means Peaceful, another encounter
-within 64 blocks, or a swimmer in creative. The commands ignore your stage, the waits and the
-15 minutes of peace.
+within 64 blocks, or a swimmer in creative. The commands ignore your stage, the waits, the
+15 minutes of peace and the days of peace after a kill.
 
 ## What is a proposal
 
 - **The kraken's look**, with the new body, its eight arms, its crown and its beak. The small eyes are an idea of
   this build, and so are all its colours. Pictures: `docs/art/kraken/`. Start with `in-game-body-side.png`,
   `in-game-beak.png`, `in-game-swimmer-dragged.png` and `in-game-risen.png`.
+- **The warding float's look**, and how the kraken lies exposed and dies: `in-game-float.png`, `in-game-exposed.png` and
+  `in-game-throe.png`. Its dying sound is its rumble and the splash, played much lower, until you pick one.
 - **The four lines on the sea idols.** To read one: `/give @s eldritchhorror:sea_idol[eldritchhorror:idol_number=1]`,
   and 2, 3 and 4. Hover over it.
 
 The questions are in [the decisions](step-3-decisions.md#waiting-for-your-answer). The Deep One's look is approved.
-Its two sounds, and the icons of the deep scale, the kraken tendon and the sea idol, are placeholders made by a
+Its two sounds, and the icons of the deep scale, the kraken tendon, the sea idol, the warding float, the beak and the ink, are placeholders made by a
 script.
 
 ## Known faults and quirks
@@ -500,6 +557,8 @@ script.
 - While you are held under water, others see you standing upright.
 - The squares of darker water near the horizon are the game's own, and are there without the kraken too.
 - `/tick freeze` stops an encounter with a boat and the waits, but frees a swimmer, because their air would run out.
+- From a boat, the way down to the beak takes about 4 of the 15 seconds in which it lies exposed.
+- While it flinches, its beak is up to a quarter of a block from where it can be hit.
 - The coil of the tentacle round you hides part of the beak from your own eyes.
 
 ## Not verified
@@ -507,7 +566,9 @@ script.
 **Seen working in a real game** (a development copy, drawn in software, without sound): a raid of three coming ashore
 and attacking at night; the kraken from warning to crushing, by day and by night; cutting free; a swimmer dragged
 to the beak and eaten, with the message and the things left behind; one cut free with an iron sword; a diver taken from
-the sea bed; a jump out of a held boat; everything fading in and out.
+the sea bed; a jump out of a held boat; everything fading in and out; a warding float hung, used up, and keeping the
+kraken away; an exposed kraken struck with a Sharpness V sword until it sank away; and one killed, with a sword that only
+a command can make.
 
 **Not verified:**
 - **Any sound.** Nobody has listened to any of them in the game. You heard the kraken's as samples, but not as cut,
@@ -521,7 +582,9 @@ the sea bed; a jump out of a held boat; everything fading in and out.
   steep coast is not known.
 - How all the times feel over a real evening: raids, the grudge, and the kraken's 4 to 15 minutes. Nobody has played
   through several nights.
-- How hard the kraken feels, in a boat and at the beak. The numbers above are from a test player who never misses.
+- **A kraken killed with what players can have**, in a real game. Only tests did that. In the real game its tentacles were cut
+  by a command.
+- How hard the kraken feels, in a boat and at the beak, and how tough it is. The numbers above are from a test player who never misses.
 - A real server that stops and starts again during an encounter. Leaving, dying, changing dimension and unloading land
   are tested.
 - A slow connection, other than with pretended delays of up to a quarter of a second each way.
@@ -532,14 +595,14 @@ the sea bed; a jump out of a held boat; everything fading in and out.
 
 ## Automated checks
 
-These all passed for this build:
+- **604 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
+  sounds. All passed.
+- **436 game tests**, which run in a real server world without a screen. After the last change they were run 10 times in
+  a row. All passed in 8 of them. In the other 2 the same one failed: the stranger at a window behind a broken pane. In 12
+  more runs of the same build in a new world all passed, and so they did in 12 runs of the build before this one.
 
-- **573 unit tests** of the rules, the settings, the drawing of the tentacles, and the files of models, pictures and
-  sounds.
-- **410 game tests**, which run in a real server world without a screen. They were run 10 times in
-  a row after the last change, and all passed each time. Before that, one of them failed in 2 of 10 runs, as its pretended
-  friend stood too close to the tentacle. That is mended.
-
-While step 3 was built, three of the game tests each failed once for a reason nobody has found yet: the stranger at a
-window behind a broken pane, a night-gaunt hunting beside the world's border, and a Deep One swimming faster than it
-walks. None of them failed in these runs. That does not mean they are mended.
+While step 3 was built, two more game tests failed now and then for a reason nobody has found yet: a night-gaunt hunting
+beside the world's border, and a Deep One swimming faster than it walks. Neither failed in these runs. That does not mean
+they are mended. For the stranger there is now a likely reason: the test does not wait for the light after it closes the
+hole in the wall, so that the room can still seem to be outdoors. The stranger itself is not at fault then. It is not
+mended yet.

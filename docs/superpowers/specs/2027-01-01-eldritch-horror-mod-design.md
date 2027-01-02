@@ -156,7 +156,7 @@ Rough shape and scale mockups are in `mockups/`. They are throwaway sketches awa
 **The kraken** (open ocean, day and night, always present)
 
 - Sequence: the boat slows, something huge passes underneath, tentacles rise. (Decided)
-- The player can cut tentacles to escape. The body stays below and cannot be killed. (Decided)
+- The player can cut tentacles to escape. The body can be killed, but is tough: only its beak can be hurt, and little while it has tentacles left. (Decided by Levi on 2027-01-02. Before, it could not be killed.)
 - It goes for the boat, not the player's armour. (Decided)
 
 **The stranger** (daytime, from stage 1)

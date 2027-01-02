@@ -22,10 +22,8 @@ On 2027-01-02, and built since:
 3. **Divers are fair game**, down to the sea bed.
 4. **The deeper a diver is, the less likely the kraken is to find them**, as it finds a swimmer by their shape against the sky. The time until it comes runs at full speed at the surface, ever slower on the way down, and at a tenth from 24 blocks down. That is why diving is safer, but not safe. Once it has found somebody, depth changes nothing.
 
-On 2027-01-02, and **not built yet**. These come next:
-
-1. **An item that wards off krakens**, for a small distance around the boat.
-2. **The kraken can be killed, but is tough.** This turns round your design, which said that it cannot be killed. In this build only its tentacles can be cut.
+5. **An item that wards off krakens**, for a small radius around the boat: the **warding float**. It hangs at the stern of a boat and looks like a small lantern. The kraken does not come for that boat, nor for anyone within 6 blocks of it. The details are [below](#the-warding-float).
+6. **The kraken can be killed, but is tough.** This turns round your design, which said that it cannot be killed. Only its beak can be hurt, and only a little while it still has tentacles. The details are [below](#killing-the-kraken).
 
 ## Waiting for your answer
 
@@ -41,6 +39,10 @@ On 2027-01-02, and **not built yet**. These come next:
 6. **How close the fight for the boat feels.** The numbers come from a test player who never misses. Please judge it by hand.
 7. **How the slowing and the pull feel**, and whether everything moves smoothly. Here it was only seen in still pictures and measured.
 8. **Rafts.** Nobody has tried one in a real game. Does anything look or feel wrong with one?
+9. **Is the kraken tough in the right way?** One player with an iron sword cannot kill it without healing in between, one with the best sword and the best armour can just do it, and two can do it well. The numbers are [below](#killing-the-kraken).
+10. **The warding float's look, and the kraken's death.** Both are proposals. Pictures: `docs/art/kraken/in-game-float.png`, `in-game-exposed.png` and `in-game-throe.png`.
+11. **Which sound should the kraken make as it dies?** For now it is its own rumble and the splash, played much lower. Nobody has heard that.
+12. **What should the kraken's beak and ink be for?** They have no use yet.
 
 Two questions from step 2 are to be asked again after you have played: [the night-gaunt's brightness, and its 30 seconds of grace](step-2-decisions.md#waiting-for-your-answer).
 
@@ -138,6 +140,40 @@ Your answers about the screecher and the night-gaunt are in the notes of [step 1
 - **An ender pearl, chorus fruit or teleport sets a swimmer free.** Cost if wrong: one rule.
 - **`/tick freeze` sets a swimmer free.** The game goes on taking a player's air while it is frozen, so they would drown. The waits and the time of peace stand still. Cost if wrong: one rule.
 
+### The warding float
+
+- **It is made of a lantern, two kraken tendons and two deep scales**, so you must have met both before you can have one. Cost if wrong: one recipe.
+- **It lasts 20 minutes, and only the time in which it guards somebody on deep ocean counts.** An empty boat, a boat on a river, and Peaceful use up nothing. How much is left is never shown as a number: its light goes dim in three steps. Cost if wrong: one setting.
+- **A new one renews a used one**, and a float that is as good as new is left as it is. Cost if wrong: one rule.
+- **You get it back from a broken boat only if it never guarded anybody at sea.** Otherwise picking up the boat would be a way to renew it. Cost if wrong: one rule.
+- **People in another boat within the 6 blocks are guarded too**, and use it up too. Cost if wrong: one rule.
+- **It does not end what has begun**, not even during the warning. Cost if wrong: one rule.
+- **The time until the kraken comes stands still near it**, and goes on where it was once you leave. Cost if wrong: one rule.
+- **`/eldritch kraken rise` is refused for whoever it guards**, so that you can try it. Cost if wrong: one line.
+- It does nothing against Deep Ones.
+
+### Killing the kraken
+
+- **Only its beak can be hurt**, from the moment the tentacles begin to rise. During the warning nothing can touch it. The area that can be hit is 2.6 blocks wide and 2.4 high round the beak, as it is drawn. Cost if wrong: three numbers.
+- **It has 350 health, and begins each time with all of it.** It is not saved between encounters. Cost if wrong: one setting.
+- **While it has a tentacle left, blows count for a quarter**, and the beak bites whoever is near it or strikes it by hand, once a second. Cost if wrong: two settings.
+- **Once all tentacles are cut it lies there for 15 seconds** with its arms slack and its beak open. It bites nobody, and blows count in full. Then it sinks away, and the next one has its full health. Cost if wrong: one setting.
+- **How long it takes**, measured with a test player who never misses. In seconds, to take all 350:
+
+  | Weapon | While it lies exposed | While it has tentacles |
+  | --- | --- | --- |
+  | Iron sword | 38 | 152 |
+  | Diamond sword | 32 | 129 |
+  | Netherite sword, Sharpness V | 20 | 83 |
+  | Trident, Impaling V, in the hand | 15.3 | 62 |
+
+  So nobody can do it alone in the 15 seconds only, and with the best trident one falls just short. Alone with the best sword, in netherite armour with Protection IV, one has to strike the beak first and bear its bites: 46 seconds in all, with under 4 hearts left. In plain netherite armour, or with an iron sword in any armour, one falls short by a good part. Two with the best swords who are already at the beak need 12 seconds. Two with iron swords need the best armour. **Golden apples and potions were not counted**, and with enough of them one can strike for as long as one likes. Cost if wrong: three settings.
+- **350 health and 15 seconds, where 300 and 12 were planned.** In a real game it took 4 seconds to get out of the boat and dive the 13 blocks to the beak. With the planned numbers, two with the best swords who came from their boat could not do it. Now they need 10.5 of the 11 seconds that are left to them. Cost if wrong: two settings.
+- **Only players hurt it**, and with anything: blades, tridents, arrows and bolts. Impaling counts. Cost if wrong: one rule.
+- **It leaves its beak, 2 to 4 ink and 4 to 8 tendons** at the surface, and 100 experience. Cost if wrong: five settings.
+- **Nobody who was within 64 blocks is visited again for 5 days**, counted in the world's time, also while they are away. Others are. Cost if wrong: two settings.
+- **There is a hidden advancement** for everyone who was there. Cost if wrong: one file.
+
 ### The kraken's look
 
 - **Its shadow is drawn on the surface of the water.** A body at its true depth could hardly be seen from a boat, even at noon. Cost if wrong: the setting for its depth now matters only to those who look from under water.
@@ -172,8 +208,8 @@ These were put off while building. The last round of fixes may take some of them
 - With the "improved transparency" video setting, the surface of the water is not drawn behind the body while it fades.
 
 **In the code and the tests**
-- Three tests have each failed once for reasons nobody has found yet: the stranger at a window behind a broken pane (one full run), a night-gaunt hunting beside the world's border (one in about ten), and a Deep One swimming faster than it walks (one in ten). They are to be looked into in the last round of fixes. What happened in this task's runs is in [the playtest notes](playtest-step-3.md#automated-checks).
-- The settings take up 219 of the 255 places that Java allows in one list. Step 4 must begin by splitting them into groups, with the same settings file.
+- Three tests fail now and then, for reasons that are not certain: the stranger at a window behind a broken pane (two of the last ten runs; it seems that the test does not wait for the light after it puts the stone back), a night-gaunt hunting beside the world's border (one in about ten), and a Deep One swimming faster than it walks (one in ten). They are to be looked into in the last round of fixes. What happened in this task's runs is in [the playtest notes](playtest-step-3.md#automated-checks).
+- The settings take up 232 of the 255 places that Java allows in one list. Step 4 must begin by splitting them into groups, with the same settings file.
 - While it looks at the water, the kraken's code once kept the land around it loaded. That is fixed there. Other code that reads land in the same way has not been looked at.
 - The test that Deep Ones do not fight back at dawn would also pass without the rule for dawn.
 - In water where the beak is only some 4 blocks deep, which takes other settings than the defaults, a tentacle is drawn out to one and a half times its length for a moment as it rises.
