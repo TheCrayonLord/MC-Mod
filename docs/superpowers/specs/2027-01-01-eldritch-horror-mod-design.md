@@ -10,8 +10,18 @@
 - The sections on the screecher, the stranger, night-gaunts, Deep Ones and the kraken say what is built and what Levi has decided since. See 5.3.
 - New content, none of it built: the journal, the sea weapon, the Long Dark, Dagon and his temple, Atlach-Nacha, Ithaqua and the ice manor, serpent people, zoogs. See 5.12 to 5.21.
 - The one dream place has become five dreams in one realm, with a draught that leads there for certain. See 5.7.
-- The tie-in with the arthropod mod is dropped. What is held for later or dropped is listed in 5.22.
+- The tie-in with the arthropod mod is dropped. What is held for later or dropped is listed in 5.23.
 - There is a new build order (section 6), and the standing rules are in one place (3.1).
+
+**Later on 2027-01-02**
+
+- The kraken's wounds last and heal, the screecher comes in through open gaps and climbs walls, and the stranger's three skins are confirmed. See 5.3.
+- Levi picked how the sounds go. The Deep Ones' voice stays as it is. See 5.2 and 5.3.
+- With the sea blade, the kraken's tentacles no longer guard its beak (5.13).
+- More things to make, so that no creature material has only one use. See 5.4.
+- The player sleepwalks too (5.15).
+- A new finale of two great ones, Shub-Niggurath and then Yog-Sothoth, makes up the last two steps of the build order. See 5.22.
+- Later steps are built without a test build in between. Steps 4 to 8 have plans. See section 6.
 
 How to read the markings:
 
@@ -154,7 +164,7 @@ Each player has a hidden sanity value, from 100 down to 0. There is no meter and
 - Effects are shown only to the affected player. A friend standing beside them sees and hears nothing. (Decided in spirit: "a screech your friend swears never happened".)
 - Low sanity never kills by itself.
 - Low sanity lets the player read carvings (see 5.6), so knowledge has a cost. (Decided, not built)
-- **The false sounds** (Decided 2027-01-02, not built): the whisper becomes the first half of candidate B, and the footsteps candidate B. The old footsteps sounded like knocking, and stay in the mod as a knock. The omen drone stays as it is.
+- **The false sounds** (Decided 2027-01-02, not built): the whisper becomes the first half of candidate B, cut into a few short whispers ("Cut into few shorter"), and the footsteps candidate B. The old footsteps sounded like knocking, and stay in the mod as a knock. The omen drone stays as it is.
 
 ### 5.3 The six creatures
 
@@ -169,20 +179,20 @@ Built:
 - In stage 2 the player only hears it. From stage 3 it comes.
 - A hard, costly fight drives it off, and it drops strange sinew. It returns, and returns changed: each time it resists more the kind of damage that hurt it most, and it is a little faster. (Decided)
 - Half of each strike ignores armour, and a shield that stops a strike is out of use for five seconds.
-- It leaves at dawn. It does not break blocks, but it reaches through openings and waits.
+- It leaves at dawn. It does not break blocks, but it reaches through openings and waits. Crawling into houses through them is decided, and not built (below).
 - **Sleep** (Decided): if the screecher is nearby, the player cannot sleep. If it is still far off, they can rush to a bed and sleep. Going to bed at dusk dodges a visit; that is fine as it is (2027-01-01). A visit dodged comes back sooner.
 - **With friends** (Decided for now, to be revisited): there is one screecher, shared by everyone in the world.
 
 Decided on 2027-01-01, **not built** (step 4):
 
 - **Three colours by area:** bone-grey, ash-black and grave-pale. It is always bone-grey for now. Which area has which colour is to be designed in that step's plan.
-- It **crawls** into low spaces.
-- It **climbs** when it cannot reach the player on foot, so a pillar is no longer safe.
+- It **crawls** into low spaces, and through open gaps into houses (Decided 2027-01-02). An open doorway no longer stops it; a closed door, a wall or glass does.
+- It **climbs** any solid wall when it cannot reach the player on foot (Decided 2027-01-02), so a pillar is no longer safe.
 - **Fire** helps to drive it off, but only after many more hits, and it then adapts to fire. For now, only damage traced to a player counts.
 - It keeps **five adaptations**. Once it is full, the oldest drops out to make room for the new one. For now it stops adapting after four.
 - Its **legs step** as it walks, and its **head looks at the player**.
 - Its **head and claws can be hit** (his own answer, 2027-01-02). For now, swings at them miss.
-- **A new screech.** The one in the mod sounds robotic, and so did all five replacements that he heard (2027-01-02). The right sound is still to be found, next among recordings of real animals.
+- **The screech** stays for now (Decided 2027-01-02: "Leave it for now"). It sounds robotic, and so did all the replacements that he heard. A better sound may be looked for later, among recordings of real animals.
 
 **It can be killed with its bane, and only with that** (Decided in principle 2027-01-02, not built). Without the bane it is driven off as now. Proposal: the bane is forged from its five adaptations, so that whoever makes it has first driven it off again and again. How long the world is without a screecher after a kill is to be designed in that step's plan.
 
@@ -217,7 +227,7 @@ Built:
 
 Decided on 2027-01-01, **not built** (step 4): **the sea idol can be placed.** It wards off Deep Ones for a few nights, and then cracks.
 
-Their voice: the croak stays for now. A recording of a sea creature was offered as its replacement, and none is picked yet.
+Their voice: the croak stays. (Decided 2027-01-02: "Current deep ones sound is fine for now")
 
 Their bane is the sea weapon (5.13).
 
@@ -237,7 +247,9 @@ Built:
 - **Drops:** its beak, ink and tendons. Whoever was near when it died is left alone for five days.
 - Its look is approved (2027-01-02), and his picks of sounds are in.
 
-Open: now it has its full health again each time it comes. Levi asked about this, as wearing it down over several encounters may be one of the only plausible ways to kill it. Proposal, not answered yet: its wounds last from one encounter to the next, and heal slowly.
+Decided on 2027-01-02, **not built** (step 4): **its wounds last, in part.** In Levi's words: "Kraken wounds persist a little and it heals". The harm a player has done is remembered for that player in part, and heals back over in-game days. For now it has its full health again each time it comes.
+
+With the sea blade, its tentacles no longer guard its beak (5.13).
 
 Its bane is the sea weapon (5.13).
 
@@ -253,7 +265,7 @@ Built:
 - Sometimes leaves a torn page where they stood. (Decided)
 - Inspired by Nyarlathotep, but not named in the game.
 
-Decided on 2027-01-02, **not built** (step 4): the tall pale form was too plain, and **three skins replace it, used by location**. The other two forms stay as they are. Proposal for where each appears:
+Decided on 2027-01-02, **not built** (step 4): the tall pale form was too plain, and **three skins replace it, used by location**. The other two forms stay as they are. Where each appears (Decided 2027-01-02: "Stranger is right"):
 
 | Skin | Where |
 |---|---|
@@ -267,11 +279,12 @@ Decided on 2027-01-02, **not built** (step 4): the tall pale form was too plain,
 
 **The rule** (Decided 2027-01-02; not built, except for the kraken's death): every creature can be beaten, and it is very difficult. It replaces the first version's rule, under which a few creatures had no end but running, hiding or driving them off. The banishing and the wear of banes are in Levi's own words below. The other points were put to him the same day, and he let them stand.
 
-- **Each creature has its own bane:** a crafted tool or an enchantment, made from that creature's own drops plus what its journal page teaches.
+- **Each creature has its own bane:** a crafted tool or an enchantment, made from that creature's own drops plus what its journal page teaches. The shoggoth (5.20) and the finale (5.22) are exceptions.
 - **Without the bane it behaves as before:** the player runs, hides or drives it off. Creatures that ordinary weapons can already kill, at a price, stay that way.
 - **Banes wear out.** They have durability like tools, and are remade from fresh drops. In Levi's words: "Banes wear out like tools".
-- **Beating one creature teaches nothing about the next.** The sea weapon is the one bane that more than one creature shares.
-- **Great ones are banished, not killed.** Dagon and Ithaqua are gone for a long time and then return: "They should be banished for a long time, not permanent".
+- **Beating one creature teaches nothing about the next.** The sea weapon is the one bane that more than one creature shares. The bane of Shub-Niggurath takes a piece of every earlier bane (5.22).
+- **Great ones are banished, not killed.** Dagon and Ithaqua are gone for a long time and then return: "They should be banished for a long time, not permanent". Shub-Niggurath and Yog-Sothoth are banished too (5.22).
+- **How long:** about 30 in-game days for Dagon and Ithaqua, and longer for the two of the finale. (Decided 2027-01-02: "Thats good for now, hard to tell without a test")
 - **Dream creatures are not killable.** Whether the hounds are an exception is open.
 
 Proposal: killing a creature draws a little more attention, and moves the timeline on slightly. By how much is to be designed in that step's plan.
@@ -294,6 +307,22 @@ Threats get around good gear instead of out-scaling it. (Decided)
 
 Strange materials dropped by the creatures also make tools that help the player survive, never tools that make them immune. Two are built: the warding lantern, which holds night-gaunts back from a place, and the warding float, which keeps the kraken from a boat and wears out. The placeable sea idol (5.3) is the next.
 The rest of the list is left to the builder, within that rule.
+
+**More things to make**
+
+Decided on 2027-01-02, **not built**. In Levi's words: "I think we should have more craftable items, also so materials arent only used for one crafting recipe", and "All, we will later come up with more as well". The rule: **every creature material has at least two uses.** All of these stay within the no-immunity rule.
+
+| What | Step |
+|---|---|
+| Scale-mail armour, from Deep One scales | 4 |
+| Tendon bow | 4 |
+| Ink flask | 4 |
+| Beak pick | 4 |
+| Gaunt cloak | 4 |
+| Ward scrolls: a torn page plus a creature's drop sends that creature away once | 4 |
+| Muffled boots, from spinner silk | 8 |
+| Snare, from spinner silk | 8 |
+| Silk rope ladder, from spinner silk | 8 |
 
 ### 5.5 Daytime
 
@@ -400,8 +429,10 @@ A reviewer read the first version as a builder would and found gaps. What was se
 
 **Not built** (step 13). Decided before approval: Levi wants all of these. Details beyond the one-line idea are proposals. Ghouls and sleepwalkers, agreed at the same time, are in 5.15.
 
+Since 2027-01-02 the tree and the blight are also the signs of Shub-Niggurath (5.22), spreading as the nights count up.
+
 - **The tree that is not a tree.** One tree in a forest stands still by day and walks at night.
-- **The blight** (stage 5, around night 35). Something falls near the player's home. Around it the land turns ashen, trees die, crops wither and animals change. It spreads slowly. It never alters blocks the player placed, only natural land (Decided). Proposal: it can be stopped at a cost. Mockup: `blight`.
+- **The blight** (stage 5, around night 35). Something falls near the player's home. Around it the land turns ashen, trees die, crops wither and animals change. It spreads slowly. It never alters blocks the player placed, only natural land (Decided). When Shub-Niggurath is banished it recedes, until she returns (Decided 2027-01-02); this takes the place of the proposal that it could be stopped at a cost. Mockup: `blight`.
 - **The hounds** (stage 6, around night 50). They hunt players who have read too much of the lore, and arrive through the corners of rooms. They also have a dream of their own, the Angles (5.7).
 - **The sleeper stirs** (stage 7, around night 75). Tremors, cracks of light in the ground, the stars rearranged, and a shape on the horizon. Leads into the later Cthulhu update. Mockup: `the-sleeper-stirring`.
 
@@ -424,6 +455,7 @@ How a creature's page is earned, and how much it says at first, is to be designe
 - It is the bane of the sea creatures: Deep Ones and the kraken.
 - It is made from Deep One scales and parts of the kraken, so the player must have met both.
 - Like every bane it wears out, and is remade from fresh drops. Arrows are used up.
+- With the sea blade, the kraken's tentacles no longer guard its beak. (Decided 2027-01-02: "Good, will need a real test")
 - It must not make anyone immune to what lives in the sea (5.4).
 
 The recipes, which kraken parts go into which, and how much it does against each creature, are to be designed in that step's plan. So is whether it does anything to Dagon.
@@ -457,9 +489,10 @@ How often it comes, how long it lasts, what the signs are, what "bolder" means f
 **Sleepwalkers**
 
 - At night villagers leave their beds and walk silently in one direction, towards the sleeper.
+- **The player sleepwalks too.** (Decided 2027-01-02: "Yes, have the player sleepwalk too")
 - Follow or wake one and it turns on you. Mockup: `sleepwalkers`.
 
-What ghouls drop, their bane, and whether a sleepwalker that has turned can be brought back is to be designed in that step's plan.
+What ghouls drop, their bane, whether a sleepwalker that has turned can be brought back, and when and how the player sleepwalks is to be designed in that step's plan.
 
 ### 5.16 Dagon and the drowned temple
 
@@ -474,11 +507,11 @@ What ghouls drop, their bane, and whether a sleepwalker that has turned can be b
 **Dagon**
 
 - One of the great ones, tied to the Deep Ones and their idols.
-- **He is banished, not killed.** He is gone for a long time, and then returns.
+- **He is banished, not killed.** He is gone for a long time, about 30 in-game days, and then returns.
 - While he is banished the **coasts are quiet**, and the **grudge** of the Deep Ones is ended.
 - Without his bane he can only be fled from.
 
-How he rises and fights, how the idols point the way, what the relic does, what his bane is and how long he stays away is to be designed in that step's plan. The Sunken City (5.7) is his dream.
+How he rises and fights, how the idols point the way, what the relic does, and what his bane is, is to be designed in that step's plan. The Sunken City (5.7) is his dream.
 
 ### 5.17 Atlach-Nacha and the web caverns
 
@@ -496,6 +529,8 @@ How he rises and fights, how the idols point the way, what the relic does, what 
 - A giant spider, and a **mini-boss that can be killed**. She is not one of the great ones who are only banished.
 - **She returns after many nights.**
 
+Muffled boots, a snare and a silk rope ladder are made from spinner silk, and come with this step (5.4).
+
 What is in the cocoons, how she fights, what she and the spinners drop (spinner silk among it, which the draught needs), her bane, and whether she notices fire is to be designed in that step's plan. The Web Between (5.7) is her dream.
 
 ### 5.18 Ithaqua and the ice manor
@@ -508,7 +543,7 @@ What is in the cocoons, how she fights, what she and the spinners drop (spinner 
 - **Look:** a vast, thin shape in the snow, with two red stars for eyes. Pictures are to be approved.
 - **Looking at him marks the player.** He takes up whoever is marked, and drops them far away in deep snow. It is a bad night, not a death.
 - **What helps:** shelter, and not looking.
-- **There is no fight with him until the player holds his bane.** With it he is **banished** for a long time, and then returns.
+- **There is no fight with him until the player holds his bane.** With it he is **banished** for a long time, about 30 in-game days, and then returns.
 
 **The ice manor**
 
@@ -519,7 +554,7 @@ What is in the cocoons, how she fights, what she and the spinners drop (spinner 
 - Inside are its owner's journal pages, and a relic for Ithaqua's bane.
 - It makes a good base, and that is the trap: it stands in the snow, where he walks.
 
-What the relic is, how the bane is made from it, how long the banishment lasts and how the mark is lost is to be designed in that step's plan. Nothing he does breaks what players have built.
+What the relic is, how the bane is made from it and how the mark is lost is to be designed in that step's plan. Nothing he does breaks what players have built.
 
 ### 5.19 Serpent people
 
@@ -542,7 +577,7 @@ What the signs are, what the vaults hold, what the sorcery does, what they drop 
 - **Killable only with something specific:** a weapon made from the strange materials the other creatures drop. Ordinary weapons do nothing useful, so early players cannot swat it away, and late-game players who have faced the rest of the mod are not stuck running from it forever.
 - Proposal: slow and relentless; being watched by its eyes lowers sanity.
 
-This weapon is its bane, and an exception to the rule in 5.4: it comes from several other creatures' drops, not from the shoggoth's own. It wears out like the rest. Which materials it needs is to be designed in that step's plan.
+This weapon is its bane, and an exception to the rule in 5.4, as the bane of Shub-Niggurath is (5.22): it comes from several other creatures' drops, not from the shoggoth's own. It wears out like the rest. Which materials it needs is to be designed in that step's plan.
 
 The same step brings the banes of the older creatures (the screecher, the stranger and night-gaunts), and a balancing pass over everything so far.
 
@@ -557,13 +592,38 @@ The same step brings the banes of the older creatures (the screecher, the strang
 
 What they steal and whether it can be won back is to be designed in that step's plan, within the anti-goal about losing items.
 
-### 5.22 Held for later, and dropped
+### 5.22 The finale
+
+**Not built** (steps 14 and 15). Decided 2027-01-02. Two late-game great ones, in a chain. In Levi's words: "What if we had 1, like you picked, but then after defeating her it leads to 4, for a ritual style fight? So in order to fight 4 you need to fight 1 and to fight 1 you need the other banes". The one is Shub-Niggurath, and the four is Yog-Sothoth. Both are banished, not killed, for longer than Dagon and Ithaqua (5.4). Cthulhu stays asleep in the dream (5.7), beyond both.
+
+**Shub-Niggurath, the Black Goat of the Woods**
+
+- **Her bane is forged from a piece of every earlier bane.** So she cannot be reached without having beaten or banished everything else.
+- **A creature fight** at the heart of the blighted forest.
+- **Her signs** are the tree that is not a tree and the blight (5.11), spreading as the nights count up.
+- She spawns **Dark Young**.
+- Beaten, she is **banished**, and the blight recedes until she returns.
+- She leaves **a key**.
+
+**Yog-Sothoth, the key and the gate**
+
+- **A ritual-style fight** at a stone circle under open sky.
+- The key is placed and the sky opens.
+- The players hold the circle and keep the ritual going, while things come through and the circle is attacked.
+- Each phase closes part of the gate. Failing lets him further through.
+- Winning **seals the gate** for a long time.
+
+**The reward** for the finale: "Im thinking a unique object as well as calm for a while".
+
+Everything else is to be designed in those steps' plans.
+
+### 5.23 Held for later, and dropped
 
 **Held for later**
 
 - **The Crawling Horizon:** a sixth dream, with an original creature as large as a biome. Levi, 2027-01-02: "Hold off for now, we will come back to it".
 - **Bigger boats**, crafted by putting boats together, which are faster. His words: drop it "if that alone adds too much".
-- **More items.** Wanted, but of lower priority than everything else. They come with each creature's bane and relics.
+- **Still more items**, beyond those listed in 5.4. Levi: "we will later come up with more as well". Others come with each creature's bane and relics.
 - **Working together with seasons mods.** Not now.
 - **Cthulhu awake.** A later update.
 
@@ -574,7 +634,15 @@ What they steal and whether it can be won back is to be designed in that step's 
 
 ## 6. Build order
 
-Each step ends with something playable, and gets its own plan when it is reached. Levi left the order to the builder on 2027-01-02, "for efficiency and accuracy".
+Each step ends with something playable, and has its own plan. Levi left the order to the builder on 2027-01-02, "for efficiency and accuracy". The finale comes last.
+
+**How it is built** (Decided 2027-01-02): "keep building thru", with no test build between steps for now. The builder uses two build lanes and writes later steps' plans ahead. Plans exist for steps 4 to 8, in `docs/superpowers/plans/`:
+
+- [`2027-01-02-step-4-answers-so-far.md`](../plans/2027-01-02-step-4-answers-so-far.md)
+- [`2027-01-02-step-5-the-long-dark.md`](../plans/2027-01-02-step-5-the-long-dark.md)
+- [`2027-01-02-step-6-ghouls-sleepwalkers.md`](../plans/2027-01-02-step-6-ghouls-sleepwalkers.md)
+- [`2027-01-02-step-7-dagon-drowned-temple.md`](../plans/2027-01-02-step-7-dagon-drowned-temple.md)
+- [`2027-01-02-step-8-atlach-nacha-web-caverns.md`](../plans/2027-01-02-step-8-atlach-nacha-web-caverns.md)
 
 1. **Built.** Night count, stages, omens, hidden sanity, the screecher.
 2. **Built.** The stranger and night-gaunts, with the warding lantern and torn pages.
@@ -582,18 +650,22 @@ Each step ends with something playable, and gets its own plan when it is reached
 4. **Answers so far.** What Levi has asked for about the creatures already there:
    - first, the settings record is split into groups, as it has nearly reached the size that Java allows; the settings file keeps its format;
    - the screecher's changes, the stranger's skins and the night-gaunts' colours;
+   - the kraken's wounds that last and heal;
    - the journal, the placeable sea idol, and the sea blade and arrows;
-   - the replacement sounds: whisper B (first half) and footsteps B, with the old footsteps kept as a knock. The kraken's picks are already in since step 3. The screech is still open;
+   - more things to make: scale-mail armour, the tendon bow, the ink flask, the beak pick, the gaunt cloak and ward scrolls;
+   - the replacement sounds: whisper B (first half, cut into a few short whispers) and footsteps B, with the old footsteps kept as a knock. The kraken's picks are already in since step 3. The screech and the Deep Ones' croak stay for now;
    - the small fixes carried over from step 3.
 5. **The Long Dark.**
 6. **Ghouls and sleepwalkers.**
 7. **Dagon and the drowned temple.**
-8. **Atlach-Nacha** and the web caverns.
+8. **Atlach-Nacha** and the web caverns, with the things made from spinner silk.
 9. **Ithaqua** and the ice manor.
 10. **Serpent people.**
 11. **The shoggoth**, the banes for the older creatures, and a balancing pass.
 12. **The dream realm**, the dreamer's draught and zoogs.
 13. **The tree that is not a tree, the blight, the hounds**, and the sleeper stirring.
+14. **Shub-Niggurath**, whose signs are the tree and the blight of step 13.
+15. **Yog-Sothoth** and the ritual.
 
 The Angles, in step 12, needs the hounds of step 13. Which of the two steps makes them is to be designed in step 12's plan.
 
@@ -613,13 +685,16 @@ Later update, out of scope here: Cthulhu awake.
 
 ## 8. Open questions for Levi
 
-1. **The kraken's wounds.** Should they last from one encounter to the next and heal slowly? (Proposal, 5.3)
-2. **The screecher's bane.** Forged from its five adaptations? (Proposal, 5.3)
-3. **The stranger's bane.** Should it work only at low sanity? (Proposal, 5.3)
-4. **The price of a kill.** Should each move the timeline on slightly? (Proposal, 5.4)
-5. **The stranger's three skins.** Is the split by place right? (Proposal, 5.3)
-6. **The dreamer's draught.** Are the recipe, the ingredients and the small cost in sanity right? (Proposal, 5.7)
-7. **The hounds.** May they be killed, as the exception among dream creatures? (5.4)
-8. **Sounds.** A screech that does not sound robotic, a voice for the Deep Ones, and the kraken's death.
+1. **The screecher's bane.** Forged from its five adaptations? (Proposal, 5.3)
+2. **The stranger's bane.** Should it work only at low sanity? (Proposal, 5.3)
+3. **The price of a kill.** Should a kill move the timeline on? (Proposal, 5.4)
+4. **The dreamer's draught.** Are the recipe, the ingredients and the small cost in sanity right? (Proposal, 5.7)
+5. **The hounds.** May they be killed, as the exception among dream creatures? (5.4)
+6. **Dagon.** Are the coasts quiet for the whole world, or only for those who fought? Do his wounds last? What does he look like? (Three concepts to come.)
+7. **Atlach-Nacha.** What does she look like?
+8. **Cocoons.** Are there people inside them?
+9. **The kraken's warning.** Should logging out during it still earn safe time?
+10. **The kraken's healing.** Should its wounds heal more slowly, so that they matter without the sea blade?
+11. **Sounds.** The kraken's death.
 
 To be asked after he has played: the night-gaunts' brightness and their 30 seconds of grace, and how the fights with the kraken feel. The smaller questions are in the [step 3 notes](../../step-3-decisions.md#waiting-for-your-answer).
